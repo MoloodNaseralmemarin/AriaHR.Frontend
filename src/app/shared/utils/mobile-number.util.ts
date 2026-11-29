@@ -67,6 +67,35 @@ export function normalizePersianDigits(raw: string): string {
 
 const IRAN_MOBILE_REGEX = /^09\d{9}$/;
 
+const MASK_CHARACTER = '\u2022';
+
+/**
+ * Masks the middle digits of a normalized mobile number for display only
+ * (e.g. `09171234567` -> `0917••••567`).
+ *
+ * Callers must keep using the unmasked normalized value for API requests;
+ * masking never changes the number that is verified.
+ */
+export function maskMobileNumber(normalized: string): string {
+  if (!normalized) {
+    return '';
+  }
+
+  const digits = normalized.replace(/\D/g, '');
+  const visibleStart = 4;
+  const visibleEnd = 3;
+
+  if (digits.length <= visibleStart + visibleEnd) {
+    return digits;
+  }
+
+  return (
+    digits.slice(0, visibleStart) +
+    MASK_CHARACTER.repeat(digits.length - visibleStart - visibleEnd) +
+    digits.slice(-visibleEnd)
+  );
+}
+
 /** Returns true only for exactly 11 digits, starting with 09. */
 export function isValidIranianMobile(normalized: string): boolean {
   return IRAN_MOBILE_REGEX.test(normalized);

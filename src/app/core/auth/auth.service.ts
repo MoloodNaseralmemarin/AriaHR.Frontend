@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { catchError, finalize, map } from 'rxjs/operators';
 
+import { resolveApiErrorMessage } from '../http/api-error.util';
 import { AuthApiService } from './auth-api.service';
 import {
   AuthUserDto,
@@ -53,15 +54,11 @@ AuthService {
         otpCode: res.otpCode,
       })),
       catchError((error) => {
-        let errorMessage = 'ارسال کد تایید با خطا مواجه شد.';
-        if (error.error && typeof error.error.message === 'string') {
-          errorMessage = error.error.message;
-        } else if (error.message) {
-          errorMessage = error.message;
-        }
+        // ASP.NET Core returns ProblemDetails (`detail`/`title`), so reuse the
+        // shared parser instead of only reading a legacy `message` field.
         return of({
           success: false,
-          message: errorMessage,
+          message: resolveApiErrorMessage(error, 'ارسال کد تایید با خطا مواجه شد.'),
         });
       })
     );
@@ -111,13 +108,9 @@ AuthService {
           };
         }),
         catchError((error) => {
-          let errorMessage = 'تایید کد با خطا مواجه شد. دوباره تلاش کنید.';
-          if (error.error && typeof error.error.message === 'string') {
-            errorMessage = error.error.message;
-          }
           return of({
             success: false,
-            message: errorMessage,
+            message: resolveApiErrorMessage(error, 'تایید کد با خطا مواجه شد. دوباره تلاش کنید.'),
           });
         })
       );

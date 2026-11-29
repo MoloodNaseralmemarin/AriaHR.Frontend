@@ -1,19 +1,24 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VerifyOtpPageComponent } from './verify-otp-page.component';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 
 describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
   let component: VerifyOtpPageComponent;
   let fixture: ComponentFixture<VerifyOtpPageComponent>;
-  let mockAuthService: { verifyOtp: any; resendOtp: any };
+  let mockAuthService: { verifyOtp: any; resendOtp: any; getDefaultDashboardRoute: any };
+  let navigateSpy: any;
 
   beforeEach(async () => {
+    // The page only works when the login flow handed it a mobile number.
+    history.replaceState({ mobileNumber: '09123456789' }, '');
+
     mockAuthService = {
       verifyOtp: vi.fn().mockReturnValue(of({ success: true })),
       resendOtp: vi.fn().mockReturnValue(of({ success: true })),
+      getDefaultDashboardRoute: vi.fn().mockReturnValue('/employee/dashboard'),
     };
 
     await TestBed.configureTestingModule({
@@ -24,13 +29,56 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       ],
     }).compileComponents();
 
+    navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
     fixture = TestBed.createComponent(VerifyOtpPageComponent);
     component = fixture.componentInstance;
+    // Submit-button clicks only dispatch a form submission while the form is in the document.
+    document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.nativeElement.remove();
+    history.replaceState(null, '');
+    vi.restoreAllMocks();
   });
 
   it('should create component', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should display the masked mobile number in Persian digits', () => {
+    expect(component.mobileNumber()).toBe('09123456789');
+    expect(component.maskedMobileNumber()).toBe('۰۹۱۲••••۷۸۹');
+    expect(fixture.nativeElement.textContent).not.toContain('09123456789');
+  });
+
+  it('should redirect to /login when no mobile number was provided', () => {
+    history.replaceState(null, '');
+    navigateSpy.mockClear();
+
+    const redirectFixture = TestBed.createComponent(VerifyOtpPageComponent);
+    redirectFixture.detectChanges();
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+    expect(redirectFixture.componentInstance.mobileNumber()).toBe('');
+    expect(redirectFixture.nativeElement.querySelector('input')).toBeNull();
+  });
+
+  it('should redirect to /login when the provided mobile number is invalid', () => {
+    history.replaceState({ mobileNumber: '12345' }, '');
+    navigateSpy.mockClear();
+
+    TestBed.createComponent(VerifyOtpPageComponent).detectChanges();
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+  });
+
+  it('should navigate back to /login from the edit action', () => {
+    component.onChangeMobileNumber();
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
   });
 
   it('should render 4 input elements with LTR dir attribute', () => {
@@ -56,13 +104,13 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       fixture.detectChanges();
     }
 
-    expect(component.digits()).toEqual(['2', '5', '6', '5']);
-    expect(component.fullCode()).toBe('2565');
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
     expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565');
+    // A successful verification clears the boxes while navigating to the dashboard.
+    expect(component.digits()).toEqual(['', '', '', '']);
   });
 
-  it('Test B & Persian OTP: should display Persian digits visually LTR and verify normalized ASCII payload', () => {
+  it('Test B & Persian OTP: should accept Persian digits and verify the normalized ASCII payload', () => {
     const inputs: HTMLInputElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('input')
     );
@@ -75,9 +123,26 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       fixture.detectChanges();
     }
 
-    expect(component.digits()).toEqual(['۲', '۵', '۶', '۵']);
-    expect(component.fullCode()).toBe('2565');
+    // Any digit script is accepted and normalized to ASCII for the API payload.
     expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565');
+    expect(component.digits()).toEqual(['', '', '', '']);
+  });
+
+  it('should accept Arabic-Indic digits typed into the boxes', () => {
+    const inputs: HTMLInputElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('input')
+    );
+
+    const arabicDigits = ['٧', '٨', '٩', '٠'];
+    for (let i = 0; i < 4; i++) {
+      inputs[i].focus();
+      inputs[i].value = arabicDigits[i];
+      inputs[i].dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '7890');
+    expect(component.digits()).toEqual(['', '', '', '']);
   });
 
   it('Test C & D: should NOT auto-verify while editing after a failed OTP verification', () => {
@@ -205,7 +270,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     expect(document.activeElement).toBe(inputs[0]);
   });
 
-  it('Test H & Paste: pasting 2565 fills boxes in LTR order [2, 5, 6, 5] and triggers verify once', () => {
+  it('Test H & Paste: pasting Persian ۲۵۶۵ fills boxes in LTR order [2, 5, 6, 5] and triggers verify once', () => {
     const inputs: HTMLInputElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('input')
     );
@@ -213,16 +278,58 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
 
     const pasteEvent = new Event('paste', { bubbles: true, cancelable: true }) as any;
     pasteEvent.clipboardData = {
-      getData: (format: string) => (format === 'text' || format === 'text/plain' ? '2565' : ''),
+      getData: (format: string) => (format === 'text' || format === 'text/plain' ? '۲۵۶۵' : ''),
     };
 
     inputs[0].dispatchEvent(pasteEvent);
     fixture.detectChanges();
 
-    expect(component.digits()).toEqual(['2', '5', '6', '5']);
-    expect(component.fullCode()).toBe('2565');
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
     expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565');
+    expect(component.digits()).toEqual(['', '', '', '']);
+  });
+
+  it('should offer resend after the countdown and restart it on resend', () => {
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('ارسال مجدد کد تا');
+
+    component.digits.set(['1', '2', '3', '4']);
+    component.countdown.set(0);
+    fixture.detectChanges();
+
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>
+    );
+    const resendBtn = buttons.find((btn) => btn.textContent?.includes('ارسال مجدد کد تایید'));
+    expect(resendBtn).toBeTruthy();
+
+    resendBtn!.click();
+    fixture.detectChanges();
+
+    expect(mockAuthService.resendOtp).toHaveBeenCalledWith('09123456789');
+    expect(component.digits()).toEqual(['', '', '', '']);
+    expect(component.countdown()).toBe(120);
+    expect(fixture.nativeElement.textContent).toContain('ارسال مجدد کد تا');
+  });
+
+  it('should link the error alert to the OTP inputs', () => {
+    component.digits.set(['1', '2', '3', '4']);
+    component.submitState.set('error');
+    component.errorMessage.set('کد وارد شده معتبر نیست.');
+    fixture.detectChanges();
+
+    const alert = fixture.nativeElement.querySelector('#otp-error') as HTMLElement;
+    expect(alert).toBeTruthy();
+    expect(alert.getAttribute('role')).toBe('alert');
+
+    const inputs: HTMLInputElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('input')
+    );
+    inputs.forEach((input) => {
+      expect(input.getAttribute('aria-describedby')).toBe('otp-error');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.classList.contains('otp-input--error')).toBe(true);
+    });
   });
 
   it('should prevent duplicate verification requests when submit button is clicked multiple times while loading', () => {

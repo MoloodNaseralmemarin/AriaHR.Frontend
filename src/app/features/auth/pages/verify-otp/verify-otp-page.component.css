@@ -1,14 +1,3 @@
-@keyframes page-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes card-rise-in {
   from {
     opacity: 0;
@@ -31,10 +20,6 @@
   }
 }
 
-.animate-page-in {
-  animation: page-fade-in 0.35s ease-out both;
-}
-
 .animate-card-in {
   animation: card-rise-in 0.4s ease-out 0.05s both;
 }
@@ -43,8 +28,17 @@
   animation: message-in 0.2s ease-out both;
 }
 
+/* Keep the focused box in the error palette instead of switching to the blue focus ring. */
+.otp-input--error:focus {
+  border-color: #fb7185;
+  box-shadow: 0 0 0 3px rgb(251 113 133 / 0.2);
+}
+
+.otp-input--error:focus-visible {
+  outline-color: #f43f5e;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-page-in,
   .animate-card-in,
   .animate-msg-in {
     animation: none;

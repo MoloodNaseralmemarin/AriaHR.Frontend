@@ -1,137 +1,158 @@
 <main
   dir="rtl"
   lang="fa"
-  class="min-h-dvh w-full bg-gray-50 flex flex-col items-center justify-center px-4 py-10 sm:py-16"
+  class="min-h-dvh w-full bg-slate-100 flex flex-col items-center justify-center px-4 py-10 sm:py-16"
 >
-  <div class="w-full max-w-sm mx-auto flex flex-col items-center animate-page-in">
+  <!-- Nothing is rendered until a real, valid mobile number arrives from the login flow. -->
+  @if (maskedMobileNumber()) {
+    <div class="w-full max-w-sm mx-auto flex flex-col items-center">
 
-    <!-- Logo -->
-    <div class="mb-6">
-      <img
-        src="/assets/logo/logo.png"
-        alt="AriaHR"
-        class="h-12 w-auto select-none"
-        width="120"
-        height="48"
-      />
-    </div>
-
-    <!-- Branding -->
-    <div class="text-center mb-8">
-      <h1 class="text-xl sm:text-2xl font-bold text-gray-900 leading-snug">
-        تایید شماره موبایل
-      </h1>
-      <p class="mt-2 text-sm text-gray-500 leading-relaxed">
-        کد ۴ رقمی ارسال شده به شماره زیر را وارد کنید
-      </p>
-
-      <!-- Mobile info & Edit action -->
-      <div class="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-gray-700 bg-gray-100 px-3 py-1 rounded-full dir-ltr" dir="ltr">
-        <span>{{ mobileNumber() | persianDigits }}</span>
-        <button
-          type="button"
-          (click)="onChangeMobileNumber()"
-          class="text-xs text-blue-600 hover:text-blue-700 underline font-medium cursor-pointer ml-1"
-        >
-          ویرایش
-        </button>
+      <!-- Logo -->
+      <div class="mb-6 flex items-center justify-center p-3 bg-white rounded-2xl shadow-xs ring-1 ring-slate-200">
+        <img
+          src="/assets/logo/logo.png"
+          alt="AriaHR"
+          class="h-10 w-auto select-none"
+          width="120"
+          height="40"
+        />
       </div>
-    </div>
 
-    <!-- Card -->
-    <section
-      class="w-full bg-white rounded-2xl shadow-sm ring-1 ring-gray-100 p-6 sm:p-7 animate-card-in"
-      aria-label="تایید کد ورود"
-    >
-      <form (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-6">
+      <!-- Branding -->
+      <header class="text-center mb-6">
+        <h1 class="text-2xl font-bold text-slate-900 leading-snug">
+          تایید شماره موبایل
+        </h1>
+        <p class="mt-1 text-sm font-medium text-slate-600 leading-relaxed">
+          کد ۴ رقمی ارسال‌شده به شماره زیر را وارد کنید.
+        </p>
+      </header>
 
-        <!-- OTP 4-Digit Inputs -->
-        <div class="flex flex-col gap-2">
-          <label id="otp-label" class="text-sm font-medium text-gray-700 text-center">
-            کد تایید ۴ رقمی
-          </label>
+      <!-- Card -->
+      <section
+        class="w-full bg-white rounded-2xl shadow-md border border-slate-200 p-6 sm:p-7 animate-card-in"
+        aria-labelledby="otp-heading"
+      >
+        <form (submit)="onSubmit($event)" novalidate class="flex flex-col gap-5">
 
-          <div class="flex items-center justify-center gap-3 dir-ltr" dir="ltr" (paste)="onPaste($event)">
-            @for (digit of digits(); track $index) {
-              <input
-                #otpInput
-                type="text"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                maxlength="1"
-                dir="ltr"
-                [value]="digit"
-                [attr.aria-label]="'رقم ' + getDigitLabel($index) + ' کد تایید'"
-                (focus)="onFocus($event)"
-                (input)="onDigitInput($event, $index)"
-                (keydown)="onKeyDown($event, $index)"
-                [disabled]="submitState() === 'loading'"
-                class="w-13 h-14 text-center text-xl font-bold text-gray-900 rounded-xl border border-gray-200 bg-white
-                       transition-colors duration-150
-                       focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500
-                       disabled:bg-gray-50 disabled:text-gray-400"
-              />
-            }
-          </div>
-        </div>
-
-        <!-- Timer & Resend -->
-        <div class="text-center text-xs text-gray-500 min-h-[24px] flex items-center justify-center">
-          @if (countdown() > 0) {
-            <span class="inline-flex items-center gap-1.5 dir-rtl" dir="rtl">
-              <span>ارسال مجدد کد تا</span>
-              <span class="font-semibold text-gray-700 dir-ltr inline-block tabular-nums text-sm" dir="ltr">{{ formattedCountdown() }}</span>
-              <span>دیگر</span>
+          <!-- Masked mobile number & edit action -->
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+            <span dir="ltr" class="text-sm font-semibold text-slate-900 tracking-wide tabular-nums">
+              {{ maskedMobileNumber() }}
             </span>
-          } @else {
+
             <button
               type="button"
-              (click)="onResendOtp()"
-              [disabled]="submitState() === 'loading'"
-              class="text-blue-600 hover:text-blue-700 font-semibold underline cursor-pointer disabled:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 rounded px-1"
+              (click)="onChangeMobileNumber()"
+              class="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-blue-700
+                     transition-colors duration-150 hover:bg-blue-50 hover:text-blue-800
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1
+                     cursor-pointer"
             >
-              ارسال مجدد کد تایید
+              ویرایش شماره
             </button>
-          }
-        </div>
+          </div>
 
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          [disabled]="isSubmitDisabled()"
-          class="relative h-12 w-full rounded-xl font-semibold text-sm text-white
-                 bg-blue-600 transition-all duration-150
-                 hover:bg-blue-700 active:bg-blue-800 active:scale-[0.99]
-                 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:ring-offset-2
-                 disabled:bg-gray-300 disabled:cursor-not-allowed disabled:active:scale-100"
-        >
-          @if (submitState() === 'loading') {
-            <span class="inline-flex items-center justify-center gap-2">
+          <!-- OTP inputs (kept LTR so the first digit is entered left-to-right) -->
+          <div class="flex flex-col gap-2">
+            <h2 id="otp-heading" class="sr-only">کد تایید ۴ رقمی</h2>
+
+            <div
+              dir="ltr"
+              role="group"
+              aria-labelledby="otp-heading"
+              class="grid grid-cols-4 gap-2.5 sm:gap-3"
+              (paste)="onPaste($event)"
+            >
+              @for (digit of digits(); track $index) {
+                <input
+                  #otpInput
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="1"
+                  dir="ltr"
+                  [value]="digit"
+                  [attr.aria-label]="'رقم ' + getDigitLabel($index) + ' کد تایید'"
+                  [attr.aria-invalid]="submitState() === 'error'"
+                  [attr.aria-describedby]="submitState() === 'error' ? 'otp-error' : null"
+                  (focus)="onFocus($event)"
+                  (input)="onDigitInput($event, $index)"
+                  (keydown)="onKeyDown($event, $index)"
+                  [readOnly]="submitState() === 'loading'"
+                  class="h-14 sm:h-16 w-full rounded-xl border bg-slate-50 text-center text-2xl font-bold text-slate-900 tabular-nums
+                         transition-colors duration-150
+                         focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                  [class.border-slate-300]="!digit && submitState() !== 'error'"
+                  [class.border-slate-400]="!!digit && submitState() !== 'error'"
+                  [class.border-rose-400]="submitState() === 'error'"
+                  [class.otp-input--error]="submitState() === 'error'"
+                />
+              }
+            </div>
+          </div>
+
+          <!-- Error feedback -->
+          @if (submitState() === 'error' && errorMessage()) {
+            <p
+              id="otp-error"
+              role="alert"
+              class="flex items-start gap-2 text-sm font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 animate-msg-in"
+            >
               <span
-                class="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin"
+                class="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold"
                 aria-hidden="true"
-              ></span>
-              <span>در حال بررسی...</span>
-            </span>
-          } @else {
-            <span>تایید و ورود</span>
+              >!</span>
+              <span>{{ errorMessage() }}</span>
+            </p>
           }
-        </button>
 
-        <!-- Error Message -->
-        @if (submitState() === 'error' && errorMessage()) {
-          <p
-            role="alert"
-            class="flex items-center gap-2 text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2.5 animate-msg-in"
+          <!-- Resend countdown / action -->
+          <div class="flex min-h-6 items-center justify-center text-xs text-slate-500">
+            @if (countdown() > 0) {
+              <span class="inline-flex items-center gap-1.5">
+                <span>ارسال مجدد کد تا</span>
+                <span dir="ltr" class="font-semibold text-slate-700 tabular-nums">{{ formattedCountdown() }}</span>
+                <span>دیگر</span>
+              </span>
+            } @else {
+              <button
+                type="button"
+                (click)="onResendOtp()"
+                [disabled]="submitState() === 'loading'"
+                class="rounded px-1 font-semibold text-blue-700 underline underline-offset-2 transition-colors
+                       hover:text-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600
+                       disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer"
+              >
+                ارسال مجدد کد تایید
+              </button>
+            }
+          </div>
+
+          <!-- Submit -->
+          <button
+            type="submit"
+            [disabled]="isSubmitDisabled()"
+            class="relative h-12 w-full rounded-xl font-bold text-sm text-white
+                   bg-blue-600 shadow-sm transition-all duration-150
+                   hover:bg-blue-700 active:bg-blue-800 active:scale-[0.99]
+                   focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2
+                   disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed disabled:active:scale-100"
           >
-            <span
-              class="flex-shrink-0 h-4 w-4 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center"
-              aria-hidden="true"
-            >!</span>
-            {{ errorMessage() }}
-          </p>
-        }
-      </form>
-    </section>
-  </div>
+            @if (submitState() === 'loading') {
+              <span class="inline-flex items-center justify-center gap-2">
+                <span
+                  class="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin"
+                  aria-hidden="true"
+                ></span>
+                <span>در حال بررسی...</span>
+              </span>
+            } @else {
+              <span>تایید و ورود</span>
+            }
+          </button>
+        </form>
+      </section>
+    </div>
+  }
 </main>

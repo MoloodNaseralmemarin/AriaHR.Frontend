@@ -11,40 +11,29 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import { AuthService, OtpVerifyResponse } from '../../../../core/auth/auth.service';
-import { isValidIranianMobile, normalizeMobileNumber, toPersianDigits } from '../../../../shared/utils/mobile-number.util';
-import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import {
+  isValidIranianMobile,
+  maskMobileNumber,
+  normalizeMobileNumber,
+  toPersianDigits,
+} from '../../../../shared/utils/mobile-number.util';
 
 type SubmitState = 'idle' | 'loading' | 'error';
 
 const COUNTDOWN_SECONDS = 120;
+const OTP_LENGTH = 4;
 
-const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
-const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '۷', '۸', '۹'];
-
+/** Digits of any typed or pasted text, accepting Persian, Arabic-Indic and ASCII digits. */
 function extractRawDigits(raw: string): string[] {
-  if (!raw) return [];
-  const result: string[] = [];
-  for (const char of raw) {
-    if (
-      PERSIAN_DIGITS.includes(char) ||
-      ARABIC_DIGITS.includes(char) ||
-      (char >= '0' && char <= '9')
-    ) {
-      result.push(char);
-    }
-  }
-  return result;
+  return [...normalizeMobileNumber(raw)].slice(0, OTP_LENGTH);
 }
 
 @Component({
   selector: 'app-verify-otp-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, PersianDigitsPipe],
   templateUrl: './verify-otp-page.component.html',
   styleUrl: './verify-otp-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,7 +44,12 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
 
   @ViewChildren('otpInput') otpInputs!: QueryList<ElementRef<HTMLInputElement>>;
 
-  readonly mobileNumber = signal('09123456789');
+  /**
+   * The normalized mobile number being verified. It only ever comes from the
+   * login flow (router navigation state) — never from a placeholder value.
+   */
+  readonly mobileNumber = signal('');
+
   readonly digits = signal<string[]>(['', '', '', '']);
   readonly submitState = signal<SubmitState>('idle');
   readonly errorMessage = signal('');
@@ -63,6 +57,12 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
   readonly hasFailedAttempt = signal(false);
 
   private timerRef: ReturnType<typeof setInterval> | null = null;
+
+  /** Persian digits with the middle digits masked; the stored number stays intact. */
+  readonly maskedMobileNumber = computed(() => {
+    const mobile = this.mobileNumber();
+    return mobile ? toPersianDigits(maskMobileNumber(mobile)) : '';
+  });
 
   readonly formattedCountdown = computed(() => {
     const total = this.countdown();
@@ -75,21 +75,32 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
 
   readonly fullCode = computed(() => normalizeMobileNumber(this.digits().join('')));
 
-  readonly isCodeComplete = computed(() => this.fullCode().length === 4);
+  readonly isCodeComplete = computed(() => this.fullCode().length === OTP_LENGTH);
 
   readonly isSubmitDisabled = computed(
     () => !this.isCodeComplete() || this.submitState() === 'loading'
   );
 
   ngOnInit(): void {
-    const navState = history.state;
-    if (navState && navState.mobileNumber) {
-      this.mobileNumber.set(navState.mobileNumber);
+    const state = history.state as { mobileNumber?: unknown } | null;
+    const mobile =
+      typeof state?.mobileNumber === 'string' ? normalizeMobileNumber(state.mobileNumber) : '';
+
+    // Direct visits and any invalid/placeholder value must not reach an OTP request.
+    if (!isValidIranianMobile(mobile)) {
+      void this.router.navigate(['/login'], { replaceUrl: true });
+      return;
     }
+
+    this.mobileNumber.set(mobile);
     this.startCountdown();
   }
 
   ngAfterViewInit(): void {
+    if (!this.mobileNumber()) {
+      return;
+    }
+
     setTimeout(() => {
       const firstInput = this.otpInputs.first?.nativeElement;
       if (firstInput) {
@@ -139,7 +150,7 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
     }
 
     // Auto focus next box if a digit was entered
-    if (lastChar && index < 3) {
+    if (lastChar && index < OTP_LENGTH - 1) {
       const inputsArray = this.otpInputs.toArray();
       const nextInput = inputsArray[index + 1]?.nativeElement;
       if (nextInput) {
@@ -158,23 +169,23 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
     const inputsArray = this.otpInputs.toArray();
     const currentDigits = [...this.digits()];
 
-    if (rawDigits.length >= 4) {
-      for (let i = 0; i < 4; i++) {
+    if (rawDigits.length >= OTP_LENGTH) {
+      for (let i = 0; i < OTP_LENGTH; i++) {
         currentDigits[i] = rawDigits[i];
       }
       this.digits.set(currentDigits);
-      const targetInput = inputsArray[3]?.nativeElement;
+      const targetInput = inputsArray[OTP_LENGTH - 1]?.nativeElement;
       targetInput?.focus();
       targetInput?.select();
     } else {
       for (let i = 0; i < rawDigits.length; i++) {
         const targetIdx = startIndex + i;
-        if (targetIdx < 4) {
+        if (targetIdx < OTP_LENGTH) {
           currentDigits[targetIdx] = rawDigits[i];
         }
       }
       this.digits.set(currentDigits);
-      const nextIdx = Math.min(startIndex + rawDigits.length, 3);
+      const nextIdx = Math.min(startIndex + rawDigits.length, OTP_LENGTH - 1);
       const targetInput = inputsArray[nextIdx]?.nativeElement;
       targetInput?.focus();
       targetInput?.select();
@@ -205,7 +216,7 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
     // ArrowRight moves focus visually right (towards index + 1)
     if (event.key === 'ArrowRight') {
       event.preventDefault();
-      if (index < 3) {
+      if (index < OTP_LENGTH - 1) {
         const nextInput = inputsArray[index + 1]?.nativeElement;
         nextInput?.focus();
         nextInput?.select();
@@ -260,14 +271,20 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   onChangeMobileNumber(): void {
-    this.router.navigate(['/login']);
+    void this.router.navigate(['/login']);
   }
 
   onResendOtp(): void {
     if (this.countdown() > 0) return;
 
+    const mobile = this.mobileNumber();
+    if (!isValidIranianMobile(mobile)) {
+      void this.router.navigate(['/login'], { replaceUrl: true });
+      return;
+    }
+
     this.submitState.set('loading');
-    this.authService.resendOtp(this.mobileNumber()).subscribe({
+    this.authService.resendOtp(mobile).subscribe({
       next: () => {
         this.submitState.set('idle');
         this.digits.set(['', '', '', '']);
@@ -285,12 +302,14 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
     });
   }
 
-  onSubmit(): void {
+  onSubmit(event?: Event): void {
+    event?.preventDefault();
+
     if (this.isSubmitDisabled() || this.submitState() === 'loading') return;
 
-    const currentPhone = normalizeMobileNumber(this.mobileNumber());
-    if (!currentPhone || !isValidIranianMobile(currentPhone)) {
-      this.errorMessage.set('شماره موبایل معتبر نیست.');
+    const currentPhone = this.mobileNumber();
+    if (!isValidIranianMobile(currentPhone)) {
+      void this.router.navigate(['/login'], { replaceUrl: true });
       return;
     }
 
@@ -309,6 +328,7 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
             this.hasFailedAttempt.set(true);
             this.submitState.set('error');
             this.errorMessage.set('نقش کاربر مشخص نیست. ورود انجام نشد.');
+            this.focusOtpForRetry();
             return;
           }
 
@@ -318,14 +338,25 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
           this.hasFailedAttempt.set(true);
           this.submitState.set('error');
           this.errorMessage.set(res.message || 'کد وارد شده معتبر نیست.');
+          this.focusOtpForRetry();
         }
       },
       error: () => {
         this.hasFailedAttempt.set(true);
         this.submitState.set('error');
         this.errorMessage.set('تایید کد با خطا مواجه شد. دوباره تلاش کنید.');
+        this.focusOtpForRetry();
       },
     });
+  }
+
+  /** Returns focus to the first code box after a failed attempt so retrying is immediate. */
+  private focusOtpForRetry(): void {
+    const firstInput = this.otpInputs.first?.nativeElement;
+    if (firstInput) {
+      firstInput.focus();
+      firstInput.select();
+    }
   }
 
   private startCountdown(): void {
