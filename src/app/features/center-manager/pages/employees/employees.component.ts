@@ -10,6 +10,7 @@ import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-
 import { mockEmployees } from '../../mock-data/mock-data';
 import { attendanceStatusMap } from '../../../../shared/utils/status-map';
 import { Employee } from '../../../../shared/models/center-manager.models';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
 type EmployeeFilter = 'all' | 'active' | 'inactive';
 
@@ -27,8 +28,7 @@ type EmployeeFilter = 'all' | 'active' | 'inactive';
     PageHeaderComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
-    SkeletonLoaderComponent,
-  ],
+    SkeletonLoaderComponent, PersianDigitsPipe],
   templateUrl: './employees.component.html',
   styleUrls: ['./employees.component.css'],
 })

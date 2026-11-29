@@ -35,7 +35,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
               <p class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full inline-block">
                 {{ roleTitle() }}
               </p>
-              <p class="text-xs text-slate-500 pt-1">شناسه کاربری: <span class="font-mono">{{ u.id || '---' }}</span></p>
+              <p class="text-xs text-slate-500 pt-1">شناسه کاربری: <span class="font-mono">{{ (u.id || '---') | persianDigits }}</span></p>
             </div>
           </div>
 
@@ -60,7 +60,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
 
             <div class="rounded-xl bg-slate-50 p-4 border border-slate-100">
               <span class="block text-xs font-medium text-slate-500">شناسه مرکز / سازمان</span>
-              <strong class="mt-1 block text-sm font-mono text-slate-800">{{ u.organizationId || 'ثبت نشده' }}</strong>
+              <strong class="mt-1 block text-sm font-mono text-slate-800">{{ (u.organizationId || 'ثبت نشده') | persianDigits }}</strong>
             </div>
           </div>
 

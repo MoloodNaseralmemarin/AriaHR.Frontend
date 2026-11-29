@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { NotificationService } from '../../../notifications/services/notification.service';
 import { LogoutButtonComponent } from '../../../../shared/components/logout-button/logout-button.component';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
 interface NavItem {
   label: string;
@@ -15,7 +16,7 @@ interface NavItem {
 @Component({
   selector: 'app-sidebar-nav',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, LogoutButtonComponent],
+  imports: [CommonModule, RouterLink, RouterLinkActive, LogoutButtonComponent, PersianDigitsPipe],
   template: `
     <aside
       class="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-l border-slate-200 bg-white md:flex"
@@ -58,7 +59,7 @@ interface NavItem {
             *ngIf="item.badge && item.badge > 0"
             class="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[11px] font-bold text-white"
           >
-            {{ item.badge }}
+            {{ item.badge | persianDigits }}
           </span>
         </a>
       </nav>

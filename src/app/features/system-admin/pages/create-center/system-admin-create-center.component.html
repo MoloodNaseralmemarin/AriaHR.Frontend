@@ -1,7 +1,7 @@
 <section class="space-y-5">
   <a routerLink="/system-admin/centers" class="back">→ بازگشت</a>
   <div>
-    <p class="eyebrow">مرحله {{ step() }} از ۲</p>
+    <p class="eyebrow">مرحله {{ step() | persianDigits }} از ۲</p>
     <h1>{{ step() === 1 ? 'ثبت مرکز جدید' : 'اطلاعات مدیر مرکز' }}</h1>
     <p class="subtitle">
       {{ step() === 1 ? 'اطلاعات اصلی مرکز را وارد کنید' : 'مدیر این مرکز را مشخص کنید' }}

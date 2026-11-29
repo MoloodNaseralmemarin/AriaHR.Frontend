@@ -17,8 +17,9 @@ import { Router } from '@angular/router';
 
 import { AuthService, OtpVerifyResponse } from '../../../../core/auth/auth.service';
 import { isValidIranianMobile, normalizeMobileNumber, toPersianDigits } from '../../../../shared/utils/mobile-number.util';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
-type SubmitState = 'idle' | 'loading' | 'success' | 'error';
+type SubmitState = 'idle' | 'loading' | 'error';
 
 const COUNTDOWN_SECONDS = 120;
 
@@ -43,7 +44,7 @@ function extractRawDigits(raw: string): string[] {
 @Component({
   selector: 'app-verify-otp-page',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PersianDigitsPipe],
   templateUrl: './verify-otp-page.component.html',
   styleUrl: './verify-otp-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -311,11 +312,8 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
             return;
           }
 
-          this.submitState.set('success');
-          setTimeout(() => {
-            this.digits.set(['', '', '', '']);
-            this.router.navigate([targetRoute]);
-          }, 400);
+          this.digits.set(['', '', '', '']);
+          this.router.navigate([targetRoute]);
         } else {
           this.hasFailedAttempt.set(true);
           this.submitState.set('error');

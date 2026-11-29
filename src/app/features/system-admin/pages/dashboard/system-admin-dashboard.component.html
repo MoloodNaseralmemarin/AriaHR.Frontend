@@ -215,7 +215,7 @@
                   {{ getRelativeTime(item.timestamp) }}
                 </time>
               </div>
-              <p class="mt-1.5 truncate text-xs text-slate-500 pr-4">{{ item.detail }}</p>
+              <p class="mt-1.5 truncate text-xs text-slate-500 pr-4">{{ item.detail | persianDigits }}</p>
             </div>
           }
         </div>

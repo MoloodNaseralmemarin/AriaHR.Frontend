@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NotificationService } from '../../../notifications/services/notification.service';
 import { MobileNavDrawerComponent, MobileDrawerNavItem } from '../../../../shared/components/mobile-nav-drawer/mobile-nav-drawer.component';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
 interface BottomNavItem {
   label: string;
@@ -14,7 +15,7 @@ interface BottomNavItem {
 @Component({
   selector: 'app-system-admin-bottom-nav',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, MobileNavDrawerComponent],
+  imports: [CommonModule, RouterLink, RouterLinkActive, MobileNavDrawerComponent, PersianDigitsPipe],
   template: `
     <nav
       class="fixed inset-x-0 bottom-0 z-30 flex items-stretch justify-around border-t border-slate-200 bg-white/95 px-1 pb-[max(env(safe-area-inset-bottom),0.25rem)] backdrop-blur md:hidden"
@@ -35,7 +36,7 @@ interface BottomNavItem {
             *ngIf="item.badge && item.badge > 0"
             class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[9px] font-bold text-white ring-2 ring-white"
           >
-            {{ item.badge }}
+            {{ item.badge | persianDigits }}
           </span>
         </span>
         {{ item.label }}

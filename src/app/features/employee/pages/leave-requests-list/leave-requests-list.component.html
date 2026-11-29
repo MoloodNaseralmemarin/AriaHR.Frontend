@@ -311,7 +311,7 @@
                 جزئیات درخواست مرخصی
               </h2>
               <span *ngIf="selectedRequest()?.id" class="text-xs text-slate-400 font-mono">
-                شناسه: {{ selectedRequest()?.id }}
+                شناسه: {{ selectedRequest()?.id | persianDigits }}
               </span>
             </div>
             <button

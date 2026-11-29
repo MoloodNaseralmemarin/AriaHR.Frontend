@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { LogoutButtonComponent } from '../logout-button/logout-button.component';
+import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
 
 export interface MobileDrawerNavItem {
   label: string;
@@ -17,7 +18,7 @@ export interface MobileDrawerNavItem {
 @Component({
   selector: 'app-mobile-nav-drawer',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, LogoutButtonComponent],
+  imports: [CommonModule, RouterLink, RouterLinkActive, LogoutButtonComponent, PersianDigitsPipe],
   template: `
     @if (isOpen) {
       <div
@@ -81,7 +82,7 @@ export interface MobileDrawerNavItem {
                 *ngIf="item.badge && item.badge > 0"
                 class="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[11px] font-bold text-white"
               >
-                {{ item.badge }}
+                {{ item.badge | persianDigits }}
               </span>
             </a>
           }

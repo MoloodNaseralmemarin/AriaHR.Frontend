@@ -58,7 +58,7 @@
             <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
               <dt class="text-[11px] font-medium text-slate-500">مختصات</dt>
               <dd class="mt-1 font-mono text-sm font-semibold text-slate-800" dir="ltr">
-                {{ location.lat }}, {{ location.lng }}
+                {{ location.lat | persianDigits }}, {{ location.lng | persianDigits }}
               </dd>
             </div>
           }

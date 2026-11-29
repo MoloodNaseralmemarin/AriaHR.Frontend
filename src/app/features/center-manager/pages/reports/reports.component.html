@@ -60,7 +60,7 @@
           <div
             class="w-full max-w-[28px] rounded-t-md bg-blue-500/85 transition-all"
             [style.height.%]="bar.presentPercent"
-            [title]="bar.presentPercent + '%'"
+            [title]="(bar.presentPercent | persianDigits) + '٪'"
           ></div>
         </div>
         <span class="text-xs text-slate-400">{{ bar.label }}</span>

@@ -1,5 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
 
 export type SummaryTone = 'default' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -11,7 +12,7 @@ export type SummaryTone = 'default' | 'success' | 'warning' | 'danger' | 'info';
 @Component({
   selector: 'app-summary-card',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, PersianDigitsPipe],
   host: {
     class: 'block h-full min-w-0',
   },
@@ -35,7 +36,7 @@ export type SummaryTone = 'default' | 'success' | 'warning' | 'danger' | 'info';
       <!-- Bottom Section: Statistic Value -->
       <div class="pt-1">
         <p class="text-xl sm:text-2xl font-bold tracking-tight text-slate-800">
-          {{ value }}
+          {{ value | persianDigits }}
         </p>
       </div>
     </div>

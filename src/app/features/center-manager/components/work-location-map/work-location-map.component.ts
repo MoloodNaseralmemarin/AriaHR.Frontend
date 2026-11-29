@@ -34,6 +34,7 @@ import {
   WORK_LOCATION_MAX_RADIUS_METERS,
   WORK_LOCATION_MIN_RADIUS_METERS,
 } from '../../utils/work-location.constants';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
 export interface WorkLocationPoint {
   lat: number;
@@ -65,6 +66,7 @@ declare const L: any;
 @Component({
   selector: 'app-work-location-map',
   standalone: true,
+  imports: [PersianDigitsPipe],
   templateUrl: './work-location-map.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
