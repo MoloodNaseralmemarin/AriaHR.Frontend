@@ -17,7 +17,7 @@ describe('JalaliDatePickerComponent (Isolated Unit Tests)', () => {
 
     // Default: ASCII digits, YYYY-MM-DD
     picker.writeValue('2026-05-05');
-    expect(picker.displayValue()).toBe('1405-02-15');
+    expect(picker.displayValue()).toBe('1405/02/15');
     expect(picker.dayInput()).toBe('15');
     expect(picker.monthSelect()).toBe('2');
     expect(picker.yearInput()).toBe('1405');
@@ -26,7 +26,7 @@ describe('JalaliDatePickerComponent (Isolated Unit Tests)', () => {
     picker.digitsFormat = 'persian';
     picker.dateFormat = 'DD-MM-YYYY';
     picker.writeValue('2026-05-05');
-    expect(picker.displayValue()).toBe('۱۵-۰۲-۱۴۰۵');
+    expect(picker.displayValue()).toBe('۱۵/۰۲/۱۴۰۵');
     expect(picker.dayInput()).toBe('۱۵');
     expect(picker.monthSelect()).toBe('2');
     expect(picker.yearInput()).toBe('۱۴۰۵');
@@ -56,7 +56,7 @@ describe('JalaliDatePickerComponent (Isolated Unit Tests)', () => {
 
     picker.onInputChange(mockEvent);
 
-    expect(picker.displayValue()).toBe('1405-02-15');
+    expect(picker.displayValue()).toBe('1405/02/15');
     expect(lastOutput).toBe('2026-05-05');
   });
 
@@ -79,7 +79,7 @@ describe('JalaliDatePickerComponent (Isolated Unit Tests)', () => {
     picker.onSegmentSelect('month', { target: { value: '2' } } as unknown as Event);
     picker.onSegmentInput('year', { target: { value: '1405' } } as unknown as Event);
 
-    expect(picker.displayValue()).toBe('1405-02-15');
+    expect(picker.displayValue()).toBe('1405/02/15');
     expect(lastOutput).toBe('2026-05-05');
   });
 

@@ -265,11 +265,11 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
       if (this.dateFormat === 'YYYY-MM-DD') {
         display = [formatDigits(yearVal), formatDigits(monthPad), formatDigits(dayPad)]
           .filter(Boolean)
-          .join('-');
+          .join('/');
       } else {
         display = [formatDigits(dayPad), formatDigits(monthPad), formatDigits(yearVal)]
           .filter(Boolean)
-          .join('-');
+          .join('/');
       }
     }
 
@@ -299,25 +299,25 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
       if (asciiInput.length <= 4) {
         formattedDisplay = formatDigits(asciiInput);
       } else if (asciiInput.length <= 6) {
-        formattedDisplay = `${formatDigits(asciiInput.slice(0, 4))}-${formatDigits(asciiInput.slice(4))}`;
+        formattedDisplay = `${formatDigits(asciiInput.slice(0, 4))}/${formatDigits(asciiInput.slice(4))}`;
       } else {
-        formattedDisplay = `${formatDigits(asciiInput.slice(0, 4))}-${formatDigits(asciiInput.slice(4, 6))}-${formatDigits(asciiInput.slice(6, 8))}`;
+        formattedDisplay = `${formatDigits(asciiInput.slice(0, 4))}/${formatDigits(asciiInput.slice(4, 6))}/${formatDigits(asciiInput.slice(6, 8))}`;
       }
     } else {
       // Auto-format continuous digits DDMMYYYY
       if (asciiInput.length <= 2) {
         formattedDisplay = formatDigits(asciiInput);
       } else if (asciiInput.length <= 4) {
-        formattedDisplay = `${formatDigits(asciiInput.slice(0, 2))}-${formatDigits(asciiInput.slice(2))}`;
+        formattedDisplay = `${formatDigits(asciiInput.slice(0, 2))}/${formatDigits(asciiInput.slice(2))}`;
       } else {
-        formattedDisplay = `${formatDigits(asciiInput.slice(0, 2))}-${formatDigits(asciiInput.slice(2, 4))}-${formatDigits(asciiInput.slice(4, 8))}`;
+        formattedDisplay = `${formatDigits(asciiInput.slice(0, 2))}/${formatDigits(asciiInput.slice(2, 4))}/${formatDigits(asciiInput.slice(4, 8))}`;
       }
     }
 
     // Preserve explicit dash or slash separators typed by user
     if (rawInput.includes('-') || rawInput.includes('/')) {
       const parts = rawInput.split(/[-/]/).map((p) => normalizeMobileNumber(p));
-      formattedDisplay = parts.map((p) => formatDigits(p)).join('-');
+      formattedDisplay = parts.map((p) => formatDigits(p)).join('/');
     }
 
     this.displayValue.set(formattedDisplay);

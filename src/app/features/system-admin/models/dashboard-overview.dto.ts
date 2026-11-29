@@ -2,7 +2,7 @@ export interface DashboardOverviewResponse {
   centers: {
     totalCount: number;
     activeCount: number;
-    awaitingCompletionCount: number;
+    inactiveCount: number;
   };
   centerManagers: {
     totalCount: number;

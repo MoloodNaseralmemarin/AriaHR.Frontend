@@ -15,15 +15,15 @@ describe('PersianDateService (Isolated Unit Tests)', () => {
     });
 
     // Default: ASCII digits, YYYY-MM-DD
-    expect(service.toJalaliString('2026-05-05')).toBe('1405-02-15');
+    expect(service.toJalaliString('2026-05-05')).toBe('1405/02/15');
 
     // Persian digits, YYYY-MM-DD
-    expect(service.toJalaliString('2026-05-05', 'persian')).toBe('۱۴۰۵-۰۲-۱۵');
+    expect(service.toJalaliString('2026-05-05', 'persian')).toBe('۱۴۰۵/۰۲/۱۵');
 
     // ASCII digits, DD-MM-YYYY
-    expect(service.toJalaliString('2026-05-05', 'ascii', 'DD-MM-YYYY')).toBe('15-02-1405');
+    expect(service.toJalaliString('2026-05-05', 'ascii', 'DD-MM-YYYY')).toBe('15/02/1405');
 
     // Persian digits, DD-MM-YYYY
-    expect(service.toJalaliString('2026-05-05', 'persian', 'DD-MM-YYYY')).toBe('۱۵-۰۲-۱۴۰۵');
+    expect(service.toJalaliString('2026-05-05', 'persian', 'DD-MM-YYYY')).toBe('۱۵/۰۲/۱۴۰۵');
   });
 });

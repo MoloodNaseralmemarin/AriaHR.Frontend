@@ -15,7 +15,6 @@ import { getOrganizationTypeLabel } from '../../../organizations/models/organiza
 import { DashboardService } from '../../services/dashboard.service';
 import { DashboardOverviewResponse } from '../../models/dashboard-overview.dto';
 import { RecentActivityDto } from '../../models/recent-activity.dto';
-import { SystemAdminDataService } from '../../services/system-admin-data.service';
 import { CenterStatus, SystemActivity } from '../../models/system-admin.models';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
@@ -56,7 +55,6 @@ export class SystemAdminDashboardComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly organizationService = inject(OrganizationService);
   private readonly dashboardService = inject(DashboardService);
-  private readonly data = inject(SystemAdminDataService);
   private readonly persianDateService = inject(PersianDateService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -88,18 +86,6 @@ export class SystemAdminDashboardComponent implements OnInit, OnDestroy {
       }));
     }
 
-    // Fallback to local mock service if API failed
-    if (this.recentOrgsError()) {
-      return this.data.getRecentCenters(3).map((c) => ({
-        id: c.id,
-        name: c.name,
-        typeLabel: 'کلینیک',
-        managerName: c.managerName,
-        status: c.status,
-        createdAtUtc: c.createdAt,
-      }));
-    }
-
     return [];
   });
 
@@ -111,21 +97,10 @@ export class SystemAdminDashboardComponent implements OnInit, OnDestroy {
         const label = item.label ?? item.Label ?? item.title ?? item.Title ?? 'فعالیت جدید';
         const detail = item.detail ?? item.Detail ?? item.description ?? item.Description ?? '';
         const type = item.type ?? item.Type ?? 'center_created';
-        const timestamp = item.timestamp ?? item.Timestamp ?? item.createdAt ?? item.CreatedAt ?? new Date().toISOString();
+        const timestamp = item.timestamp ?? item.Timestamp ?? item.createdAt ?? item.CreatedAt ?? item.createdAtUtc ?? item.CreatedAtUtc ?? '';
 
         return { id, label, detail, type, timestamp };
       });
-    }
-
-    // Fallback to local mock service if API failed
-    if (this.recentActivitiesError()) {
-      return this.data.getRecentActivity(3).map((a) => ({
-        id: a.id,
-        label: a.label,
-        detail: a.detail,
-        type: a.type,
-        timestamp: a.timestamp,
-      }));
     }
 
     return [];

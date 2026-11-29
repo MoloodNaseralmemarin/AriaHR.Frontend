@@ -50,6 +50,15 @@
             [tone]="c.isActive ? 'success' : 'neutral'"
             [label]="getStatusLabel(c.isActive)"
           ></app-status-badge>
+          @if (c.isActive) {
+            <textarea
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
+              rows="2"
+              placeholder="دلیل غیرفعال‌سازی"
+              [value]="deactivationReason()"
+              (input)="deactivationReason.set($any($event.target).value)"
+            ></textarea>
+          }
           <button
             type="button"
             (click)="toggleStatus()"
@@ -130,6 +139,16 @@
             ></app-status-badge>
           </div>
         </div>
+
+        <!-- Address -->
+        @if (!c.isActive && c.deactivationReason) {
+          <div class="space-y-1 sm:col-span-2 lg:col-span-3">
+            <span class="text-xs font-medium text-slate-400">دلیل غیرفعال‌سازی</span>
+            <p class="text-sm font-semibold text-rose-700">
+              {{ c.deactivationReason }}
+            </p>
+          </div>
+        }
 
         <!-- Address -->
         <div class="space-y-1 sm:col-span-2 lg:col-span-3">

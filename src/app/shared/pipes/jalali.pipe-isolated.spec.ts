@@ -15,9 +15,9 @@ describe('JalaliPipe (Isolated Unit Tests)', () => {
       pipe = new JalaliPipe();
     });
 
-    expect(pipe.transform('2026-05-05')).toBe('۱۴۰۵-۰۲-۱۵');
-    expect(pipe.transform('2026-05-05', 'persian')).toBe('۱۴۰۵-۰۲-۱۵');
-    expect(pipe.transform('2026-05-05', 'ascii', 'DD-MM-YYYY')).toBe('15-02-1405');
-    expect(pipe.transform('2026-05-05', 'persian', 'DD-MM-YYYY')).toBe('۱۵-۰۲-۱۴۰۵');
+    expect(pipe.transform('2026-05-05')).toBe('۱۴۰۵/۰۲/۱۵');
+    expect(pipe.transform('2026-05-05', 'persian')).toBe('۱۴۰۵/۰۲/۱۵');
+    expect(pipe.transform('2026-05-05', 'ascii', 'DD-MM-YYYY')).toBe('15/02/1405');
+    expect(pipe.transform('2026-05-05', 'persian', 'DD-MM-YYYY')).toBe('۱۵/۰۲/۱۴۰۵');
   });
 });

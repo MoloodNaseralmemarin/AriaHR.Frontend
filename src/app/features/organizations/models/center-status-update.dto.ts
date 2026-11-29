@@ -3,4 +3,5 @@
  */
 export interface CenterStatusUpdateDto {
   isActive: boolean;
+  reason?: string | null;
 }
