@@ -122,9 +122,9 @@
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                <span>{{ shift.startTime }}</span>
+                <span>{{ shift.startTime | persianDigits }}</span>
                 <span class="h-px w-8 bg-slate-300"></span>
-                <span>{{ shift.endTime }}</span>
+                <span>{{ shift.endTime | persianDigits }}</span>
               </div>
               <app-status-badge
                 [label]="shiftStatusMap[shift.status].label"
@@ -219,7 +219,7 @@
               <p class="truncate text-sm text-slate-700">{{ emp.fullName }}</p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <span *ngIf="emp.checkInTime" class="text-xs text-slate-400">{{ emp.checkInTime }}</span>
+              <span *ngIf="emp.checkInTime" class="text-xs text-slate-400">{{ emp.checkInTime | persianDigits }}</span>
               <app-status-badge
                 [label]="attendanceStatusMap[emp.todayAttendance].label"
                 [tone]="attendanceStatusMap[emp.todayAttendance].tone"
@@ -241,7 +241,7 @@
         <ul class="space-y-3">
           <li *ngFor="let n of notifications" class="flex items-start gap-2.5 text-sm text-slate-600">
             <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>
-            <span>{{ n.text }}</span>
+            <span>{{ n.text | persianDigits }}</span>
           </li>
         </ul>
         <a

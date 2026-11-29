@@ -95,20 +95,6 @@
           }
         </button>
 
-        <!-- Success message -->
-        @if (submitState() === 'success') {
-          <p
-            role="status"
-            class="flex items-center gap-2 text-sm font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5 animate-msg-in"
-          >
-            <span
-              class="flex-shrink-0 h-4 w-4 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center font-bold"
-              aria-hidden="true"
-            >✓</span>
-            کد تایید با موفقیت ارسال شد.
-          </p>
-        }
-
         <!-- Error message -->
         @if (submitState() === 'error') {
           <p

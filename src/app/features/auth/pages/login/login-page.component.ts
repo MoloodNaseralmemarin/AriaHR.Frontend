@@ -6,7 +6,7 @@ import { AuthService, OtpRequestResponse } from '../../../../core/auth/auth.serv
 import { isValidIranianMobile, normalizeMobileNumber } from '../../../../shared/utils/mobile-number.util';
 
 /** The page's interaction state, kept explicit and mutually exclusive. */
-type SubmitState = 'idle' | 'loading' | 'success' | 'error';
+type SubmitState = 'idle' | 'loading' | 'error';
 
 @Component({
   selector: 'app-login-page',
@@ -71,11 +71,8 @@ export class LoginPageComponent {
     this.authService.requestOtp(mobile).subscribe({
       next: (res: OtpRequestResponse) => {
         if (res.success) {
-          this.submitState.set('success');
           // Navigate to OTP verification page passing mobile number in state
-          setTimeout(() => {
-            this.router.navigate(['/verify-otp'], { state: { mobileNumber: mobile } });
-          }, 400);
+          this.router.navigate(['/verify-otp'], { state: { mobileNumber: mobile } });
         } else {
           this.submitState.set('error');
         }

@@ -73,7 +73,7 @@
               ></app-status-badge>
             </div>
             <p class="text-xs text-slate-400 mt-1">
-              کد پیگیری: <span class="font-mono text-slate-600"><bdi dir="ltr">{{ req.id }}</bdi></span>
+              کد پیگیری: <span class="font-mono text-slate-600"><bdi dir="ltr">{{ req.id | persianDigits }}</bdi></span>
             </p>
           </div>
         </div>
@@ -127,7 +127,7 @@
 
           <div class="flex justify-between pt-3">
             <dt class="text-slate-500">شناسه پرسنلی متقاضی:</dt>
-            <dd class="font-mono text-xs text-slate-700"><bdi dir="ltr">{{ getDisplayValue(req.employeeId) }}</bdi></dd>
+            <dd class="font-mono text-xs text-slate-700"><bdi dir="ltr">{{ getDisplayValue(req.employeeId) | persianDigits }}</bdi></dd>
           </div>
 
           <div class="flex justify-between pt-3">
@@ -200,7 +200,7 @@
         <div class="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
           <dt class="text-xs font-medium text-slate-400">تاریخ ثبت درخواست:</dt>
           <dd class="mt-1 font-semibold text-slate-800">
-            <bdi dir="ltr">{{ req.createdAtUtc | jalali:'ascii':'YYYY-MM-DD' | persianDigits }}</bdi>
+            <bdi dir="ltr">{{ req.createdAtUtc | jalali }}</bdi>
           </dd>
         </div>
 
@@ -215,7 +215,7 @@
           <dt class="text-xs font-medium text-slate-400">تاریخ بررسی / پاسخ:</dt>
           <dd class="mt-1 font-semibold text-slate-800">
             <ng-container *ngIf="req.approvedAt">
-              <bdi dir="ltr">{{ req.approvedAt | jalali:'ascii':'YYYY-MM-DD' | persianDigits }}</bdi>
+              <bdi dir="ltr">{{ req.approvedAt | jalali }}</bdi>
             </ng-container>
             <ng-container *ngIf="!req.approvedAt">ثبت نشده</ng-container>
           </dd>
@@ -271,7 +271,7 @@
         <div class="flex justify-between items-center text-xs">
           <span *ngIf="commentError()" class="text-rose-600 font-medium">{{ commentError() }}</span>
           <span *ngIf="!commentError()" class="text-slate-400">حداکثر ۵۰۰ کاراکتر</span>
-          <span class="text-slate-400 font-mono">{{ reviewComment().length }}/500</span>
+          <span class="text-slate-400 font-mono">{{ reviewComment().length | persianDigits }}/{{ 500 | persianDigits }}</span>
         </div>
       </div>
 

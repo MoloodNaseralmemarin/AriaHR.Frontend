@@ -97,11 +97,11 @@
       <div class="grid gap-3 sm:grid-cols-2">
         <div>
           <p class="text-[11px] font-medium text-slate-500">عرض جغرافیایی</p>
-          <p class="mt-1 font-mono text-sm font-semibold text-slate-800" dir="ltr">{{ location.lat }}</p>
+          <p class="mt-1 font-mono text-sm font-semibold text-slate-800" dir="ltr">{{ location.lat | persianDigits }}</p>
         </div>
         <div>
           <p class="text-[11px] font-medium text-slate-500">طول جغرافیایی</p>
-          <p class="mt-1 font-mono text-sm font-semibold text-slate-800" dir="ltr">{{ location.lng }}</p>
+          <p class="mt-1 font-mono text-sm font-semibold text-slate-800" dir="ltr">{{ location.lng | persianDigits }}</p>
         </div>
       </div>
 

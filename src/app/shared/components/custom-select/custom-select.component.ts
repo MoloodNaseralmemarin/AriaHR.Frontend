@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
 
 export interface SelectOption {
   value: any;
@@ -22,7 +23,7 @@ export interface SelectOption {
 @Component({
   selector: 'app-custom-select',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, PersianDigitsPipe],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -43,7 +44,7 @@ export interface SelectOption {
         aria-haspopup="listbox"
       >
         <span class="truncate" [class.text-slate-400]="!selectedOption()">
-          {{ selectedOption() ? selectedOption()!.label : placeholder }}
+          {{ selectedOption() ? (selectedOption()!.label | persianDigits) : placeholder }}
         </span>
         <span class="pointer-events-none flex items-center pr-2 text-slate-400 transition-transform duration-200" [class.rotate-180]="isOpen()">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4">
@@ -57,7 +58,7 @@ export interface SelectOption {
         *ngIf="isOpen()"
         role="listbox"
         class="absolute right-0 left-0 z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl ring-1 ring-slate-950/5 transition duration-150 ease-out focus:outline-none"
-        style="font-family: 'IRANSans', sans-serif !important;"
+       
       >
         <div
           *ngFor="let option of normalizedOptions(); let i = index"
@@ -72,9 +73,9 @@ export interface SelectOption {
           (click)="selectOption(option)"
           (mouseenter)="highlightedIndex.set(i)"
           class="group relative flex w-full cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2.5 text-xs transition-colors duration-150 hover:bg-indigo-50 hover:text-indigo-600"
-          style="font-family: 'IRANSans', sans-serif !important;"
+         
         >
-          <span class="truncate" style="font-family: 'IRANSans', sans-serif !important;">{{ option.label }}</span>
+          <span class="truncate">{{ option.label | persianDigits }}</span>
           <svg
             *ngIf="isSelected(option)"
             xmlns="http://www.w3.org/2000/svg"
@@ -98,7 +99,7 @@ export interface SelectOption {
     :host {
       display: block;
       width: 100%;
-      font-family: 'IRANSans', sans-serif !important;
+      font-family: inherit;
     }
   `],
 })

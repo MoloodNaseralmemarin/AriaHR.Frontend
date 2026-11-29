@@ -73,13 +73,13 @@
         <!-- Center ID -->
         <div class="space-y-1">
           <span class="text-xs font-medium text-slate-400">شناسه مرکز (ID)</span>
-          <p class="text-sm font-semibold font-mono text-slate-800 select-all"><bdi>{{ c.id }}</bdi></p>
+          <p class="text-sm font-semibold font-mono text-slate-800 select-all"><bdi>{{ c.id | persianDigits }}</bdi></p>
         </div>
 
         <!-- Organization ID -->
         <div class="space-y-1">
           <span class="text-xs font-medium text-slate-400">شناسه سازمان (Organization ID)</span>
-          <p class="text-sm font-semibold font-mono text-slate-800 select-all"><bdi>{{ c.organizationId }}</bdi></p>
+          <p class="text-sm font-semibold font-mono text-slate-800 select-all"><bdi>{{ c.organizationId | persianDigits }}</bdi></p>
         </div>
 
         <!-- Center Name -->

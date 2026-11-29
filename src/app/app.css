@@ -1,31 +1,6 @@
-@import "tailwindcss";
+/* Root component only. Global typography lives in src/styles.css. */
 
-@layer base {
-  :root {
-    --font-sans: 'IRANSans', sans-serif;
-  }
-
-  body,
-  button,
-  input,
-  textarea,
-  select,
-  option,
-  optgroup {
-    font-family: var(--font-sans) !important;
-    background-color: #f8fafc;
-    color: #0f172a;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
-}
-
-/* Base Utility Overrides */
-input::placeholder {
-  color: #94a3b8 !important;
-  opacity: 1 !important;
-}
-
-button:disabled {
-  cursor: not-allowed;
+:host {
+  display: block;
+  font-family: var(--font-family-base);
 }

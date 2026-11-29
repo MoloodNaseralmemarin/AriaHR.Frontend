@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
 interface ReportCard {
   id: string;
@@ -26,7 +27,7 @@ interface WeeklyBar {
 @Component({
   selector: 'app-center-reports',
   standalone: true,
-  imports: [CommonModule, PageHeaderComponent],
+  imports: [CommonModule, PageHeaderComponent, PersianDigitsPipe],
   templateUrl: './reports.component.html',
   styleUrls: ['./reports.component.css'],
 })

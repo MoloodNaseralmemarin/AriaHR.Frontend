@@ -80,9 +80,9 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400">
             <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
           </svg>
-          <span dir="ltr" class="font-mono">{{ shift.startTime }}</span>
+          <span dir="ltr" class="font-mono">{{ shift.startTime | persianDigits }}</span>
           <span class="h-0.5 w-4 bg-slate-300"></span>
-          <span dir="ltr" class="font-mono">{{ shift.endTime }}</span>
+          <span dir="ltr" class="font-mono">{{ shift.endTime | persianDigits }}</span>
         </div>
       </div>
 

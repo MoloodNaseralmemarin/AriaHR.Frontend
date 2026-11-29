@@ -134,7 +134,7 @@ type ReadFilter = 'all' | 'unread';
                     {{ msg.title }}
                   </h3>
                   <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                    {{ msg.content }}
+                    {{ msg.content | persianDigits }}
                   </p>
                 </div>
 
@@ -183,7 +183,7 @@ type ReadFilter = 'all' | 'unread';
               </div>
 
               <div class="rounded-2xl bg-slate-50 p-4 text-xs sm:text-sm leading-relaxed text-slate-800 whitespace-pre-line border border-slate-100">
-                {{ selectedMessage()!.content }}
+                {{ selectedMessage()!.content | persianDigits }}
               </div>
 
               <!-- Explicit Acknowledgment Section -->

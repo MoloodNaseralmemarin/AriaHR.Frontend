@@ -9,6 +9,7 @@ import { ToastComponent } from '../../../../shared/components/toast/toast.compon
 
 import { ShiftService } from '../../services/shift.service';
 import { ShiftDto } from '../../models/shift.dto';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
 @Component({
   selector: 'app-center-shifts',
@@ -19,8 +20,7 @@ import { ShiftDto } from '../../models/shift.dto';
     PageHeaderComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
-    ToastComponent,
-  ],
+    ToastComponent, PersianDigitsPipe],
   templateUrl: './shifts.component.html',
   styleUrls: ['./shifts.component.css'],
 })

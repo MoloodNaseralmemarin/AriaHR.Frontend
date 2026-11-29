@@ -2,16 +2,17 @@
 // Cache-first for static application assets (scripts, styles, fonts, images)
 // Network-only for API requests, authentication, and user data
 
-const CACHE_NAME = 'aria-hr-v1';
+const CACHE_NAME = 'aria-hr-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/favicon.ico',
   '/assets/logo/logo.png',
-  '/assets/fonts/IRANSans.woff',
-  '/assets/fonts/IRANSans.ttf',
-  '/assets/fonts/IRANSans.eot',
+  '/assets/fonts/Vazirmatn-Regular.woff2',
+  '/assets/fonts/Vazirmatn-Medium.woff2',
+  '/assets/fonts/Vazirmatn-SemiBold.woff2',
+  '/assets/fonts/Vazirmatn-Bold.woff2',
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,5 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
 
 export type ToastTone = 'success' | 'error' | 'info';
 
@@ -11,7 +12,7 @@ export type ToastTone = 'success' | 'error' | 'info';
 @Component({
   selector: 'app-toast',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, PersianDigitsPipe],
   template: `
     <div
       class="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border bg-white p-3.5 shadow-lg"
@@ -23,7 +24,7 @@ export type ToastTone = 'success' | 'error' | 'info';
         <svg *ngIf="tone === 'error'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
         <svg *ngIf="tone === 'info'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v-4M12 8h.01"/><circle cx="12" cy="12" r="9"/></svg>
       </div>
-      <p class="text-sm font-medium text-slate-700">{{ message }}</p>
+      <p class="text-sm font-medium text-slate-700">{{ message | persianDigits }}</p>
     </div>
   `,
 })

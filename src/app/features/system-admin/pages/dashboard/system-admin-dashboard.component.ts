@@ -17,6 +17,7 @@ import { DashboardOverviewResponse } from '../../models/dashboard-overview.dto';
 import { RecentActivityDto } from '../../models/recent-activity.dto';
 import { SystemAdminDataService } from '../../services/system-admin-data.service';
 import { CenterStatus, SystemActivity } from '../../models/system-admin.models';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
 export interface UIRecentOrganization {
   id: string | number;
@@ -46,8 +47,7 @@ export interface UIRecentActivity {
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
-    JalaliPipe,
-  ],
+    JalaliPipe, PersianDigitsPipe],
   templateUrl: './system-admin-dashboard.component.html',
   styleUrl: './system-admin-dashboard.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

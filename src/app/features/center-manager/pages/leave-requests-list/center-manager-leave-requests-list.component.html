@@ -177,9 +177,9 @@
             <td class="py-3.5 text-xs">
               <div class="space-y-0.5">
                 <div>
-                  <bdi dir="ltr">{{ req.startDate | jalali:'ascii':'YYYY-MM-DD' | persianDigits }}</bdi>
+                  <bdi dir="ltr">{{ req.startDate | jalali }}</bdi>
                   <span *ngIf="req.endDate && req.endDate !== req.startDate">
-                    تا <bdi dir="ltr">{{ req.endDate | jalali:'ascii':'YYYY-MM-DD' | persianDigits }}</bdi>
+                    تا <bdi dir="ltr">{{ req.endDate | jalali }}</bdi>
                   </span>
                 </div>
                 <div *ngIf="req.leaveType === 'hourly'" class="text-slate-400">
@@ -234,9 +234,9 @@
           </div>
           <div class="col-span-2">
             <span class="text-slate-400">تاریخ: </span>
-            <bdi dir="ltr">{{ req.startDate | jalali:'ascii':'YYYY-MM-DD' | persianDigits }}</bdi>
+            <bdi dir="ltr">{{ req.startDate | jalali }}</bdi>
             <span *ngIf="req.endDate && req.endDate !== req.startDate">
-              تا <bdi dir="ltr">{{ req.endDate | jalali:'ascii':'YYYY-MM-DD' | persianDigits }}</bdi>
+              تا <bdi dir="ltr">{{ req.endDate | jalali }}</bdi>
             </span>
           </div>
         </div>
