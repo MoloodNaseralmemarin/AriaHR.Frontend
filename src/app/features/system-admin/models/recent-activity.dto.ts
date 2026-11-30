@@ -7,6 +7,8 @@ export interface RecentActivityDto {
   title?: string;
   description?: string;
   createdAt?: string;
+  createdAtUtc?: string;
+  CreatedAtUtc?: string;
 
   // Casing variations from backend JSON deserialization
   Id?: string | number;

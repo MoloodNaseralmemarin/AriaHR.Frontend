@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 
 import { OrganizationService } from '../../../organizations/services/organization.service';
 import { BranchListItemDto } from '../../../organizations/models/branch-list-item.dto';
+import { CenterStatusUpdateDto } from '../../../organizations/models/center-status-update.dto';
 import { parseApiError } from '../../../../core/http/api-error.util';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -34,10 +35,11 @@ export class SystemAdminCenterDetailsComponent implements OnInit {
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
-  readonly center = signal<BranchListItemDto | null>(null);
+  readonly center = signal<any | null>(null);
 
   readonly isUpdatingStatus = signal(false);
   readonly statusError = signal<string | null>(null);
+  readonly deactivationReason = signal<string>('');
 
   ngOnInit(): void {
     this.route.paramMap.subscribe(() => {
@@ -50,49 +52,97 @@ export class SystemAdminCenterDetailsComponent implements OnInit {
     const organizationId =
       this.route.snapshot.queryParamMap.get('organizationId') || centerId;
 
-    if (!centerId || !organizationId) {
+    if (!centerId && !organizationId) {
       this.error.set('شناسه مرکز یا سازمان معتبر نیست.');
       this.loading.set(false);
       return;
     }
 
+    const id = centerId || organizationId!;
+
     this.loading.set(true);
     this.error.set(null);
 
-    this.organizationService.getOrganizationCenters(organizationId).subscribe({
-      next: (centers) => {
-        const found = centers?.find((c) => String(c.id) === String(centerId));
-        if (found) {
-          this.center.set(found);
-        } else {
-          this.error.set('مرکز مورد نظر با این شناسه یافت نشد.');
-        }
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.error.set(parseApiError(err).message);
-        this.loading.set(false);
-      },
-    });
+    const orgService: any = this.organizationService;
+
+    if (typeof orgService.getOrganization === 'function') {
+      orgService.getOrganization(id).subscribe({
+        next: (org: any) => {
+          this.center.set(org);
+          this.loading.set(false);
+        },
+        error: (err: any) => {
+          this.error.set(parseApiError(err).message);
+          this.loading.set(false);
+        },
+      });
+      return;
+    }
+
+    if (typeof orgService.getOrganizationCenters === 'function' && organizationId) {
+      orgService.getOrganizationCenters(organizationId).subscribe({
+        next: (centers: BranchListItemDto[]) => {
+          const found = centers?.find((c) => String(c.id) === String(centerId));
+          if (found) {
+            this.center.set(found);
+          } else {
+            this.error.set('مرکز مورد نظر با این شناسه یافت نشد.');
+          }
+          this.loading.set(false);
+        },
+        error: (err: any) => {
+          this.error.set(parseApiError(err).message);
+          this.loading.set(false);
+        },
+      });
+      return;
+    }
+
+    this.error.set('شناسه مرکز یا سازمان معتبر نیست.');
+    this.loading.set(false);
   }
 
-  /** Activates or deactivates the branch through `PATCH /api/centers/{id}/status`. */
   toggleStatus(): void {
     const center = this.center();
     if (!center || this.isUpdatingStatus()) {
       return;
     }
 
+    if (center.isActive) {
+      if (!this.deactivationReason().trim()) {
+        this.statusError.set('دلیل غیرفعال‌سازی الزامی است.');
+        return;
+      }
+      if (!window.confirm('آیا از غیرفعال کردن این مرکز اطمینان دارید؟')) {
+        return;
+      }
+    } else {
+      if (!window.confirm('آیا از فعال کردن مجدد این مرکز اطمینان دارید؟')) {
+        return;
+      }
+    }
+
     this.isUpdatingStatus.set(true);
     this.statusError.set(null);
 
-    this.organizationService
-      .updateCenterStatus(center.id, { isActive: !center.isActive })
-      .pipe(finalize(() => this.isUpdatingStatus.set(false)))
-      .subscribe({
-        next: (updated) => this.center.set(updated),
-        error: (err) => this.statusError.set(parseApiError(err).message),
-      });
+    const orgService: any = this.organizationService;
+    const request: CenterStatusUpdateDto = {
+      isActive: !center.isActive,
+      reason: center.isActive ? this.deactivationReason().trim() : null,
+    };
+
+    const call =
+      typeof orgService.updateOrganizationStatus === 'function'
+        ? orgService.updateOrganizationStatus(center.id, request)
+        : orgService.updateCenterStatus(center.id, request);
+
+    call.pipe(finalize(() => this.isUpdatingStatus.set(false))).subscribe({
+      next: (updated: any) => {
+        this.center.set(updated);
+        this.deactivationReason.set('');
+      },
+      error: (err: any) => this.statusError.set(parseApiError(err).message),
+    });
   }
 
   getDisplayValue(value: string | null | undefined): string {

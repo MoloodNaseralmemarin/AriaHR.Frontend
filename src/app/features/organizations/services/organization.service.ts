@@ -36,6 +36,14 @@ export class OrganizationService {
   }
 
   /**
+   * Gets a single organization by id.
+   * GET /api/organizations/{id}
+   */
+  getOrganization(organizationId: string): Observable<OrganizationResponseDto> {
+    return this.http.get<OrganizationResponseDto>(`${this.apiUrl}/${organizationId}`);
+  }
+
+  /**
    * Lists the centers (branches) of an organization.
    * GET /api/organizations/{organizationId}/centers
    */
@@ -95,6 +103,20 @@ export class OrganizationService {
   ): Observable<BranchListItemDto> {
     return this.http.patch<BranchListItemDto>(
       `${this.centersUrl}/${centerId}/status`,
+      request
+    );
+  }
+
+  /**
+   * Activates or deactivates an organization (center).
+   * PATCH /api/organizations/{organizationId}/status
+   */
+  updateOrganizationStatus(
+    organizationId: string,
+    request: CenterStatusUpdateDto
+  ): Observable<OrganizationResponseDto> {
+    return this.http.patch<OrganizationResponseDto>(
+      `${this.apiUrl}/${organizationId}/status`,
       request
     );
   }

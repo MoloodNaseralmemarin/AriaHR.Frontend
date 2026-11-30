@@ -326,8 +326,8 @@ export class PersianDateService {
 
     const asciiJalali =
       dateFormat === 'YYYY-MM-DD'
-        ? `${yearStr}-${monthStr}-${dayStr}`
-        : `${dayStr}-${monthStr}-${yearStr}`;
+        ? `${yearStr}/${monthStr}/${dayStr}`
+        : `${dayStr}/${monthStr}/${yearStr}`;
 
     const isPersian =
       usePersianDigits === true || usePersianDigits === 'persian';

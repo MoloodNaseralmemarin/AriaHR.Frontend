@@ -15,7 +15,7 @@ describe('DashboardService (Isolated Tests)', () => {
     centers: {
       totalCount: 5,
       activeCount: 4,
-      awaitingCompletionCount: 1,
+      inactiveCount: 1,
     },
     centerManagers: {
       totalCount: 3,

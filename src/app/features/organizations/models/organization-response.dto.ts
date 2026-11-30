@@ -17,6 +17,8 @@ export interface OrganizationResponseDto {
   managerLastName?: string | null;
   managerMobile?: string | null;
   isActive: boolean;
+  deactivationReason?: string | null;
+  updatedAtUtc?: string | null;
   organizationType: OrganizationType;
   type: OrganizationType;
   createdAtUtc: string;

@@ -25,7 +25,7 @@ describe('SystemAdminDashboardComponent (Isolated Tests)', () => {
     centers: {
       totalCount: 15,
       activeCount: 12,
-      awaitingCompletionCount: 3,
+      inactiveCount: 3,
     },
     centerManagers: {
       totalCount: 10,

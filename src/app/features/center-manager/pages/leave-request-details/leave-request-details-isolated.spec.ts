@@ -94,7 +94,7 @@ describe('LeaveRequestDetailsComponent (Isolated Unit Tests)', () => {
     };
 
     mockPersianDateService = {
-      toJalaliString: vi.fn().mockReturnValue('1405-08-05'),
+      toJalaliString: vi.fn().mockReturnValue('1405/08/05'),
       formatDateRange: vi.fn().mockReturnValue('05-08-1405 تا 06-08-1405'),
     };
   });
@@ -220,7 +220,7 @@ describe('LeaveRequestDetailsComponent (Isolated Unit Tests)', () => {
       endDate: '2026-10-27',
     };
 
-    expect(component.getDateDisplay(singleDay)).toBe('1405-08-05');
+    expect(component.getDateDisplay(singleDay)).toBe('1405/08/05');
 
     const rangeDay: LeaveRequestDetailDto = {
       ...mockPendingDetail,
