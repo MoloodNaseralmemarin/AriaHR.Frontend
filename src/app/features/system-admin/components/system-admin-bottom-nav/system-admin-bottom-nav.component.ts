@@ -78,7 +78,7 @@ export class SystemAdminBottomNavComponent {
   readonly primaryItems = computed<BottomNavItem[]>(() => [
     { label: 'داشبورد', route: '/system-admin/dashboard', icon: 'dashboard' },
     { label: 'مراکز', route: '/system-admin/centers', icon: 'centers' },
-    { label: 'اعلان‌ها', route: '/system-admin/notifications', icon: 'notifications', badge: this.unreadCount() },
+    { label: 'پیام‌ها', route: '/system-admin/notifications', icon: 'notifications', badge: this.unreadCount() },
     { label: 'تنظیمات', route: '/system-admin/settings', icon: 'settings' },
   ]);
 

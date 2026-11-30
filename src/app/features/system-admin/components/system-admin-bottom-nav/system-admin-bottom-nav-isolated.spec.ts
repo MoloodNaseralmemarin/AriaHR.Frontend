@@ -35,7 +35,7 @@ describe('SystemAdminBottomNavComponent (isolated)', () => {
     expect(component.primaryItems().map((i) => i.label)).toEqual([
       'داشبورد',
       'مراکز',
-      'اعلان‌ها',
+      'پیام‌ها',
       'تنظیمات',
     ]);
   });

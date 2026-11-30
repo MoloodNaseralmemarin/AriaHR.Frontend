@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, OnInit, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -74,11 +74,16 @@ interface NavItem {
     </aside>
   `,
 })
-export class SystemAdminSidebarNavComponent {
+export class SystemAdminSidebarNavComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
 
   readonly unreadCount = this.notificationService.unreadCount;
+
+  ngOnInit(): void {
+    // The badge is loaded from the API; it is hidden when the count is zero.
+    this.notificationService.loadUnreadCount().subscribe();
+  }
 
   readonly userName = computed(() => {
     const user = this.authService.userDetails();
@@ -99,7 +104,7 @@ export class SystemAdminSidebarNavComponent {
   readonly navItems = computed<NavItem[]>(() => [
     { label: 'داشبورد', route: '/system-admin/dashboard', icon: 'dashboard' },
     { label: 'مراکز', route: '/system-admin/centers', icon: 'centers' },
-    { label: 'اعلان‌ها', route: '/system-admin/notifications', icon: 'notifications', badge: this.unreadCount() },
+    { label: 'پیام‌ها و اطلاعیه‌ها', route: '/system-admin/notifications', icon: 'notifications', badge: this.unreadCount() },
     { label: 'تنظیمات', route: '/system-admin/settings', icon: 'settings' },
   ]);
 
