@@ -1,29 +1,74 @@
 <div class="space-y-6">
-  <!-- Toast Notification -->
-  <app-toast [message]="toastMessage()" [tone]="toastTone()"></app-toast>
-
   <!-- Page Header -->
   <app-page-header
-    title="اعلان‌ها و اطلاع‌رسانی مدیریت"
-    subtitle="مدیریت اطلاعیه‌ها، پیام‌های ارسالی به مراکز و پیگیری تایید دریافتی‌ها"
+    title="مدیریت پیام‌ها و اطلاعیه‌ها"
+    subtitle="ارسال اطلاعیه به مراکز، پیگیری وضعیت دریافت و مدیریت پیام‌های ارسالی"
   >
     <button
       actions
       type="button"
       (click)="openCompose()"
-      class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 cursor-pointer"
+      class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 sm:text-sm cursor-pointer"
     >
       <span>✉</span>
       <span>ارسال پیام جدید</span>
     </button>
   </app-page-header>
 
-  <!-- Main Tabs & Filters Bar -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-3">
-    <!-- Inbox / Sent Tabs -->
-    <div class="inline-flex rounded-xl bg-slate-100 p-1">
+  <!-- Message statistics (real backend data, scoped to the signed-in sender) -->
+  <section aria-label="آمار پیام‌های ارسالی" class="space-y-2">
+    @if (isLoadingStatistics()) {
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        @for (item of [1, 2, 3, 4]; track item) {
+          <div class="h-24 animate-pulse rounded-2xl bg-slate-200"></div>
+        }
+      </div>
+    } @else if (statistics(); as stats) {
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <p class="text-[11px] font-semibold text-slate-500">پیام‌های ارسال‌شده</p>
+          <p class="mt-1 text-2xl font-bold text-slate-900">{{ stats.sentMessages | persianDigits }}</p>
+          <p class="mt-1 text-[11px] leading-5 text-slate-400">منتشر شده و در دسترس گیرندگان</p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <p class="text-[11px] font-semibold text-slate-500">پیام‌های ارسال‌نشده</p>
+          <p class="mt-1 text-2xl font-bold text-amber-600">{{ stats.unsentMessages | persianDigits }}</p>
+          <p class="mt-1 text-[11px] leading-5 text-slate-400">
+            {{ stats.draftMessages | persianDigits }} پیش‌نویس و
+            {{ stats.scheduledMessages | persianDigits }} زمان‌بندی‌شده
+          </p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <p class="text-[11px] font-semibold text-slate-500">پیام‌های خوانده‌شده</p>
+          <p class="mt-1 text-2xl font-bold text-emerald-600">{{ stats.readMessages | persianDigits }}</p>
+          <p class="mt-1 text-[11px] leading-5 text-slate-400">
+            تمام گیرندگان خوانده‌اند ({{ stats.readRecipients | persianDigits }} از
+            {{ stats.totalRecipients | persianDigits }} دریافت)
+          </p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <p class="text-[11px] font-semibold text-slate-500">پیام‌های خوانده‌نشده</p>
+          <p class="mt-1 text-2xl font-bold text-blue-600">{{ stats.unreadMessages | persianDigits }}</p>
+          <p class="mt-1 text-[11px] leading-5 text-slate-400">حداقل یک گیرنده هنوز نخوانده است</p>
+        </div>
+      </div>
+      @if (stats.cancelledMessages > 0) {
+        <p class="text-[11px] text-slate-400">
+          {{ stats.cancelledMessages | persianDigits }} پیام لغو‌شده در سابقه شما نگهداری می‌شود.
+        </p>
+      }
+    } @else {
+      <p class="text-xs text-slate-400">آمار پیام‌ها در حال حاضر در دسترس نیست.</p>
+    }
+  </section>
+
+  <!-- Tabs, search and read filter -->
+  <div class="flex flex-col gap-4 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="inline-flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="نوع پیام‌ها">
       <button
         type="button"
+        role="tab"
+        [attr.aria-selected]="activeTab() === 'inbox'"
         (click)="setActiveTab('inbox')"
         [class]="
           activeTab() === 'inbox'
@@ -35,6 +80,8 @@
       </button>
       <button
         type="button"
+        role="tab"
+        [attr.aria-selected]="activeTab() === 'sent'"
         (click)="setActiveTab('sent')"
         [class]="
           activeTab() === 'sent'
@@ -46,21 +93,20 @@
       </button>
     </div>
 
-    <!-- Read Filters & Search -->
     <div class="flex items-center gap-2">
-      <!-- Search Input -->
       <div class="relative min-w-[180px] sm:min-w-[240px]">
+        <label for="notification-search" class="sr-only">جستجو در پیام‌ها</label>
         <input
-          type="text"
+          id="notification-search"
+          type="search"
           [value]="searchQuery()"
           (input)="onSearch($event)"
-          placeholder="جستجو در عنوان یا متن..."
+          placeholder="جستجو در عنوان، متن یا فرستنده..."
           class="w-full rounded-xl border border-slate-200 bg-white py-1.5 pr-8 pl-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-hidden"
         />
-        <span class="absolute right-2.5 top-2 text-slate-400 text-xs">🔍</span>
+        <span class="absolute right-2.5 top-2 text-xs text-slate-400" aria-hidden="true">🔍</span>
       </div>
 
-      <!-- Filter Pills (Inbox only) -->
       @if (activeTab() === 'inbox') {
         <div class="inline-flex rounded-xl bg-slate-100 p-1">
           <button
@@ -83,10 +129,10 @@
                 : 'px-3 py-1 text-xs font-medium text-slate-500'
             "
           >
-            خوانده نشده
-            @if (unreadCount() > 0) {
-              <span class="mr-1 rounded-full bg-blue-600 px-1.5 py-0.2 text-[10px] text-white">
-                {{ unreadCount() | persianDigits }}
+            خوانده‌نشده
+            @if (inboxUnreadCount() > 0) {
+              <span class="mr-1 rounded-full bg-blue-600 px-1.5 text-[10px] text-white">
+                {{ inboxUnreadCount() | persianDigits }}
               </span>
             }
           </button>
@@ -95,7 +141,7 @@
     </div>
   </div>
 
-  <!-- Messages List -->
+  <!-- Message list -->
   @if (isLoading()) {
     <div class="space-y-3">
       <div class="h-24 w-full animate-pulse rounded-2xl bg-slate-200"></div>
@@ -103,133 +149,153 @@
     </div>
   } @else if (listError()) {
     <div class="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-rose-700">
-      <p class="text-sm font-semibold mb-3">{{ listError() }}</p>
+      <p class="mb-3 text-sm font-semibold">{{ listError() }}</p>
       <button
         type="button"
         (click)="loadMessages()"
-        class="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+        class="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
       >
         تلاش مجدد
       </button>
     </div>
   } @else if (filteredMessages().length === 0) {
     <app-empty-state
-      title="هیچ اعلانی یافت نشد"
-      description="در حال حاضر هیچ پیام یا اطلاعیه‌ای بر اساس فیلترهای انتخابی شما ثبت نشده است."
+      title="پیامی یافت نشد"
+      description="بر اساس فیلترهای انتخابی شما هیچ پیام یا اطلاعیه‌ای ثبت نشده است."
     ></app-empty-state>
   } @else {
-    <div class="space-y-3">
-      @for (msg of filteredMessages(); track msg.id) {
-        <div
-          (click)="openMessageDetails(msg)"
+    <div class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+      @for (message of filteredMessages(); track message.id) {
+        <button
+          type="button"
+          (click)="openMessageDetails(message)"
           [class]="
-            !msg.isRead && activeTab() === 'inbox'
-              ? 'relative cursor-pointer rounded-2xl border border-blue-200 bg-blue-50/40 p-4 transition hover:bg-blue-50 sm:p-5 shadow-2xs'
-              : 'relative cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 sm:p-5 shadow-2xs'
+            !message.isRead && activeTab() === 'inbox'
+              ? 'block w-full cursor-pointer bg-blue-50/40 p-4 text-right transition hover:bg-blue-50'
+              : 'block w-full cursor-pointer bg-white p-4 text-right transition hover:bg-slate-50'
           "
         >
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div class="space-y-1.5 max-w-2xl">
-              <div class="flex flex-wrap items-center gap-2">
-                @if (!msg.isRead && activeTab() === 'inbox') {
-                  <span class="inline-block h-2.5 w-2.5 rounded-full bg-blue-600" title="خوانده نشده"></span>
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div class="min-w-0 max-w-2xl space-y-1">
+              <div class="flex items-center gap-2">
+                @if (!message.isRead && activeTab() === 'inbox') {
+                  <span class="inline-block h-2 w-2 shrink-0 rounded-full bg-blue-600" aria-label="خوانده‌نشده"></span>
                 }
-                <!-- Type Badge -->
-                <span [class]="'rounded-lg border px-2 py-0.5 text-[11px] font-bold ' + getTypeBadgeClass(msg.messageType)">
-                  {{ MessageTypeLabels[msg.messageType] }}
-                </span>
-                <!-- Priority Badge -->
-                <span [class]="'rounded-lg border px-2 py-0.5 text-[11px] font-semibold ' + getPriorityBadgeClass(msg.messagePriority)">
-                  {{ MessagePriorityLabels[msg.messagePriority] }}
-                </span>
-                @if (msg.requiresAcknowledgment) {
-                  <span class="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                    نیازمند تایید دریافت
-                  </span>
-                }
+                <h3 class="truncate text-sm font-bold leading-snug text-slate-900">
+                  {{ message.title }}
+                </h3>
               </div>
-
-              <h3 class="text-sm font-bold text-slate-900 sm:text-base leading-snug">
-                {{ msg.title }}
-              </h3>
-              <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                {{ msg.content | persianDigits }}
+              <p class="line-clamp-2 text-xs leading-relaxed text-slate-600">
+                {{ message.content | persianDigits }}
+              </p>
+              <p class="text-[11px] text-slate-400">
+                فرستنده: <span class="text-slate-500">{{ message.senderName }}</span>
               </p>
             </div>
 
-            <div class="flex sm:flex-col items-center sm:items-end justify-between text-xs text-slate-400 gap-1 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-slate-100">
+            <div class="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
               <span class="font-medium text-slate-500">
-                <bdi dir="ltr">{{ msg.createdAt | jalali }}</bdi>
+                <bdi dir="ltr">{{ message.createdAt | jalali }}</bdi>
               </span>
-              <span class="text-[11px] text-slate-400">
-                فرستنده: {{ msg.senderName }}
-              </span>
+              @if (activeTab() === 'sent') {
+                <span class="flex items-center gap-2">
+                  <span [class]="'rounded-md border px-1.5 py-0.5 font-semibold ' + statusClass(message)">
+                    {{ statusLabel(message) }}
+                  </span>
+                  <span class="text-slate-400">
+                    {{ (message.readCount ?? 0) | persianDigits }} از
+                    {{ (message.recipientCount ?? 0) | persianDigits }} خوانده‌شده
+                  </span>
+                </span>
+              } @else if (message.requiresAcknowledgment) {
+                <span class="text-amber-600">
+                  {{ message.isAcknowledged ? '✓ تایید شده' : 'نیازمند تایید دریافت' }}
+                </span>
+              }
             </div>
           </div>
-        </div>
+        </button>
       }
     </div>
   }
 
-  <!-- Message Detail Drawer Modal -->
-  @if (selectedMessage()) {
-    <div class="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/50 backdrop-blur-xs p-2 sm:p-4 animate-in">
-      <div class="flex h-full w-full max-w-2xl flex-col rounded-3xl bg-white shadow-2xl overflow-hidden">
-        <!-- Drawer Header -->
-        <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/80">
+  <!-- Message details drawer -->
+  @if (selectedMessage(); as message) {
+    <div class="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/50 p-2 backdrop-blur-xs sm:p-4">
+      <div class="flex h-full w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-6 py-4">
           <div class="flex items-center gap-2">
-            <span [class]="'rounded-lg border px-2.5 py-1 text-xs font-bold ' + getTypeBadgeClass(selectedMessage()!.messageType)">
-              {{ MessageTypeLabels[selectedMessage()!.messageType] }}
-            </span>
-            <span [class]="'rounded-lg border px-2.5 py-1 text-xs font-semibold ' + getPriorityBadgeClass(selectedMessage()!.messagePriority)">
-              {{ MessagePriorityLabels[selectedMessage()!.messagePriority] }}
-            </span>
+            <h2 class="text-sm font-bold text-slate-800">جزئیات پیام</h2>
+            @if (activeTab() === 'sent') {
+              <span [class]="'rounded-md border px-2 py-0.5 text-[11px] font-semibold ' + statusClass(message)">
+                {{ statusLabel(message) }}
+              </span>
+            }
           </div>
-          <button type="button" (click)="closeDetails()" class="rounded-xl p-2 text-slate-400 hover:bg-slate-200 transition text-lg">
+          <button
+            type="button"
+            (click)="closeDetails()"
+            class="cursor-pointer rounded-xl p-2 text-lg text-slate-400 transition hover:bg-slate-200"
+            aria-label="بستن جزئیات پیام"
+          >
             ✕
           </button>
         </div>
 
-        <!-- Drawer Content Body -->
-        <div class="flex-1 overflow-y-auto p-6 space-y-6">
+        <div class="flex-1 space-y-6 overflow-y-auto p-6">
           <div class="space-y-2">
-            <h2 class="text-lg font-bold text-slate-900 leading-snug">{{ selectedMessage()!.title }}</h2>
-            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-              <span>ارسال توسط: <strong class="text-slate-700">{{ selectedMessage()!.senderName }}</strong></span>
-              <span>•</span>
-              <span>تاریخ انتشار: <bdi dir="ltr">{{ selectedMessage()!.createdAt | jalali }}</bdi></span>
-              @if (getExpirationDate(selectedMessage()!)) {
-                <span>•</span>
-                <span>تاریخ انقضا: <strong class="text-rose-600"><bdi dir="ltr">{{ getExpirationDate(selectedMessage()!) | jalali }}</bdi></strong></span>
-              }
-            </div>
-
-            <!-- Acknowledgment Requirement Badge -->
-            <div class="pt-1">
-              @if (selectedMessage()!.requiresAcknowledgment) {
-                <span class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
-                  ⚠️ نیازمند تأیید دریافت
-                </span>
-              } @else {
-                <span class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
-                  ℹ️ عدم نیاز به تأیید دریافت
+            <h3 class="text-lg font-bold leading-snug text-slate-900">{{ message.title }}</h3>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+              <span>فرستنده: <strong class="font-semibold text-slate-700">{{ message.senderName }}</strong></span>
+              <span aria-hidden="true">•</span>
+              <span>
+                تاریخ انتشار:
+                <bdi dir="ltr" class="text-slate-600">{{ (message.publicationStart || message.createdAt) | jalali }}</bdi>
+              </span>
+              @if (getExpirationDate(message); as expiration) {
+                <span aria-hidden="true">•</span>
+                <span>
+                  تاریخ انقضا:
+                  <bdi dir="ltr" class="font-medium text-rose-600">{{ expiration | jalali }}</bdi>
                 </span>
               }
+              <span aria-hidden="true">•</span>
+              <span>نوع: <span class="text-slate-600">{{ MessageTypeLabels[message.messageType] }}</span></span>
+              <span aria-hidden="true">•</span>
+              <span>اولویت: <span class="text-slate-600">{{ MessagePriorityLabels[message.messagePriority] }}</span></span>
             </div>
+            <p class="text-[11px] text-slate-400">
+              {{ message.requiresAcknowledgment ? 'این پیام نیازمند تایید صریح دریافت است.' : 'تایید دریافت برای این پیام لازم نیست.' }}
+            </p>
           </div>
 
-          <div class="rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-800 whitespace-pre-line border border-slate-100">
-            {{ selectedMessage()!.content | persianDigits }}
+          <div class="whitespace-pre-line rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm leading-relaxed text-slate-800">
+            {{ message.content | persianDigits }}
           </div>
 
-          <!-- Recipient Delivery & Acknowledgment Status Breakdown (For Sent Messages) -->
           @if (activeTab() === 'sent') {
-            <div class="space-y-3 pt-2">
-              <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">وضعیت دریافت و تایید گیرندگان</h4>
+            <div class="space-y-3 pt-1">
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-xl border border-slate-200 bg-white p-2">
+                  <p class="text-[11px] text-slate-500">گیرندگان</p>
+                  <p class="text-sm font-bold text-slate-800">{{ (message.recipientCount ?? 0) | persianDigits }}</p>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-white p-2">
+                  <p class="text-[11px] text-slate-500">خوانده‌شده</p>
+                  <p class="text-sm font-bold text-emerald-600">{{ (message.readCount ?? 0) | persianDigits }}</p>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-white p-2">
+                  <p class="text-[11px] text-slate-500">تایید دریافت</p>
+                  <p class="text-sm font-bold text-blue-600">{{ (message.acknowledgedCount ?? 0) | persianDigits }}</p>
+                </div>
+              </div>
+
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">وضعیت دریافت و تایید گیرندگان</h4>
+
               @if (isLoadingRecipients()) {
                 <div class="h-16 w-full animate-pulse rounded-xl bg-slate-100"></div>
               } @else if (recipientsError()) {
-                <div class="rounded-xl bg-rose-50 p-3 text-xs text-rose-700 border border-rose-200">
+                <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
                   {{ recipientsError() }}
                 </div>
               } @else if (selectedRecipients().length === 0) {
@@ -239,36 +305,39 @@
                   <table class="w-full text-right text-xs">
                     <thead class="bg-slate-50 text-slate-500">
                       <tr>
-                        <th class="p-3 font-semibold">مرکز / گیرنده</th>
+                        <th class="p-3 font-semibold">گیرنده</th>
+                        <th class="p-3 font-semibold">مرکز</th>
                         <th class="p-3 font-semibold">مشاهده</th>
                         <th class="p-3 font-semibold">تایید دریافت</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
-                      @for (rec of selectedRecipients(); track rec.recipientId || $index) {
+                      @for (recipient of selectedRecipients(); track recipient.recipientId || $index) {
                         <tr>
-                          <td class="p-3 font-medium text-slate-800">
-                            {{ rec.recipientName }}
-                            @if (rec.organizationName && rec.organizationName !== rec.recipientName) {
-                              <span class="block text-[11px] text-slate-500">{{ rec.organizationName }}</span>
-                            }
-                          </td>
+                          <td class="p-3 font-medium text-slate-800">{{ recipient.recipientName }}</td>
+                          <td class="p-3 text-slate-500">{{ recipient.organizationName || '—' }}</td>
                           <td class="p-3">
-                            @if (rec.isRead) {
-                              <span class="inline-flex items-center gap-1 text-emerald-600 font-medium">
-                                ✓ خوانده شده @if (rec.readAt) { (<bdi dir="ltr">{{ rec.readAt | jalali }}</bdi>) }
+                            @if (recipient.isRead) {
+                              <span class="inline-flex items-center gap-1 font-medium text-emerald-600">
+                                ✓ خوانده شده
+                                @if (recipient.readAt) {
+                                  (<bdi dir="ltr">{{ recipient.readAt | jalali }}</bdi>)
+                                }
                               </span>
                             } @else {
                               <span class="text-slate-400">خوانده نشده</span>
                             }
                           </td>
                           <td class="p-3">
-                            @if (rec.isAcknowledged) {
-                              <span class="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                                ✓ تایید شد @if (rec.acknowledgedAt) { (<bdi dir="ltr">{{ rec.acknowledgedAt | jalali }}</bdi>) }
+                            @if (recipient.isAcknowledged) {
+                              <span class="inline-flex items-center gap-1 font-semibold text-emerald-600">
+                                ✓ تایید شد
+                                @if (recipient.acknowledgedAt) {
+                                  (<bdi dir="ltr">{{ recipient.acknowledgedAt | jalali }}</bdi>)
+                                }
                               </span>
-                            } @else if (selectedMessage()?.requiresAcknowledgment) {
-                              <span class="text-amber-600 font-medium">در انتظار تایید</span>
+                            } @else if (message.requiresAcknowledgment) {
+                              <span class="font-medium text-amber-600">در انتظار تایید</span>
                             } @else {
                               <span class="text-slate-400">نیازی به تایید ندارد</span>
                             }
@@ -282,64 +351,112 @@
             </div>
           }
         </div>
+
+        @if (activeTab() === 'sent' && message.status !== PublicationStatus.Deactivated) {
+          <div class="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4">
+            <button
+              type="button"
+              (click)="requestCancel(message)"
+              class="cursor-pointer rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+            >
+              لغو پیام
+            </button>
+            <button
+              type="button"
+              (click)="openEdit(message)"
+              [disabled]="!canEditMessage(message)"
+              [attr.title]="canEditMessage(message) ? null : editBlockedReason(message)"
+              class="cursor-pointer rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              ویرایش پیام
+            </button>
+          </div>
+        }
       </div>
     </div>
   }
 
-  <!-- Compose Message Modal -->
+  <!-- Compose / edit modal -->
   @if (isComposeOpen()) {
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in">
-      <div class="w-full max-w-xl rounded-3xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <!-- Modal Header -->
-        <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/80">
-          <h2 class="text-base font-bold text-slate-900">ارسال پیام و اطلاعیه جدید</h2>
-          <button type="button" (click)="closeCompose()" class="rounded-xl p-1.5 text-slate-400 hover:bg-slate-200 transition text-lg">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+      <div class="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+          <h2 class="text-base font-bold text-slate-900">
+            {{ composeMode() === 'edit' ? 'ویرایش پیام' : 'ارسال پیام و اطلاعیه جدید' }}
+          </h2>
+          <button
+            type="button"
+            (click)="closeCompose()"
+            class="cursor-pointer rounded-xl p-1.5 text-lg text-slate-400 transition hover:bg-slate-200"
+            aria-label="بستن فرم پیام"
+          >
             ✕
           </button>
         </div>
 
-        <!-- Form Body -->
-        <form [formGroup]="composeForm" (ngSubmit)="submitCompose()" class="flex-1 overflow-y-auto p-6 space-y-4">
+        <form [formGroup]="composeForm" (ngSubmit)="submitCompose()" class="flex-1 space-y-4 overflow-y-auto p-6">
           <!-- Title -->
           <div class="space-y-1">
-            <label class="text-xs font-bold text-slate-700">عنوان پیام <span class="text-rose-500">*</span></label>
+            <label for="compose-title" class="text-xs font-bold text-slate-700">
+              عنوان پیام <span class="text-rose-500">*</span>
+            </label>
             <input
+              id="compose-title"
               type="text"
               formControlName="title"
               placeholder="مثال: بروزرسانی دستورالعمل‌های جدید"
-              class="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-hidden"
+              [attr.aria-invalid]="fieldError('title') ? 'true' : null"
+              [class]="
+                'w-full rounded-xl border p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden ' +
+                (fieldError('title') ? 'border-rose-300 focus:border-rose-500' : 'border-slate-200 focus:border-blue-500')
+              "
             />
+            @if (fieldError('title'); as error) {
+              <p class="text-[11px] text-rose-600">{{ error }}</p>
+            }
           </div>
 
           <!-- Content -->
           <div class="space-y-1">
-            <label class="text-xs font-bold text-slate-700">متن پیام <span class="text-rose-500">*</span></label>
+            <label for="compose-content" class="text-xs font-bold text-slate-700">
+              متن پیام <span class="text-rose-500">*</span>
+            </label>
             <textarea
+              id="compose-content"
               formControlName="content"
               rows="4"
               placeholder="متن کامل اطلاع‌رسانی خود را وارد کنید..."
-              class="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-hidden"
+              [attr.aria-invalid]="fieldError('content') ? 'true' : null"
+              [class]="
+                'w-full rounded-xl border p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden ' +
+                (fieldError('content') ? 'border-rose-300 focus:border-rose-500' : 'border-slate-200 focus:border-blue-500')
+              "
             ></textarea>
+            @if (fieldError('content'); as error) {
+              <p class="text-[11px] text-rose-600">{{ error }}</p>
+            }
           </div>
 
-          <!-- Type & Priority Row -->
-          <div class="grid grid-cols-2 gap-3">
+          <!-- Type and priority: two distinct concepts -->
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="space-y-1">
-              <label class="text-xs font-bold text-slate-700">نوع پیام</label>
+              <label for="compose-type" class="text-xs font-bold text-slate-700">نوع پیام</label>
               <select
+                id="compose-type"
                 formControlName="messageType"
                 class="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-hidden"
               >
                 <option [value]="MessageType.Information">اطلاعیه</option>
                 <option [value]="MessageType.Warning">هشدار</option>
-                <option [value]="MessageType.Critical">فوری / مهم</option>
+                <option [value]="MessageType.Critical">بحرانی</option>
                 <option [value]="MessageType.Success">موفقیت</option>
               </select>
             </div>
 
             <div class="space-y-1">
-              <label class="text-xs font-bold text-slate-700">اولیت پیام</label>
+              <label for="compose-priority" class="text-xs font-bold text-slate-700">اولویت نمایش</label>
               <select
+                id="compose-priority"
                 formControlName="messagePriority"
                 class="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-hidden"
               >
@@ -349,67 +466,207 @@
               </select>
             </div>
           </div>
+          <p class="text-[11px] leading-5 text-slate-400">
+            نوع پیام ماهیت آن را مشخص می‌کند (اطلاعیه، هشدار، بحرانی)؛ اولویت ترتیب نمایش و اهمیت آن را تعیین می‌کند.
+          </p>
 
-          <!-- Recipient Selection Table/List -->
-          <div class="space-y-2 pt-2 border-t border-slate-100">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-slate-700">انتخاب مراکز گیرنده <span class="text-rose-500">*</span></label>
-              <div class="flex gap-2 text-[11px]">
-                <button type="button" (click)="selectAllRecipients()" class="text-blue-600 font-semibold hover:underline">انتخاب همه</button>
-                <button type="button" (click)="clearRecipientSelection()" class="text-slate-400 hover:underline">پاکسازی</button>
+          <!-- Recipients -->
+          <div class="space-y-2 border-t border-slate-100 pt-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-700">
+                مراکز گیرنده <span class="text-rose-500">*</span>
+              </span>
+              <div class="flex items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  (click)="selectAllRecipients()"
+                  [disabled]="selectableRecipientCount() === 0"
+                  class="cursor-pointer font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  انتخاب همه
+                </button>
+                <button
+                  type="button"
+                  (click)="clearRecipientSelection()"
+                  [disabled]="selectedRecipientCount() === 0"
+                  class="cursor-pointer text-slate-500 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  پاک‌سازی انتخاب
+                </button>
               </div>
             </div>
 
-            <div class="max-h-36 overflow-y-auto rounded-xl border border-slate-200 p-2 space-y-1">
-              @for (target of targetOptions(); track target.id) {
-                <label class="flex items-center justify-between rounded-lg p-2 hover:bg-slate-50 cursor-pointer text-xs">
-                  <span class="font-medium text-slate-800">{{ target.name }} ({{ target.managerName }})</span>
-                  <input
-                    type="checkbox"
-                    [checked]="isRecipientSelected(target.id)"
-                    (change)="toggleRecipientSelection(target.id)"
-                    class="h-4 w-4 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500"
-                  />
-                </label>
+            <div class="relative">
+              <label for="recipient-search" class="sr-only">جستجوی مرکز یا نام مدیر</label>
+              <input
+                id="recipient-search"
+                type="search"
+                [value]="recipientSearch()"
+                (input)="onRecipientSearch($event)"
+                placeholder="جستجوی نام مرکز یا نام مدیر..."
+                class="w-full rounded-xl border border-slate-200 bg-white py-2 pr-8 pl-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-hidden"
+              />
+              <span class="absolute right-2.5 top-2.5 text-xs text-slate-400" aria-hidden="true">🔍</span>
+            </div>
+
+            <div class="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
+              @if (isRecipientOptionsLoading()) {
+                <div class="h-12 w-full animate-pulse rounded-lg bg-slate-100"></div>
+              } @else if (recipientOptionsError()) {
+                <div class="flex items-center justify-between gap-2 rounded-lg bg-rose-50 p-2 text-[11px] text-rose-700">
+                  <span>{{ recipientOptionsError() }}</span>
+                  <button type="button" (click)="retryRecipientOptions()" class="cursor-pointer font-semibold underline">
+                    تلاش مجدد
+                  </button>
+                </div>
+              } @else if (filteredRecipientOptions().length === 0) {
+                <p class="p-2 text-[11px] text-slate-500">
+                  {{ recipientOptions().length === 0 ? 'هیچ مرکزی ثبت نشده است.' : 'مرکزی مطابق جستجو یافت نشد.' }}
+                </p>
+              } @else {
+                @for (option of filteredRecipientOptions(); track option.id) {
+                  <label
+                    [class]="
+                      'flex items-center justify-between gap-3 rounded-lg p-2 text-xs ' +
+                      (option.isActive ? 'cursor-pointer hover:bg-slate-50' : 'cursor-not-allowed opacity-60')
+                    "
+                  >
+                    <span class="min-w-0">
+                      <span class="flex flex-wrap items-center gap-1.5">
+                        <span class="font-medium text-slate-800">{{ option.name }}</span>
+                        @if (!option.isActive) {
+                          <span class="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                            غیرفعال
+                          </span>
+                        }
+                      </span>
+                      <span class="mt-0.5 block text-[11px] text-slate-400">
+                        {{ option.managerName ? 'مدیر: ' + option.managerName : 'مدیر ثبت نشده' }}
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      [checked]="isRecipientSelected(option.id)"
+                      [disabled]="!option.isActive"
+                      (change)="toggleRecipient(option.id)"
+                      class="h-4 w-4 shrink-0 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500 disabled:cursor-not-allowed"
+                    />
+                  </label>
+                }
+              }
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-slate-500">
+              <span>
+                {{ selectedRecipientCount() | persianDigits }} مرکز انتخاب شده است.
+              </span>
+              @if (fieldError('recipientIds')) {
+                <span class="text-rose-600">حداقل یک مرکز گیرنده انتخاب کنید.</span>
+              }
+            </div>
+            <p class="text-[11px] text-slate-400">
+              مراکز غیرفعال قابل انتخاب نیستند. پیام برای مدیر فعال هر مرکز ارسال می‌شود.
+            </p>
+          </div>
+
+          <!-- Publication window -->
+          <div class="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
+            <div class="space-y-1">
+              <label for="compose-publish" class="text-xs font-bold text-slate-700">زمان انتشار</label>
+              <input
+                id="compose-publish"
+                type="datetime-local"
+                formControlName="publicationStart"
+                [readonly]="composeMode() === 'edit'"
+                class="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-hidden read-only:bg-slate-50"
+              />
+              <p class="text-[11px] text-slate-400">
+                {{ composeMode() === 'edit' ? 'زمان انتشار اولیه قابل تغییر نیست.' : 'خالی بگذارید تا همین حالا منتشر شود.' }}
+              </p>
+            </div>
+
+            <div class="space-y-1">
+              <label for="compose-expiration" class="text-xs font-bold text-slate-700">تاریخ انقضا (اختیاری)</label>
+              <input
+                id="compose-expiration"
+                type="datetime-local"
+                formControlName="expiration"
+                [attr.aria-invalid]="publicationWindowError() ? 'true' : null"
+                [class]="
+                  'w-full rounded-xl border p-2.5 text-xs text-slate-800 focus:outline-hidden ' +
+                  (publicationWindowError() ? 'border-rose-300 focus:border-rose-500' : 'border-slate-200 focus:border-blue-500')
+                "
+              />
+              @if (publicationWindowError(); as error) {
+                <p class="text-[11px] text-rose-600">{{ error }}</p>
+              } @else {
+                <p class="text-[11px] text-slate-400">پس از این زمان پیام از صندوق گیرندگان خارج می‌شود.</p>
               }
             </div>
           </div>
 
-          <!-- Acknowledgment Checkbox -->
-          <div class="pt-2">
-            <label class="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
+          <!-- Acknowledgment -->
+          <div class="border-t border-slate-100 pt-3">
+            <label class="flex cursor-pointer items-start gap-2 text-xs font-medium text-slate-700">
               <input
                 type="checkbox"
                 formControlName="requiresAcknowledgment"
-                class="h-4 w-4 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500"
+                class="mt-0.5 h-4 w-4 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500"
               />
-              <span>الزام به تایید صریح دریافت توسط گیرنده</span>
+              <span>
+                الزام به تایید صریح دریافت توسط گیرنده
+                <span class="mt-0.5 block text-[11px] font-normal text-slate-400">
+                  گیرندگان باید دریافت پیام را به‌صورت رسمی تایید کنند و وضعیت آن در جدول گیرندگان ثبت می‌شود.
+                </span>
+              </span>
             </label>
           </div>
 
-          <!-- Actions -->
-          <div class="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+          @if (composeError(); as error) {
+            <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700" role="alert">
+              {{ error }}
+            </div>
+          }
+          @if (composeMode() === 'edit') {
+            <p class="rounded-xl bg-amber-50 p-3 text-[11px] leading-5 text-amber-700">
+              ویرایش فقط تا زمانی مجاز است که هیچ گیرنده‌ای پیام را مشاهده یا تایید نکرده باشد. سابقه دریافت‌ها حفظ می‌شود.
+            </p>
+          }
+
+          <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
             <button
               type="button"
               (click)="closeCompose()"
-              class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              class="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
             >
               انصراف
             </button>
             <button
               type="submit"
-              [disabled]="composeForm.invalid || isSubmitting()"
-              class="rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+              [disabled]="composeForm.invalid || isSubmitting() || selectedRecipientCount() === 0"
+              class="cursor-pointer rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              @if (isSubmitting()) {
-                در حال ارسال...
-              } @else {
-                ارسال پیام
-              }
+              {{ isSubmitting() ? 'در حال ذخیره...' : composeMode() === 'edit' ? 'ذخیره تغییرات' : 'ارسال پیام' }}
             </button>
           </div>
         </form>
       </div>
     </div>
+  }
+
+  <!-- Withdrawal confirmation -->
+  @if (messageToCancel(); as cancelTarget) {
+    <app-delete-confirmation
+      title="لغو پیام"
+      [description]="
+        'پیام «' + cancelTarget.title + '» لغو شود؟ پیام حذف نمی‌شود و سابقه آن حفظ می‌ماند، اما از دسترس گیرندگان خارج خواهد شد.'
+      "
+      confirmText="لغو پیام"
+      cancelText="انصراف"
+      tone="warning"
+      [busy]="isCancelling()"
+      (confirm)="confirmCancel()"
+      (cancel)="closeCancelDialog()"
+    ></app-delete-confirmation>
   }
 </div>

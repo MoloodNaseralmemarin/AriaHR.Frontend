@@ -1,4 +1,4 @@
-import { MessagePriority, MessageType } from './message-enums';
+import { MessagePriority, MessageType, PublicationStatus } from './message-enums';
 
 export interface NotificationMessage {
   id: string;
@@ -6,6 +6,7 @@ export interface NotificationMessage {
   content: string;
   messageType: MessageType;
   messagePriority: MessagePriority;
+  status: PublicationStatus;
   senderId: string;
   senderName: string;
   senderRole: 'SystemAdmin' | 'CenterManager' | 'Employee' | string;
@@ -19,6 +20,7 @@ export interface NotificationMessage {
   acknowledgedAt?: string;
   recipientType?: 'Specific' | 'Organization' | 'All';
   recipientCount?: number;
+  readCount?: number;
   acknowledgedCount?: number;
   unreadCount?: number;
 }
@@ -49,9 +51,23 @@ export interface MessageReply {
 export interface MessageRecipientStatus {
   recipientId: string;
   recipientName: string;
+  organizationId?: string;
   organizationName?: string;
   isRead: boolean;
   readAt?: string;
   isAcknowledged: boolean;
   acknowledgedAt?: string;
+}
+
+export interface NotificationStatistics {
+  sentMessages: number;
+  unsentMessages: number;
+  readMessages: number;
+  unreadMessages: number;
+  draftMessages: number;
+  scheduledMessages: number;
+  cancelledMessages: number;
+  totalRecipients: number;
+  readRecipients: number;
+  acknowledgedRecipients: number;
 }

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
@@ -6,6 +6,12 @@ import { catchError, throwError } from 'rxjs';
 import { isBackendRequest } from '../auth/auth.interceptor';
 import { NotificationService } from '../services/notification.service';
 import { parseApiError } from './api-error.util';
+
+/**
+ * Opt-out flag for background requests (for example the sidebar unread badge)
+ * whose failure must not interrupt the user with a global error toast.
+ */
+export const SILENT_API_ERROR = new HttpContextToken<boolean>(() => false);
 
 /**
  * Centralized API error presentation.
@@ -24,7 +30,7 @@ export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && isBackendRequest(req.url)) {
         const info = parseApiError(error);
-        if (shouldNotify(info.status, router.url)) {
+        if (!req.context.get(SILENT_API_ERROR) && shouldNotify(info.status, router.url)) {
           notifications.showError(info.message);
         }
       }

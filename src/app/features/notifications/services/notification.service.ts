@@ -1,20 +1,33 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, of, tap } from 'rxjs';
-import { delay, map } from 'rxjs/operators';
+import { catchError, delay, map } from 'rxjs/operators';
 import { environment } from '../../../../environments/environment';
-import { MessagePriority, MessageType } from '../models/message-enums';
-import { CreateNotificationDto, NotificationRecipientStatusResponseDto, NotificationResponseDto } from '../models/notification.dto';
+import { SILENT_API_ERROR } from '../../../core/http/api-error.interceptor';
+import { MessagePriority, MessageType, PublicationStatus } from '../models/message-enums';
+import {
+  CreateNotificationDto,
+  NotificationRecipientStatusResponseDto,
+  NotificationResponseDto,
+  NotificationStatisticsResponseDto,
+  UnreadCountResponseDto,
+  UpdateNotificationDto,
+} from '../models/notification.dto';
 import {
   CreateMessagePayload,
   MessageRecipientStatus,
   MessageReply,
   NotificationMessage,
+  NotificationStatistics,
 } from '../models/notification.models';
 
+/** Neutral fallback; never impersonate a specific role when the sender is unknown. */
+export const UNKNOWN_USER_LABEL = 'کاربر سامانه';
+
 /**
- * Notification Service providing API integration and fallback state
- * for UI development across System Admin, Center Manager, and Employee portals.
+ * Notification service shared by the System Admin, Center Manager and Employee
+ * portals. Message lists, recipient statuses and counts come from the real API.
+ * No seeded sample messages exist in this state.
  */
 @Injectable({
   providedIn: 'root',
@@ -23,209 +36,37 @@ export class NotificationService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/api/notifications`;
 
-  private readonly _messages = signal<NotificationMessage[]>([
-    {
-      id: 'msg-1',
-      title: 'بروزرسانی قوانین حضور و غیاب سازمان',
-      content:
-        'همکاران گرامی، لطفاً توجه داشته باشید از ابتدای ماه آینده تمام ثبت ترددها صرفاً با اسکن کد QR محل کار انجام خواهد پذیرفت.',
-      messageType: MessageType.Information,
-      messagePriority: MessagePriority.High,
-      senderId: 'sys-admin-1',
-      senderName: 'مدیریت ارشد سیستم',
-      senderRole: 'SystemAdmin',
-      createdAt: '2026-08-25T08:30:00Z',
-      publicationStart: '2026-08-25T08:00:00Z',
-      expiration: '2026-09-25T08:00:00Z',
-      isRead: false,
-      requiresAcknowledgment: true,
-      isAcknowledged: false,
-      recipientType: 'All',
-      recipientCount: 45,
-      acknowledgedCount: 28,
-      unreadCount: 17,
-    },
-    {
-      id: 'msg-2',
-      title: 'هشدار قطعی موقت سامانه ثبت مرخصی',
-      content:
-        'به اطلاع می‌رساند سامانه ثبت مرخصی‌ها در روز پنج‌شنبه از ساعت ۲۲ الی ۲ بامداد جهت به‌روزرسانی در دسترس نخواهد بود.',
-      messageType: MessageType.Warning,
-      messagePriority: MessagePriority.Normal,
-      senderId: 'mgr-1',
-      senderName: 'سارا محمدی (مدیر مرکز)',
-      senderRole: 'CenterManager',
-      createdAt: '2026-08-24T14:15:00Z',
-      isRead: false,
-      requiresAcknowledgment: false,
-      isAcknowledged: false,
-      recipientType: 'Organization',
-      recipientCount: 18,
-      acknowledgedCount: 0,
-      unreadCount: 5,
-    },
-    {
-      id: 'msg-3',
-      title: 'تایید درخواست مرخصی استحقاقی',
-      content: 'درخواست مرخصی روزانه شما برای تاریخ ۱۴۰۵/۰۶/۱۰ با موفقیت توسط مدیر مرکز تایید شد.',
-      messageType: MessageType.Success,
-      messagePriority: MessagePriority.Normal,
-      senderId: 'mgr-1',
-      senderName: 'سارا محمدی (مدیر مرکز)',
-      senderRole: 'CenterManager',
-      createdAt: '2026-08-23T11:00:00Z',
-      isRead: true,
-      readAt: '2026-08-23T11:30:00Z',
-      requiresAcknowledgment: false,
-      isAcknowledged: false,
-      recipientType: 'Specific',
-      recipientCount: 1,
-      acknowledgedCount: 0,
-      unreadCount: 0,
-    },
-    {
-      id: 'msg-4',
-      title: 'لزوم ارسال مدرک مرخصی استعلاجی',
-      content:
-        'جهت نهایی‌سازی درخواست مرخصی استعلاجی ثبت شده، لطفاً گواهی پزشک معالج را تا پایان وقت اداری امروز بارگذاری نمایید.',
-      messageType: MessageType.Critical,
-      messagePriority: MessagePriority.Urgent,
-      senderId: 'mgr-1',
-      senderName: 'مدیریت منابع انسانی',
-      senderRole: 'CenterManager',
-      createdAt: '2026-08-22T09:45:00Z',
-      isRead: true,
-      readAt: '2026-08-22T10:00:00Z',
-      requiresAcknowledgment: true,
-      isAcknowledged: true,
-      acknowledgedAt: '2026-08-22T10:05:00Z',
-      recipientType: 'Specific',
-      recipientCount: 1,
-      acknowledgedCount: 1,
-      unreadCount: 0,
-    },
-  ]);
+  /** Local-only conversation cache used by the reply thread UI of other portals. */
+  private readonly _replies = signal<Record<string, MessageReply[]>>({});
+  /** Local-only messages created through the legacy in-portal composer. */
+  private readonly _localMessages = signal<NotificationMessage[]>([]);
 
-  private readonly _replies = signal<Record<string, MessageReply[]>>({
-    'msg-1': [
-      {
-        id: 'rep-1',
-        messageId: 'msg-1',
-        senderId: 'emp-101',
-        senderName: 'علی علوی',
-        senderRole: 'Employee',
-        content: 'با سلام، آیا امکان استفاده از دستگاه‌های اثر انگشت قدیمی همچنان وجود دارد؟',
-        createdAt: '2026-08-25T09:10:00Z',
-        isSelf: false,
-      },
-      {
-        id: 'rep-2',
-        messageId: 'msg-1',
-        senderId: 'sys-admin-1',
-        senderName: 'مدیریت ارشد سیستم',
-        senderRole: 'SystemAdmin',
-        content: 'با سلام، خیر از ابتدای ماه آینده ثبت تردد صرفاً از طریق QR کد امکان‌پذیر خواهد بود.',
-        createdAt: '2026-08-25T09:25:00Z',
-        isSelf: true,
-      },
-    ],
-    'msg-4': [
-      {
-        id: 'rep-3',
-        messageId: 'msg-4',
-        senderId: 'emp-101',
-        senderName: 'علی علوی',
-        senderRole: 'Employee',
-        content: 'گواهی پزشک دریافت شد و اسکن آن بارگذاری گردید.',
-        createdAt: '2026-08-22T10:04:00Z',
-        isSelf: true,
-      },
-    ],
-  });
+  private readonly _unreadCount = signal<number>(0);
 
-  private readonly _recipients = signal<Record<string, MessageRecipientStatus[]>>({
-    'msg-1': [
-      {
-        recipientId: 'c1',
-        recipientName: 'مرکز تصویربرداری پارس (دکتر احمدی)',
-        organizationName: 'مرکز تصویربرداری پارس',
-        isRead: true,
-        readAt: '2026-08-25T08:40:00Z',
-        isAcknowledged: true,
-        acknowledgedAt: '2026-08-25T08:45:00Z',
-      },
-      {
-        recipientId: 'c2',
-        recipientName: 'کلینیک آریا (سارا محمدی)',
-        organizationName: 'کلینیک آریا',
-        isRead: true,
-        readAt: '2026-08-25T09:00:00Z',
-        isAcknowledged: true,
-        acknowledgedAt: '2026-08-25T09:15:00Z',
-      },
-      {
-        recipientId: 'c3',
-        recipientName: 'مرکز پزشکی نوین (علی رضایی)',
-        organizationName: 'مرکز پزشکی نوین',
-        isRead: false,
-        isAcknowledged: false,
-      },
-    ],
-    'msg-2': [
-      {
-        recipientId: 'emp-1',
-        recipientName: 'علی علوی',
-        organizationName: 'کلینیک آریا',
-        isRead: true,
-        readAt: '2026-08-24T15:00:00Z',
-        isAcknowledged: false,
-      },
-      {
-        recipientId: 'emp-2',
-        recipientName: 'مریم حسینی',
-        organizationName: 'کلینیک آریا',
-        isRead: false,
-        isAcknowledged: false,
-      },
-    ],
-  });
+  /** Unread badge count for the authenticated user, always sourced from the API. */
+  readonly unreadCount = this._unreadCount.asReadonly();
 
-  readonly messages = this._messages.asReadonly();
-  readonly unreadCount = computed(() => this._messages().filter((m) => !m.isRead).length);
+  readonly messages = computed(() => this._localMessages());
 
   /**
-   * Calls POST /api/notifications API endpoint to create a real backend notification.
+   * Calls POST /api/notifications to create a real backend notification.
+   * Sender identity is never sent from the browser; the server derives it.
    */
   createNotification(request: CreateNotificationDto): Observable<NotificationResponseDto> {
-    return this.http.post<NotificationResponseDto>(this.apiUrl, request).pipe(
-      tap((res) => {
-        // Optimistically prepend mapped NotificationMessage to local signal for UI immediate updates
-        const newMsg: NotificationMessage = {
-          id: res?.id || `msg-${Date.now()}`,
-          title: request.title,
-          content: request.message,
-          messageType: request.type,
-          messagePriority: request.priority,
-          senderId: res?.senderUserId || 'sys-admin',
-          senderName: res?.senderName || 'مدیریت ارشد سیستم',
-          senderRole: 'SystemAdmin',
-          createdAt: res?.createdAtUtc || res?.createdAt || new Date().toISOString(),
-          publicationStart: request.publishStartAtUtc,
-          expiration: request.expiresAtUtc || undefined,
-          isRead: true,
-          requiresAcknowledgment: request.requiresAcknowledgment,
-          isAcknowledged: false,
-          recipientType: request.recipientOrganizationId ? 'Organization' : 'Specific',
-          recipientCount: request.recipientUserIds?.length || 1,
-          acknowledgedCount: 0,
-          unreadCount: request.recipientUserIds?.length || 1,
-        };
-        this._messages.update((list) => [newMsg, ...list]);
-      })
-    );
+    return this.http.post<NotificationResponseDto>(this.apiUrl, request);
   }
 
-  /** Retrieves all inbox messages for active role view. */
+  /** Edits a not-yet-delivered message. PUT /api/notifications/{id} */
+  updateNotification(id: string, request: UpdateNotificationDto): Observable<NotificationResponseDto> {
+    return this.http.put<NotificationResponseDto>(`${this.apiUrl}/${id}`, request);
+  }
+
+  /** Withdraws a message without deleting it. POST /api/notifications/{id}/cancel */
+  cancelNotification(id: string): Observable<NotificationResponseDto> {
+    return this.http.post<NotificationResponseDto>(`${this.apiUrl}/${id}/cancel`, {});
+  }
+
+  /** Retrieves all inbox messages for the active role view. */
   getInbox(filter: 'all' | 'unread' = 'all'): Observable<NotificationMessage[]> {
     return this.http.get<unknown>(`${this.apiUrl}/inbox`).pipe(
       map((res) => {
@@ -236,7 +77,7 @@ export class NotificationService {
     );
   }
 
-  /** Retrieves all sent messages created by current role via real backend API. */
+  /** Retrieves all messages sent by the authenticated sender. */
   getSent(): Observable<NotificationMessage[]> {
     return this.http.get<unknown>(`${this.apiUrl}/sent`).pipe(
       map((res) => {
@@ -246,57 +87,79 @@ export class NotificationService {
     );
   }
 
-  /** Retrieves a single message by ID. */
+  /** Retrieves a single message by id from the backend. */
   getMessageById(id: string): Observable<NotificationMessage | null> {
-    const msg = this._messages().find((m) => m.id === id) || null;
-    return of(msg).pipe(delay(50));
+    return this.http.get<NotificationResponseDto>(`${this.apiUrl}/${id}`).pipe(
+      map((dto) => (dto ? this.mapDtoToNotificationMessage(dto) : null)),
+      catchError(() => of(null))
+    );
   }
 
-  /** Retrieves unread inbox message count. */
+  /** Retrieves real unread counts for the authenticated recipient. */
   getUnreadCount(): Observable<number> {
-    return of(this.unreadCount()).pipe(delay(50));
+    return this.loadUnreadCount();
   }
 
-  /** Calls PATCH /api/notifications/{id}/read to mark a notification as read. */
-  markAsRead(id: string): Observable<void> {
-    return this.http.patch<void>(`${this.apiUrl}/${id}/read`, {}).pipe(
-      tap(() => {
-        const nowIso = new Date().toISOString();
-        this._messages.update((list) =>
-          list.map((m) => (m.id === id ? { ...m, isRead: true, readAt: m.readAt || nowIso } : m))
-        );
+  /**
+   * Refreshes the unread badge from the backend. A failure hides the badge
+   * instead of showing a fabricated count.
+   */
+  loadUnreadCount(): Observable<number> {
+    return this.http
+      .get<UnreadCountResponseDto>(`${this.apiUrl}/unread-count`, {
+        context: new HttpContext().set(SILENT_API_ERROR, true),
+      })
+      .pipe(
+      map((res) => Number(res?.unreadCount ?? 0)),
+      tap((count) => this._unreadCount.set(Number.isFinite(count) ? count : 0)),
+      catchError(() => {
+        this._unreadCount.set(0);
+        return of(0);
       })
     );
   }
 
-  /** Calls PATCH /api/notifications/{id}/acknowledge to acknowledge a notification. */
+  /** Sent / unsent / read / unread statistics derived from recipient records. */
+  getStatistics(): Observable<NotificationStatistics> {
+    return this.http.get<NotificationStatisticsResponseDto>(`${this.apiUrl}/statistics`).pipe(
+      map((res) => ({
+        sentMessages: Number(res?.sentMessages ?? 0),
+        unsentMessages: Number(res?.unsentMessages ?? 0),
+        readMessages: Number(res?.readMessages ?? 0),
+        unreadMessages: Number(res?.unreadMessages ?? 0),
+        draftMessages: Number(res?.draftMessages ?? 0),
+        scheduledMessages: Number(res?.scheduledMessages ?? 0),
+        cancelledMessages: Number(res?.cancelledMessages ?? 0),
+        totalRecipients: Number(res?.totalRecipients ?? 0),
+        readRecipients: Number(res?.readRecipients ?? 0),
+        acknowledgedRecipients: Number(res?.acknowledgedRecipients ?? 0),
+      }))
+    );
+  }
+
+  /** PATCH /api/notifications/{id}/read */
+  markAsRead(id: string): Observable<void> {
+    return this.http.patch<void>(`${this.apiUrl}/${id}/read`, {}).pipe(
+      tap(() => this.loadUnreadCount().subscribe())
+    );
+  }
+
+  /** PATCH /api/notifications/{id}/acknowledge */
   acknowledgeMessage(id: string): Observable<{ acknowledgedAt: string }> {
     return this.http.patch<Record<string, unknown>>(`${this.apiUrl}/${id}/acknowledge`, {}).pipe(
       map((res) => {
         const rawIso = res ? (res['acknowledgedAtUtc'] ?? res['AcknowledgedAtUtc'] ?? res['acknowledgedAt'] ?? res['AcknowledgedAt']) : null;
         const acknowledgedAt = rawIso ? String(rawIso) : new Date().toISOString();
-
-        this._messages.update((list) =>
-          list.map((m) => {
-            if (m.id === id) {
-              return {
-                ...m,
-                isRead: true,
-                isAcknowledged: true,
-                acknowledgedAt,
-                acknowledgedCount: (m.acknowledgedCount || 0) + 1,
-              };
-            }
-            return m;
-          })
-        );
-
+        this.loadUnreadCount().subscribe();
         return { acknowledgedAt };
       })
     );
   }
 
-  /** Creates and posts a new message in memory. */
+  /**
+   * Legacy in-portal composer used by the Center Manager portal.
+   * Kept local because that workflow is outside the System Admin scope.
+   */
   createMessage(payload: CreateMessagePayload, senderRole: string = 'CenterManager', senderName: string = 'کاربر جاری'): Observable<NotificationMessage> {
     const nowIso = new Date().toISOString();
     const newMsg: NotificationMessage = {
@@ -305,6 +168,7 @@ export class NotificationService {
       content: payload.content,
       messageType: payload.messageType,
       messagePriority: payload.messagePriority,
+      status: PublicationStatus.Published,
       senderId: 'current-user',
       senderName,
       senderRole,
@@ -317,14 +181,15 @@ export class NotificationService {
       recipientType: payload.recipientType,
       recipientCount: payload.recipientIds.length || 1,
       acknowledgedCount: 0,
+      readCount: 0,
       unreadCount: payload.recipientIds.length || 1,
     };
 
-    this._messages.update((list) => [newMsg, ...list]);
+    this._localMessages.update((list) => [newMsg, ...list]);
     return of(newMsg).pipe(delay(150));
   }
 
-  /** Submits a private thread reply in memory. */
+  /** Submits a private thread reply (local conversation cache). */
   replyToMessage(messageId: string, content: string, senderName: string = 'من'): Observable<MessageReply> {
     const nowIso = new Date().toISOString();
     const newReply: MessageReply = {
@@ -349,13 +214,13 @@ export class NotificationService {
     return of(newReply).pipe(delay(100));
   }
 
-  /** Retrieves private conversation thread for a message. */
+  /** Retrieves the local conversation thread for a message. */
   getThread(messageId: string): Observable<MessageReply[]> {
     const thread = this._replies()[messageId] || [];
     return of(thread).pipe(delay(50));
   }
 
-  /** Retrieves recipient read and acknowledgment status for sent messages via real backend API. */
+  /** Retrieves recipient read and acknowledgment status for sent messages. */
   getRecipientStatuses(messageId: string): Observable<MessageRecipientStatus[]> {
     return this.http.get<unknown>(`${this.apiUrl}/${messageId}/recipients`).pipe(
       map((res) => {
@@ -410,12 +275,17 @@ export class NotificationService {
     const messagePriority = Number(
       record['priority'] ?? record['Priority'] ?? record['messagePriority'] ?? record['MessagePriority'] ?? MessagePriority.Normal
     );
+    const status = Number(
+      record['status'] ?? record['Status'] ?? PublicationStatus.Published
+    ) as PublicationStatus;
     const senderId = String(
       record['senderUserId'] ?? record['SenderUserId'] ?? record['senderId'] ?? record['SenderId'] ?? ''
     );
-    const senderName = String(
-      record['senderName'] ?? record['SenderName'] ?? 'مدیریت ارشد سیستم'
-    );
+    const rawSenderName = record['senderName'] ?? record['SenderName'];
+    const senderName =
+      rawSenderName !== null && rawSenderName !== undefined && String(rawSenderName).trim().length > 0
+        ? String(rawSenderName).trim()
+        : UNKNOWN_USER_LABEL;
     const createdAt = String(
       record['createdAtUtc'] ?? record['CreatedAtUtc'] ?? record['createdAt'] ?? record['CreatedAt'] ?? new Date().toISOString()
     );
@@ -431,8 +301,13 @@ export class NotificationService {
     );
     const acknowledgedAt = record['acknowledgedAtUtc'] ?? record['AcknowledgedAtUtc'] ?? record['acknowledgedAt'] ?? record['AcknowledgedAt'];
 
+    const rawRecipientCount = record['recipientCount'] ?? record['RecipientCount'];
     const rawRecUserIds = record['recipientUserIds'] ?? record['RecipientUserIds'];
-    const recipientCount = Array.isArray(rawRecUserIds) ? rawRecUserIds.length : 1;
+    const recipientCount = Number(
+      rawRecipientCount ?? (Array.isArray(rawRecUserIds) ? rawRecUserIds.length : 0)
+    );
+    const readCount = Number(record['readCount'] ?? record['ReadCount'] ?? 0);
+    const acknowledgedCount = Number(record['acknowledgedCount'] ?? record['AcknowledgedCount'] ?? 0);
 
     return {
       id,
@@ -440,6 +315,7 @@ export class NotificationService {
       content,
       messageType,
       messagePriority,
+      status: Number.isFinite(status) ? status : PublicationStatus.Published,
       senderId,
       senderName,
       senderRole: 'SystemAdmin',
@@ -451,20 +327,28 @@ export class NotificationService {
       requiresAcknowledgment,
       isAcknowledged,
       acknowledgedAt: acknowledgedAt ? String(acknowledgedAt) : undefined,
-      recipientType: (record['recipientOrganizationId'] || record['RecipientOrganizationId']) ? 'Organization' : 'Specific',
-      recipientCount,
+      recipientType:
+        (record['recipientOrganizationId'] || record['RecipientOrganizationId'])
+          ? 'Organization'
+          : 'Specific',
+      recipientCount: Number.isFinite(recipientCount) ? recipientCount : 0,
+      readCount: Number.isFinite(readCount) ? readCount : 0,
+      acknowledgedCount: Number.isFinite(acknowledgedCount) ? acknowledgedCount : 0,
+      unreadCount: Math.max(0, (Number.isFinite(recipientCount) ? recipientCount : 0) - (Number.isFinite(readCount) ? readCount : 0)),
     };
   }
 
   private mapDtoToRecipientStatus(dto: NotificationRecipientStatusResponseDto | Record<string, unknown>): MessageRecipientStatus {
     const record = dto as Record<string, unknown>;
     const recipientId = String(
-      record['recipientId'] ?? record['RecipientId'] ?? record['recipientUserId'] ?? record['RecipientUserId'] ?? record['userId'] ?? record['UserId'] ?? record['id'] ?? record['Id'] ?? ''
+      record['recipientUserId'] ?? record['RecipientUserId'] ?? record['recipientId'] ?? record['RecipientId'] ?? record['userId'] ?? record['UserId'] ?? record['id'] ?? record['Id'] ?? ''
     );
-    const recipientName = String(
-      record['recipientName'] ?? record['RecipientName'] ?? record['recipientUserName'] ?? record['RecipientUserName'] ?? record['userName'] ?? record['UserName'] ?? ''
-    );
-    const organizationName = (record['organizationName'] ?? record['OrganizationName']) ? String(record['organizationName'] ?? record['OrganizationName']) : undefined;
+    const rawRecipientName = record['recipientName'] ?? record['RecipientName'] ?? record['recipientUserName'] ?? record['RecipientUserName'] ?? record['userName'] ?? record['UserName'];
+    const recipientName = rawRecipientName ? String(rawRecipientName) : '';
+    const rawOrganizationId = record['recipientOrganizationId'] ?? record['RecipientOrganizationId'] ?? record['organizationId'] ?? record['OrganizationId'];
+    const organizationId = rawOrganizationId ? String(rawOrganizationId) : undefined;
+    const rawOrganizationName = record['recipientOrganizationName'] ?? record['RecipientOrganizationName'] ?? record['organizationName'] ?? record['OrganizationName'];
+    const organizationName = rawOrganizationName ? String(rawOrganizationName) : undefined;
     const isRead = Boolean(record['isRead'] ?? record['IsRead'] ?? false);
     const rawReadAt = record['readAtUtc'] ?? record['ReadAtUtc'] ?? record['readAt'] ?? record['ReadAt'];
     const readAt = rawReadAt ? String(rawReadAt) : undefined;
@@ -475,6 +359,7 @@ export class NotificationService {
     return {
       recipientId,
       recipientName,
+      organizationId,
       organizationName,
       isRead,
       readAt,
