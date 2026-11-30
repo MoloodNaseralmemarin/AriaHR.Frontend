@@ -5,7 +5,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { AccountInfoCardComponent } from '../../../../shared/components/account-info-card/account-info-card.component';
-import { LogoutButtonComponent } from '../../../../shared/components/logout-button/logout-button.component';
+import { SystemHealthCardComponent } from '../../../../shared/components/system-health-card/system-health-card.component';
 
 @Component({
   selector: 'app-system-admin-settings',
@@ -15,7 +15,7 @@ import { LogoutButtonComponent } from '../../../../shared/components/logout-butt
     PageHeaderComponent,
     SkeletonLoaderComponent,
     AccountInfoCardComponent,
-    LogoutButtonComponent,
+    SystemHealthCardComponent,
   ],
   templateUrl: './system-admin-settings.component.html',
   styleUrls: ['./system-admin-settings.component.css'],
