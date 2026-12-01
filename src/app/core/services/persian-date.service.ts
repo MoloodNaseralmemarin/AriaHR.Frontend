@@ -375,6 +375,39 @@ export class PersianDateService {
   }
 
   /**
+   * Formats a UTC timestamp as a Jalali date plus a 24-hour local time
+   * (`۱۴۰۵/۰۲/۱۵ - ۱۰:۳۰`).
+   *
+   * Publication scheduling uses this so the stored UTC instant, the picker and
+   * every read-only display agree on the user's local wall clock.
+   */
+  formatJalaliDateTime(
+    value: string | Date | null | undefined,
+    digitsFormat: 'persian' | 'ascii' = 'persian'
+  ): string {
+    if (value === null || value === undefined || value === '') {
+      return '';
+    }
+
+    const date = typeof value === 'string' ? this.parseTimestamp(value) : value;
+    if (!(date instanceof Date) || isNaN(date.getTime())) {
+      return '';
+    }
+
+    const jalali = this.gregorianToJalali(
+      date.getFullYear(),
+      date.getMonth() + 1,
+      date.getDate()
+    );
+    const pad = (part: number) => String(part).padStart(2, '0');
+    const text = `${jalali.year}/${pad(jalali.month)}/${pad(jalali.day)} - ${pad(
+      date.getHours()
+    )}:${pad(date.getMinutes())}`;
+
+    return digitsFormat === 'persian' ? toPersianDigits(text) : text;
+  }
+
+  /**
    * Formats a start and end Jalali date range into `DD-MM-YYYY تا DD-MM-YYYY` format with ASCII digits.
    * Example: "05-08-1405 تا 06-08-1405"
    */

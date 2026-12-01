@@ -125,7 +125,8 @@ describe('NotificationService (Isolated Tests)', () => {
 
     expect(mockHttpClient.put).toHaveBeenCalledWith(
       expect.stringContaining('/api/notifications/msg-1'),
-      expect.objectContaining({ title: 'عنوان جدید', recipientOrganizationIds: ['org-1'] })
+      expect.objectContaining({ title: 'عنوان جدید', recipientOrganizationIds: ['org-1'] }),
+      expect.anything()
     );
   });
 

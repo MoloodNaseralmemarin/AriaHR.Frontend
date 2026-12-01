@@ -12,9 +12,12 @@ import {
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
-import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
+import { JalaliDateTimePickerComponent } from '../../../../shared/components/jalali-datetime-picker/jalali-datetime-picker.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { NotificationService as AppToastService } from '../../../../core/services/notification.service';
+import { PersianDateService } from '../../../../core/services/persian-date.service';
+import { inlineFormErrors } from '../../../../core/http/api-error.interceptor';
+import { getStatusFallbackMessage, parseApiError } from '../../../../core/http/api-error.util';
 
 import { NotificationService } from '../../../notifications/services/notification.service';
 import {
@@ -75,7 +78,7 @@ function expirationAfterPublication(group: AbstractControl): ValidationErrors | 
     PageHeaderComponent,
     EmptyStateComponent,
     DeleteConfirmationComponent,
-    JalaliPipe,
+    JalaliDateTimePickerComponent,
     PersianDigitsPipe,
   ],
   templateUrl: './system-admin-notifications.component.html',
@@ -86,6 +89,7 @@ export class SystemAdminNotificationsComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
   private readonly organizationService = inject(OrganizationService);
   private readonly toast = inject(AppToastService);
+  private readonly persianDateService = inject(PersianDateService);
 
   readonly activeTab = signal<ActiveTab>('inbox');
   readonly readFilter = signal<ReadFilter>('all');
@@ -410,6 +414,9 @@ export class SystemAdminNotificationsComponent implements OnInit {
       publicationStart: '',
       expiration: '',
     });
+    // The publication time of a new message is chosen here; only an existing
+    // message keeps it locked (the update contract does not accept it).
+    this.composeForm.get('publicationStart')?.enable();
     this.loadRecipientOptions();
     this.isComposeOpen.set(true);
   }
@@ -452,9 +459,10 @@ export class SystemAdminNotificationsComponent implements OnInit {
       messagePriority: message.messagePriority,
       recipientIds: [],
       requiresAcknowledgment: message.requiresAcknowledgment,
-      publicationStart: this.toLocalInputValue(message.publicationStart),
-      expiration: this.toLocalInputValue(message.expiration),
+      publicationStart: message.publicationStart ?? '',
+      expiration: message.expiration ?? '',
     });
+    this.composeForm.get('publicationStart')?.disable();
     this.setRecipientSelection(organizationIds);
     this.isComposeOpen.set(true);
   }
@@ -497,16 +505,10 @@ export class SystemAdminNotificationsComponent implements OnInit {
     this.isSubmitting.set(true);
     this.composeError.set(null);
 
-    const publishStart = value.publicationStart
-      ? new Date(value.publicationStart)
-      : new Date();
-    const expires = value.expiration ? new Date(value.expiration) : null;
-
-    const publishStartAtUtc = isNaN(publishStart.getTime())
-      ? new Date().toISOString()
-      : publishStart.toISOString();
-    const expiresAtUtc =
-      expires && !isNaN(expires.getTime()) ? expires.toISOString() : null;
+    // The picker already emits UTC ISO timestamps; an empty publication time
+    // means "publish now".
+    const publishStartAtUtc = value.publicationStart || new Date().toISOString();
+    const expiresAtUtc = value.expiration || null;
 
     const editingId = this.editingMessageId();
     if (editingId) {
@@ -521,23 +523,27 @@ export class SystemAdminNotificationsComponent implements OnInit {
         recipientOrganizationIds: this.selectedRecipientIds(),
       };
 
-      this.notificationService.updateNotification(editingId, update).subscribe({
-        next: () => {
-          this.isSubmitting.set(false);
-          this.isComposeOpen.set(false);
-          this.toast.showSuccess('پیام با موفقیت ویرایش شد.');
-          this.activeTab.set('sent');
-          this.loadMessages();
-          this.loadStatistics();
-          if (this.selectedMessage()?.id === editingId) {
-            this.loadRecipients(editingId);
-          }
-        },
-        error: (error) => {
-          this.isSubmitting.set(false);
-          this.composeError.set(this.resolveErrorMessage(error, 'خطا در ویرایش پیام. لطفاً دوباره تلاش کنید.'));
-        },
-      });
+      this.notificationService
+        .updateNotification(editingId, update, inlineFormErrors().context)
+        .subscribe({
+          next: () => {
+            this.isSubmitting.set(false);
+            this.isComposeOpen.set(false);
+            this.toast.showSuccess('پیام با موفقیت ویرایش شد.');
+            this.activeTab.set('sent');
+            this.loadMessages();
+            this.loadStatistics();
+            if (this.selectedMessage()?.id === editingId) {
+              this.loadRecipients(editingId);
+            }
+          },
+          error: (error) => {
+            this.isSubmitting.set(false);
+            this.composeError.set(
+              this.resolveErrorMessage(error, 'خطا در ویرایش پیام. لطفاً دوباره تلاش کنید.')
+            );
+          },
+        });
       return;
     }
 
@@ -555,20 +561,24 @@ export class SystemAdminNotificationsComponent implements OnInit {
       relatedEntityType: null,
     };
 
-    this.notificationService.createNotification(create).subscribe({
-      next: () => {
-        this.isSubmitting.set(false);
-        this.isComposeOpen.set(false);
-        this.toast.showSuccess('پیام با موفقیت ایجاد و ارسال شد.');
-        this.activeTab.set('sent');
-        this.loadMessages();
-        this.loadStatistics();
-      },
-      error: (error) => {
-        this.isSubmitting.set(false);
-        this.composeError.set(this.resolveErrorMessage(error, 'خطا در ارسال پیام. لطفاً دوباره تلاش کنید.'));
-      },
-    });
+    this.notificationService
+      .createNotification(create, inlineFormErrors().context)
+      .subscribe({
+        next: () => {
+          this.isSubmitting.set(false);
+          this.isComposeOpen.set(false);
+          this.toast.showSuccess('پیام با موفقیت ایجاد و ارسال شد.');
+          this.activeTab.set('sent');
+          this.loadMessages();
+          this.loadStatistics();
+        },
+        error: (error) => {
+          this.isSubmitting.set(false);
+          this.composeError.set(
+            this.resolveErrorMessage(error, 'خطا در ارسال پیام. لطفاً دوباره تلاش کنید.')
+          );
+        },
+      });
   }
 
   // ----- Cancellation -------------------------------------------------------
@@ -663,20 +673,15 @@ export class SystemAdminNotificationsComponent implements OnInit {
       : null;
   }
 
-  private toLocalInputValue(iso?: string | null): string {
-    if (!iso) {
-      return '';
-    }
-    const date = new Date(iso);
-    if (isNaN(date.getTime())) {
-      return '';
-    }
-    const pad = (value: number) => String(value).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  /** Jalali date + local 24-hour time for every timestamp on this page. */
+  formatDateTime(value: string | null | undefined): string {
+    return this.persianDateService.formatJalaliDateTime(value);
   }
 
   private resolveErrorMessage(error: unknown, fallback: string): string {
-    const detail = (error as { error?: { detail?: string; title?: string } })?.error;
-    return detail?.detail?.trim() || detail?.title?.trim() || fallback;
+    const info = parseApiError(error);
+    // Keep the sanitized backend message when it is more specific than the
+    // status fallback; otherwise use this screen's own copy.
+    return info.message !== getStatusFallbackMessage(info.status) ? info.message : fallback;
   }
 }

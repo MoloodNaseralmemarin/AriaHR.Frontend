@@ -52,13 +52,20 @@ export class NotificationService {
    * Calls POST /api/notifications to create a real backend notification.
    * Sender identity is never sent from the browser; the server derives it.
    */
-  createNotification(request: CreateNotificationDto): Observable<NotificationResponseDto> {
-    return this.http.post<NotificationResponseDto>(this.apiUrl, request);
+  createNotification(
+    request: CreateNotificationDto,
+    context?: HttpContext
+  ): Observable<NotificationResponseDto> {
+    return this.http.post<NotificationResponseDto>(this.apiUrl, request, { context });
   }
 
   /** Edits a not-yet-delivered message. PUT /api/notifications/{id} */
-  updateNotification(id: string, request: UpdateNotificationDto): Observable<NotificationResponseDto> {
-    return this.http.put<NotificationResponseDto>(`${this.apiUrl}/${id}`, request);
+  updateNotification(
+    id: string,
+    request: UpdateNotificationDto,
+    context?: HttpContext
+  ): Observable<NotificationResponseDto> {
+    return this.http.put<NotificationResponseDto>(`${this.apiUrl}/${id}`, request, { context });
   }
 
   /** Withdraws a message without deleting it. POST /api/notifications/{id}/cancel */

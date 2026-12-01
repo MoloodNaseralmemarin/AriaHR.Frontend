@@ -3,7 +3,43 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiErrorInfo, ProblemDetailsDto } from './api-error.model';
 
 const PERSIAN_TEXT_PATTERN = /[\u0600-\u06FF]/;
-const TECH_MARKERS = /exception|stack trace|traceback|\bat\s+[\w$.]+\s*\(/i;
+const TECH_MARKERS = /exception|stack trace|traceback|\bparamter\b|\bnameof\b|\bat\s+[\w$.]+\s*\(/i;
+
+/**
+ * Canonical Persian message for a duplicate center name.
+ *
+ * The backend currently appends a technical token to this sentence (for
+ * example `"paramter name"`); every layer maps the failure to this single
+ * user-facing sentence instead of forwarding the raw text.
+ */
+export const DUPLICATE_CENTER_NAME_MESSAGE = 'مرکزی با این نام قبلاً ثبت شده است.';
+
+/**
+ * Technical artefacts that must never reach the UI: quoted identifiers such as
+ * `"paramter name"`, `nameof(...)` expressions and bare parameter names.
+ */
+const QUOTED_IDENTIFIER =
+  /["“”'‘’]\s*[A-Za-z_][A-Za-z0-9_.]*(?:\s+[A-Za-z_][A-Za-z0-9_.]*)*\s*["“”'‘’]/g;
+const PARAMETER_NAME_REMNANT = /\b(?:paramter|parameter)\s+name\b/gi;
+const NAMEOF_EXPRESSION = /\bnameof\s*\([^)]*\)/gi;
+
+/** Known backend messages rewritten to clean, user-facing Persian. */
+const MESSAGE_REWRITES: ReadonlyArray<{ pattern: RegExp; message: string }> = [
+  { pattern: /مرکزی?\s+با\s+این\s+نام/, message: DUPLICATE_CENTER_NAME_MESSAGE },
+  {
+    pattern: /نام\s+(?:این\s+)?مرکز[^\n]{0,40}?(?:تکراری|قبلاً|ثبت\s+شده)/,
+    message: DUPLICATE_CENTER_NAME_MESSAGE,
+  },
+  {
+    pattern:
+      /\b(?:a\s+)?(?:center|organisation|organization)\s+with\s+(?:this|that|the\s+same)\s+name\b/i,
+    message: DUPLICATE_CENTER_NAME_MESSAGE,
+  },
+  {
+    pattern: /\bname\s+(?:is\s+)?already\s+(?:exists|exist|taken|registered|in\s+use)\b/i,
+    message: DUPLICATE_CENTER_NAME_MESSAGE,
+  },
+];
 const GENERIC_HTTP_TEXT =
   /^(internal server error|bad request|bad gateway|unauthorized|forbidden|not found|conflict|gateway|service unavailable|one or more validation errors occurred\.?)$/i;
 
@@ -140,7 +176,8 @@ function extractFieldErrors(errors: unknown): Record<string, string> {
 
     if (typeof candidate === 'string') {
       const message = cleanUserText(candidate);
-      if (message) {
+      // Technical entries are dropped here so no caller can forward them.
+      if (message && isUserFacingText(message)) {
         result[field] = truncate(message, MAX_FIELD_MESSAGE_LENGTH);
       }
     }
@@ -172,6 +209,36 @@ function cleanUserText(value: unknown): string | null {
     return null;
   }
 
+  const sanitized = stripTechnicalFragments(text);
+  if (!sanitized) {
+    return null;
+  }
+
+  return normalizeKnownMessage(sanitized);
+}
+
+/**
+ * Removes technical fragments (quoted parameter names, `nameof(...)`, bare
+ * `parameter name` tokens) while keeping the readable Persian sentence intact.
+ */
+function stripTechnicalFragments(text: string): string {
+  return text
+    .replace(NAMEOF_EXPRESSION, ' ')
+    .replace(QUOTED_IDENTIFIER, ' ')
+    .replace(PARAMETER_NAME_REMNANT, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.،؛:!؟])/g, '$1')
+    .replace(/[\s،؛:\-]+$/, '')
+    .trim();
+}
+
+/** Maps a known backend sentence onto its canonical, user-facing Persian copy. */
+function normalizeKnownMessage(text: string): string {
+  for (const rule of MESSAGE_REWRITES) {
+    if (rule.pattern.test(text)) {
+      return rule.message;
+    }
+  }
   return text;
 }
 

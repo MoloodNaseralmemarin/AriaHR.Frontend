@@ -12,6 +12,7 @@ import { StatusBadgeComponent } from '../../../../shared/components/status-badge
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { ToastComponent, ToastTone } from '../../../../shared/components/toast/toast.component';
+import { RowLinkDirective } from '../../../../shared/directives/row-link.directive';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { normalizePersianDigits } from '../../../../shared/utils/mobile-number.util';
@@ -30,6 +31,7 @@ type EmployeeFilter = 'all' | 'active' | 'inactive';
     EmptyStateComponent,
     SkeletonLoaderComponent,
     ToastComponent,
+    RowLinkDirective,
     JalaliPipe,
     PersianDigitsPipe,
   ],

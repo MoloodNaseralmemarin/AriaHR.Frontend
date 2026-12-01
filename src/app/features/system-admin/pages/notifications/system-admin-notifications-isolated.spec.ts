@@ -8,6 +8,7 @@ import { SystemAdminNotificationsComponent } from './system-admin-notifications.
 import { NotificationService } from '../../../notifications/services/notification.service';
 import { OrganizationService } from '../../../organizations/services/organization.service';
 import { NotificationService as AppToastService } from '../../../../core/services/notification.service';
+import { PersianDateService } from '../../../../core/services/persian-date.service';
 
 const statistics = {
   sentMessages: 5,
@@ -111,6 +112,7 @@ describe('SystemAdminNotificationsComponent (Isolated Tests)', () => {
         { provide: NotificationService, useValue: mockNotificationService },
         { provide: OrganizationService, useValue: mockOrganizationService },
         { provide: AppToastService, useValue: mockToast },
+        { provide: PersianDateService, useClass: PersianDateService },
         SystemAdminNotificationsComponent,
       ],
     });
@@ -195,12 +197,35 @@ describe('SystemAdminNotificationsComponent (Isolated Tests)', () => {
         message: 'متن اطلاعیه برای چند مرکز',
         recipientOrganizationIds: ['org-1', 'org-2'],
         recipientUserIds: [],
-      })
+      }),
+      expect.anything()
     );
     expect(component.isComposeOpen()).toBe(false);
     expect(component.activeTab()).toBe('sent');
     expect(mockToast.showSuccess).toHaveBeenCalled();
     expect(mockNotificationService.getStatistics).toHaveBeenCalledTimes(2);
+  });
+
+  it('submits the UTC ISO instants chosen through the Jalali date/time pickers', () => {
+    component.ngOnInit();
+    component.openCompose();
+    component.composeForm.patchValue({
+      title: 'اطلاعیه زمان‌بندی‌شده',
+      content: 'متن اطلاعیه زمان‌بندی‌شده',
+      publicationStart: '2026-08-25T06:30:00.000Z',
+      expiration: '2026-09-01T20:00:00.000Z',
+    });
+    component.toggleRecipient('org-1');
+
+    component.submitCompose();
+
+    expect(mockNotificationService.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        publishStartAtUtc: '2026-08-25T06:30:00.000Z',
+        expiresAtUtc: '2026-09-01T20:00:00.000Z',
+      }),
+      expect.anything()
+    );
   });
 
   it('keeps the form open and shows an inline error when creation fails', () => {
@@ -284,7 +309,8 @@ describe('SystemAdminNotificationsComponent (Isolated Tests)', () => {
         title: 'عنوان اصلاح شده',
         recipientOrganizationIds: ['org-1'],
         recipientUserIds: [],
-      })
+      }),
+      expect.anything()
     );
     expect(mockToast.showSuccess).toHaveBeenCalled();
     // init + tab switch + post-edit refresh

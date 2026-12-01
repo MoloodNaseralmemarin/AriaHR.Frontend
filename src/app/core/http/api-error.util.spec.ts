@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { getStatusFallbackMessage, parseApiError } from './api-error.util';
+import {
+  DUPLICATE_CENTER_NAME_MESSAGE,
+  getStatusFallbackMessage,
+  parseApiError,
+} from './api-error.util';
 
 describe('parseApiError', () => {
   it('uses ProblemDetails detail for a 400 business error', () => {
@@ -25,10 +29,56 @@ describe('parseApiError', () => {
   it('falls back to title when detail is missing', () => {
     const error = new HttpErrorResponse({
       status: 400,
-      error: { title: 'نام مرکز تکراری است.', status: 400 },
+      error: { title: 'امکان ثبت مرکز در حال حاضر وجود ندارد.', status: 400 },
     });
 
-    expect(parseApiError(error).message).toBe('نام مرکز تکراری است.');
+    expect(parseApiError(error).message).toBe('امکان ثبت مرکز در حال حاضر وجود ندارد.');
+  });
+
+  it('maps a duplicate center name with a technical parameter name to one clean sentence', () => {
+    const error = new HttpErrorResponse({
+      status: 400,
+      error: {
+        title: 'خطای کسب و کار',
+        status: 400,
+        detail: 'مرکزی با این نام ثبت شده است "paramter name"',
+      },
+    });
+
+    const info = parseApiError(error);
+
+    expect(info.message).toBe(DUPLICATE_CENTER_NAME_MESSAGE);
+    expect(info.message).toBe('مرکزی با این نام قبلاً ثبت شده است.');
+    expect(info.message).not.toContain('paramter');
+    expect(info.message).not.toContain('"');
+  });
+
+  it('normalizes duplicate-name validation entries and strips quoted identifiers', () => {
+    const error = new HttpErrorResponse({
+      status: 422,
+      error: {
+        title: 'One or more validation errors occurred.',
+        errors: {
+          Name: ['مرکزی با این نام ثبت شده است "paramter name"'],
+          Code: ['The JSON value "Code" could not be converted.'],
+        },
+      },
+    });
+
+    const info = parseApiError(error);
+
+    expect(info.fieldErrors['Name']).toBe(DUPLICATE_CENTER_NAME_MESSAGE);
+    expect(info.fieldErrors['Code']).not.toContain('"');
+    expect(info.fieldErrors['Code']).not.toContain('Code');
+  });
+
+  it('maps an English duplicate-name message onto the Persian sentence', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      error: { detail: 'A center with this name already exists.' },
+    });
+
+    expect(parseApiError(error).message).toBe(DUPLICATE_CENTER_NAME_MESSAGE);
   });
 
   it('extracts ASP.NET Core validation errors and normalizes parameter casing', () => {
@@ -51,6 +101,23 @@ describe('parseApiError', () => {
       Reason: 'دلیل درخواست بیش از حد طولانی است.',
     });
     expect(info.message).toBe('ساعت شروع الزامی است.؛ دلیل درخواست بیش از حد طولانی است.');
+  });
+
+  it('drops technical validation entries instead of forwarding them', () => {
+    const error = new HttpErrorResponse({
+      status: 500,
+      error: {
+        errors: {
+          Name: ['System.NullReferenceException at Foo.Bar()'],
+          Code: ['کد مرکز الزامی است.'],
+        },
+      },
+    });
+
+    const info = parseApiError(error);
+
+    expect(info.fieldErrors).toEqual({ Code: 'کد مرکز الزامی است.' });
+    expect(JSON.stringify(info.fieldErrors)).not.toContain('NullReference');
   });
 
   it('supports legacy { message } envelopes and plain string bodies', () => {

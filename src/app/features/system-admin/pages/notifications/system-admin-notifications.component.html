@@ -195,7 +195,7 @@
 
             <div class="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
               <span class="font-medium text-slate-500">
-                <bdi dir="ltr">{{ message.createdAt | jalali }}</bdi>
+                <bdi>{{ formatDateTime(message.createdAt) }}</bdi>
               </span>
               @if (activeTab() === 'sent') {
                 <span class="flex items-center gap-2">
@@ -250,13 +250,13 @@
               <span aria-hidden="true">•</span>
               <span>
                 تاریخ انتشار:
-                <bdi dir="ltr" class="text-slate-600">{{ (message.publicationStart || message.createdAt) | jalali }}</bdi>
+                <bdi class="text-slate-600">{{ formatDateTime(message.publicationStart || message.createdAt) }}</bdi>
               </span>
               @if (getExpirationDate(message); as expiration) {
                 <span aria-hidden="true">•</span>
                 <span>
                   تاریخ انقضا:
-                  <bdi dir="ltr" class="font-medium text-rose-600">{{ expiration | jalali }}</bdi>
+                  <bdi class="font-medium text-rose-600">{{ formatDateTime(expiration) }}</bdi>
                 </span>
               }
               <span aria-hidden="true">•</span>
@@ -321,7 +321,7 @@
                               <span class="inline-flex items-center gap-1 font-medium text-emerald-600">
                                 ✓ خوانده شده
                                 @if (recipient.readAt) {
-                                  (<bdi dir="ltr">{{ recipient.readAt | jalali }}</bdi>)
+                                  (<bdi>{{ formatDateTime(recipient.readAt) }}</bdi>)
                                 }
                               </span>
                             } @else {
@@ -333,7 +333,7 @@
                               <span class="inline-flex items-center gap-1 font-semibold text-emerald-600">
                                 ✓ تایید شد
                                 @if (recipient.acknowledgedAt) {
-                                  (<bdi dir="ltr">{{ recipient.acknowledgedAt | jalali }}</bdi>)
+                                  (<bdi>{{ formatDateTime(recipient.acknowledgedAt) }}</bdi>)
                                 }
                               </span>
                             } @else if (message.requiresAcknowledgment) {
@@ -569,38 +569,36 @@
             </p>
           </div>
 
-          <!-- Publication window -->
-          <div class="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
-            <div class="space-y-1">
-              <label for="compose-publish" class="text-xs font-bold text-slate-700">زمان انتشار</label>
-              <input
+          <!-- Publication window (Jalali calendar, 24-hour time) -->
+          <div class="space-y-4 border-t border-slate-100 pt-3">
+            <div class="space-y-1.5">
+              <label for="compose-publish-date" class="text-xs font-bold text-slate-700">
+                زمان انتشار (شمسی)
+              </label>
+              <app-jalali-datetime-picker
                 id="compose-publish"
-                type="datetime-local"
                 formControlName="publicationStart"
-                [readonly]="composeMode() === 'edit'"
-                class="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-hidden read-only:bg-slate-50"
-              />
-              <p class="text-[11px] text-slate-400">
-                {{ composeMode() === 'edit' ? 'زمان انتشار اولیه قابل تغییر نیست.' : 'خالی بگذارید تا همین حالا منتشر شود.' }}
-              </p>
-            </div>
-
-            <div class="space-y-1">
-              <label for="compose-expiration" class="text-xs font-bold text-slate-700">تاریخ انقضا (اختیاری)</label>
-              <input
-                id="compose-expiration"
-                type="datetime-local"
-                formControlName="expiration"
-                [attr.aria-invalid]="publicationWindowError() ? 'true' : null"
-                [class]="
-                  'w-full rounded-xl border p-2.5 text-xs text-slate-800 focus:outline-hidden ' +
-                  (publicationWindowError() ? 'border-rose-300 focus:border-rose-500' : 'border-slate-200 focus:border-blue-500')
+                dateAriaLabel="زمان انتشار"
+                [hint]="
+                  composeMode() === 'edit'
+                    ? 'زمان انتشار اولیه قابل تغییر نیست.'
+                    : 'خالی بگذارید تا همین حالا منتشر شود.'
                 "
               />
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="compose-expiration-date" class="text-xs font-bold text-slate-700">
+                تاریخ انقضا (اختیاری)
+              </label>
+              <app-jalali-datetime-picker
+                id="compose-expiration"
+                formControlName="expiration"
+                dateAriaLabel="تاریخ انقضا"
+                hint="پس از این زمان پیام از صندوق گیرندگان خارج می‌شود."
+              />
               @if (publicationWindowError(); as error) {
-                <p class="text-[11px] text-rose-600">{{ error }}</p>
-              } @else {
-                <p class="text-[11px] text-slate-400">پس از این زمان پیام از صندوق گیرندگان خارج می‌شود.</p>
+                <p class="text-[11px] font-medium text-rose-600" role="alert">{{ error }}</p>
               }
             </div>
           </div>

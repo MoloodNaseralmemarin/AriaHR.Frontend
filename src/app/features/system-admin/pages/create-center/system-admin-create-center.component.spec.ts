@@ -7,6 +7,7 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { SystemAdminCreateCenterComponent } from './system-admin-create-center.component';
 import { OrganizationService } from '../../../organizations/services/organization.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { OrganizationResponseDto } from '../../../organizations/models/organization-response.dto';
 import { OrganizationType } from '../../../organizations/models/organization-type.enum';
 
@@ -17,6 +18,12 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
 
   const mockRouter = {
     navigate: vi.fn(),
+  };
+
+  const mockToast = {
+    showSuccess: vi.fn(),
+    showError: vi.fn(),
+    showInfo: vi.fn(),
   };
 
   const sampleResponse: OrganizationResponseDto = {
@@ -43,6 +50,7 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
         { provide: NonNullableFormBuilder, useValue: new FormBuilder().nonNullable },
         { provide: OrganizationService, useValue: mockOrganizationService },
         { provide: Router, useValue: mockRouter },
+        { provide: NotificationService, useValue: mockToast },
       ],
     });
 
@@ -202,9 +210,10 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
       managerMobile: '09129876543',
       managerEmail: 'hosseini@example.com',
       isActive: true,
-    });
+    }, expect.anything());
 
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/system-admin/centers']);
+    expect(mockToast.showSuccess).toHaveBeenCalledWith('مرکز جدید با موفقیت ثبت شد.');
     expect(comp.saving()).toBe(false);
   });
 
@@ -230,7 +239,8 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
         address: null,
         phone: null,
         managerEmail: 'manager@example.com',
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -253,7 +263,8 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
       expect.objectContaining({
         code: 'LAB-404',
         type: OrganizationType.Laboratory,
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -276,7 +287,8 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
       expect.objectContaining({
         code: 'PHARM-505',
         type: OrganizationType.Pharmacy,
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -331,9 +343,107 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     expect(comp.errorMessage()).toBe('عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
   });
 
-  it('extracts backend error message from err.error string or title', () => {
+  it('maps a duplicate name reported only in detail onto the name field, without a technical token', () => {
     mockOrganizationService.createOrganization.mockReturnValue(
-      throwError(() => ({ error: { title: 'نام مرکز تکراری است.' } }))
+      throwError(() => ({
+        status: 400,
+        error: {
+          title: 'خطای کسب و کار',
+          status: 400,
+          detail: 'مرکزی با این نام ثبت شده است "paramter name"',
+        },
+      }))
+    );
+
+    const comp = createComponent();
+    comp.form.patchValue({
+      centerName: 'کلینیک سلامت',
+      centerCode: 'C-101',
+      centerType: '1',
+      managerFirstName: 'مریم',
+      managerLastName: 'حسینی',
+      managerMobile: '09129876543',
+      managerEmail: 'manager@example.com',
+    });
+
+    comp.nextStep();
+    comp.onSubmit();
+
+    expect(comp.form.get('centerName')?.getError('serverError')).toBe(
+      'مرکزی با این نام قبلاً ثبت شده است.'
+    );
+    // Field errors are shown once, under the input — never as a duplicate banner.
+    expect(comp.errorMessage()).toBeNull();
+  });
+
+  it('maps backend field errors (Name) onto the matching wizard control', () => {
+    mockOrganizationService.createOrganization.mockReturnValue(
+      throwError(() => ({
+        status: 400,
+        error: {
+          title: 'One or more validation errors occurred.',
+          errors: {
+            Name: ['مرکزی با این نام ثبت شده است "paramter name"'],
+            Code: ['The field Code must be a string with a maximum length of 50.'],
+          },
+        },
+      }))
+    );
+
+    const comp = createComponent();
+    comp.form.patchValue({
+      centerName: 'کلینیک سلامت',
+      centerCode: 'C-101',
+      centerType: '1',
+      managerFirstName: 'مریم',
+      managerLastName: 'حسینی',
+      managerMobile: '09129876543',
+      managerEmail: 'manager@example.com',
+    });
+
+    comp.nextStep();
+    comp.onSubmit();
+
+    expect(comp.form.get('centerName')?.getError('serverError')).toBe(
+      'مرکزی با این نام قبلاً ثبت شده است.'
+    );
+    expect(comp.form.get('centerCode')?.getError('serverError')).toBe(
+      'حداکثر ۵۰ کاراکتر مجاز است.'
+    );
+    expect(comp.errorMessage()).toBeNull();
+  });
+
+  it('shows an unmapped backend failure once in the general error banner', () => {
+    mockOrganizationService.createOrganization.mockReturnValue(
+      throwError(() => ({
+        status: 400,
+        error: {
+          title: 'One or more validation errors occurred.',
+          errors: { NationalIdentifier: ['The field is invalid.'] },
+        },
+      }))
+    );
+
+    const comp = createComponent();
+    comp.form.patchValue({
+      centerName: 'کلینیک سلامت',
+      centerCode: 'C-101',
+      centerType: '1',
+      managerFirstName: 'مریم',
+      managerLastName: 'حسینی',
+      managerMobile: '09129876543',
+      managerEmail: 'manager@example.com',
+    });
+
+    comp.nextStep();
+    comp.onSubmit();
+
+    expect(comp.errorMessage()).toBe('The field is invalid.');
+  });
+
+  it('extracts a general backend message from err.error title', () => {
+    mockOrganizationService.createOrganization.mockReturnValue(
+      throwError(() => ({ error: { title: 'امکان ثبت مرکز برای این سازمان وجود ندارد.' } }))
     );
 
     const comp = createComponent();
@@ -351,6 +461,6 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     comp.onSubmit();
 
     expect(comp.saving()).toBe(false);
-    expect(comp.errorMessage()).toBe('نام مرکز تکراری است.');
+    expect(comp.errorMessage()).toBe('امکان ثبت مرکز برای این سازمان وجود ندارد.');
   });
 });

@@ -1,11 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { OrganizationService } from '../../../organizations/services/organization.service';
-import { parseApiError } from '../../../../core/http/api-error.util';
-import { applyServerFieldErrors } from '../../../../shared/utils/server-form-errors';
+import { inlineFormErrors } from '../../../../core/http/api-error.interceptor';
+import { NotificationService } from '../../../../core/services/notification.service';
+import { resolveCreateCenterFieldErrors } from '../../../organizations/utils/organization-form-errors';
+import {
+  applyServerFieldErrors,
+  clearServerError,
+  clearServerFieldErrors,
+} from '../../../../shared/utils/server-form-errors';
 import { CreateOrganizationDto } from '../../../organizations/models/create-organization.dto';
 import {
   ORGANIZATION_TYPE_OPTIONS,
@@ -24,10 +30,11 @@ const IRAN_MOBILE_PATTERN = /^09\d{9}$/;
   styleUrl: './system-admin-create-center.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SystemAdminCreateCenterComponent {
+export class SystemAdminCreateCenterComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly organizationService = inject(OrganizationService);
   private readonly router = inject(Router);
+  private readonly toast = inject(NotificationService);
 
   readonly step = signal<1 | 2>(1);
   readonly saving = signal(false);
@@ -49,6 +56,14 @@ export class SystemAdminCreateCenterComponent {
 
   private step1ControlNames = ['centerName', 'centerCode', 'centerType', 'address', 'phone'];
   private step2ControlNames = ['managerFirstName', 'managerLastName', 'managerMobile', 'managerEmail'];
+
+  ngOnInit(): void {
+    // A server error belongs to the previous submission; it disappears as soon
+    // as the user edits that field.
+    for (const control of Object.values(this.form.controls)) {
+      control.valueChanges.subscribe(() => clearServerError(control));
+    }
+  }
 
   isControlInvalid(name: string): boolean {
     const control = this.form.get(name);
@@ -158,6 +173,7 @@ export class SystemAdminCreateCenterComponent {
 
     this.saving.set(true);
     this.errorMessage.set(null);
+    clearServerFieldErrors(this.form);
 
     const formValues = this.form.getRawValue();
 
@@ -186,7 +202,11 @@ export class SystemAdminCreateCenterComponent {
     };
 
     this.organizationService
-      .createOrganization(requestDto)
+      .createOrganization(
+        requestDto,
+        // This form renders validation errors under the affected fields.
+        inlineFormErrors().context
+      )
       .pipe(
         finalize(() => {
           this.saving.set(false);
@@ -194,17 +214,15 @@ export class SystemAdminCreateCenterComponent {
       )
       .subscribe({
         next: () => {
+          this.toast.showSuccess('مرکز جدید با موفقیت ثبت شد.');
           this.router.navigate(['/system-admin/centers']);
         },
         error: (err) => {
-          const info = parseApiError(err);
-          const unmatched = applyServerFieldErrors(this.form, info.fieldErrors);
-          const mappedCount = Object.keys(info.fieldErrors).length - unmatched.length;
-          this.errorMessage.set(
-            mappedCount > 0
-              ? 'لطفاً خطاهای مشخص‌شده در فرم را بررسی و اصلاح فرمایید.'
-              : info.message
-          );
+          const { errors, general } = resolveCreateCenterFieldErrors(err);
+          const unmatched = applyServerFieldErrors(this.form, errors);
+          // Field-level messages are shown once, under their input. The banner
+          // is reserved for errors this form cannot attach to a control.
+          this.errorMessage.set(general ?? (unmatched[0] ?? null));
         },
       });
   }

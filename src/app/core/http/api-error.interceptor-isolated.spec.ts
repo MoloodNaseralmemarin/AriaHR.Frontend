@@ -1,11 +1,11 @@
 import '@angular/compiler';
 import { describe, it, expect, vi } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { HttpErrorResponse, HttpRequest } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, HttpRequest } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { throwError } from 'rxjs';
 
-import { apiErrorInterceptor } from './api-error.interceptor';
+import { INLINE_API_ERRORS, apiErrorInterceptor } from './api-error.interceptor';
 import { NotificationService } from '../services/notification.service';
 
 describe('apiErrorInterceptor', () => {
@@ -26,9 +26,10 @@ describe('apiErrorInterceptor', () => {
   const run = (
     injector: Injector,
     url: string,
-    error: HttpErrorResponse
+    error: HttpErrorResponse,
+    context?: HttpContext
   ): { received: unknown } => {
-    const request = new HttpRequest('POST', url, {});
+    const request = new HttpRequest('POST', url, {}, { context });
     const result: { received: unknown } = { received: null };
 
     runInInjectionContext(injector, () => {
@@ -73,6 +74,39 @@ describe('apiErrorInterceptor', () => {
     run(injector, '/api/leave-requests', error);
 
     expect(notifications.showError).toHaveBeenCalledWith('ساعت پایان باید بعد از ساعت شروع باشد.');
+  });
+
+  it('does not repeat a validation error as a toast when the form handles it inline', () => {
+    const { injector, notifications } = createContext();
+    const error = new HttpErrorResponse({
+      status: 400,
+      error: { detail: 'مرکزی با این نام ثبت شده است "paramter name"' },
+    });
+
+    run(
+      injector,
+      '/api/organizations',
+      error,
+      new HttpContext().set(INLINE_API_ERRORS, true)
+    );
+
+    expect(notifications.showError).not.toHaveBeenCalled();
+  });
+
+  it('still reports unexpected failures globally when inline errors are declared', () => {
+    const { injector, notifications } = createContext();
+    const error = new HttpErrorResponse({ status: 500 });
+
+    run(
+      injector,
+      '/api/organizations',
+      error,
+      new HttpContext().set(INLINE_API_ERRORS, true)
+    );
+
+    expect(notifications.showError).toHaveBeenCalledWith(
+      'خطایی در سرور رخ داد. لطفاً چند لحظه بعد دوباره تلاش کنید.'
+    );
   });
 
   it('ignores third-party requests such as Neshan', () => {

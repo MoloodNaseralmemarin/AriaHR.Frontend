@@ -105,15 +105,14 @@ describe('EmployeeFormComponent', () => {
       firstName: 'رضا',
       lastName: 'رضایی',
       phoneNumber: '09123456789',
-      email: null,
       organizationId: 'org-1',
       personnelCode: '1002',
       nationalCode: '0012345678',
       birthDate: '1995-05-05',
       gender: null,
       hireDate: '2023-01-01',
-      profileImagePath: null,
-    });
+      profileImage: null,
+    }, expect.anything());
     expect(component.toastMessage()).toBe('کارمند جدید با موفقیت ثبت شد.');
 
     vi.advanceTimersByTime(1000);
@@ -121,7 +120,7 @@ describe('EmployeeFormComponent', () => {
     vi.useRealTimers();
   });
 
-  it('should display error message on submit failure', () => {
+  it('should map a duplicate field message onto its control instead of a global banner', () => {
     mockEmployeeService.createEmployee.mockReturnValueOnce(
       throwError(() => ({ error: { message: 'کد ملی تکراری است.' } }))
     );
@@ -139,6 +138,7 @@ describe('EmployeeFormComponent', () => {
 
     component.submit();
 
-    expect(component.errorMessage()).toBe('کد ملی تکراری است.');
+    expect(component.form.controls.nationalCode.getError('server')).toBe('کد ملی تکراری است.');
+    expect(component.errorMessage()).toBeNull();
   });
 });

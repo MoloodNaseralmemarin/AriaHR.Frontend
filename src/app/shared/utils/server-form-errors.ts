@@ -13,7 +13,7 @@ import { AbstractControl, FormGroup } from '@angular/forms';
  */
 export function applyServerFieldErrors(
   form: FormGroup,
-  fieldErrors: Record<string, string> | null | undefined
+  fieldErrors: Record<string, string | undefined> | null | undefined
 ): string[] {
   const unmatched: string[] = [];
 
@@ -42,14 +42,19 @@ export function applyServerFieldErrors(
 /** Removes `serverError` errors that a previous backend response left behind. */
 export function clearServerFieldErrors(form: FormGroup): void {
   for (const control of Object.values(form.controls)) {
-    const errors = control.errors;
-    if (!errors || !('serverError' in errors)) {
-      continue;
-    }
-
-    const { serverError: _serverError, ...rest } = errors;
-    control.setErrors(Object.keys(rest).length > 0 ? rest : null);
+    clearServerError(control);
   }
+}
+
+/** Removes the `serverError` entry of a single control after the user edits it. */
+export function clearServerError(control: AbstractControl): void {
+  const errors = control.errors;
+  if (!errors || !('serverError' in errors)) {
+    return;
+  }
+
+  const { serverError: _serverError, ...rest } = errors;
+  control.setErrors(Object.keys(rest).length > 0 ? rest : null);
 }
 
 function findControl(form: FormGroup, field: string): AbstractControl | null {

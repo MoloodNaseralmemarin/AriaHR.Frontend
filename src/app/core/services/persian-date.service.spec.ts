@@ -174,6 +174,29 @@ describe('PersianDateService', () => {
     });
   });
 
+  describe('formatJalaliDateTime', () => {
+    it('formats a local wall-clock time as Jalali date plus 24-hour time', () => {
+      const date = new Date(2026, 4, 5, 14, 30);
+
+      expect(service.formatJalaliDateTime(date)).toBe('۱۴۰۵/۰۲/۱۵ - ۱۴:۳۰');
+    });
+
+    it('returns the same local Jalali date/time after a UTC round trip', () => {
+      const date = new Date(2026, 4, 5, 9, 5);
+      const iso = date.toISOString();
+
+      expect(service.formatJalaliDateTime(iso)).toBe('۱۴۰۵/۰۲/۱۵ - ۰۹:۰۵');
+    });
+
+    it('supports ASCII digits and rejects empty or invalid values', () => {
+      expect(service.formatJalaliDateTime(new Date(2026, 4, 5, 14, 30), 'ascii')).toBe(
+        '1405/02/15 - 14:30'
+      );
+      expect(service.formatJalaliDateTime(null)).toBe('');
+      expect(service.formatJalaliDateTime('invalid-date')).toBe('');
+    });
+  });
+
   describe('Jalali Conversion Methods', () => {
     it('should convert 2026-05-05 to 1405/02/15 in ASCII digits YYYY-MM-DD by default', () => {
       const result = service.toJalaliString('2026-05-05');

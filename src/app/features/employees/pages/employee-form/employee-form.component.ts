@@ -7,6 +7,8 @@ import { EmployeeService } from '../../services/employee.service';
 import { CreateEmployeeDto } from '../../models/create-employee.dto';
 import { UpdateEmployeeDto } from '../../models/update-employee.dto';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { inlineFormErrors } from '../../../../core/http/api-error.interceptor';
+import { parseApiError } from '../../../../core/http/api-error.util';
 import { isValidIranianMobile, normalizeMobileNumber, normalizePersianDigits, toPersianDigits } from '../../../../shared/utils/mobile-number.util';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
@@ -138,11 +140,12 @@ export class EmployeeFormComponent implements OnInit {
     });
   }
 
-  private handleDuplicateErrors(err: any): void {
-    const errorObj = err?.error;
-    const detailMessage: string = errorObj?.detail || errorObj?.message || err?.message || '';
-
-    let errorMapped = false;
+  /**
+   * Attaches a duplicate-field failure to its control and keeps only the
+   * cleaned, user-facing message. Technical parameter names never reach the UI.
+   */
+  private handleDuplicateErrors(err: unknown): void {
+    const info = parseApiError(err);
 
     const fieldMappings: Array<{ keyword: string; controlName: StringEmployeeFormControlName }> = [
       { keyword: 'شماره موبایل', controlName: 'phoneNumber' },
@@ -150,43 +153,42 @@ export class EmployeeFormComponent implements OnInit {
       { keyword: 'کد پرسنلی', controlName: 'personnelCode' },
     ];
 
-    const errorsList: string[] = [];
-    if (Array.isArray(errorObj?.errors)) {
-      errorsList.push(...errorObj.errors);
-    } else if (errorObj?.errors && typeof errorObj.errors === 'object') {
-      Object.values(errorObj.errors).forEach((val) => {
-        if (Array.isArray(val)) {
-          errorsList.push(...val.map(String));
-        } else if (typeof val === 'string') {
-          errorsList.push(val);
-        }
-      });
+    const fieldKeyAliases: Record<string, StringEmployeeFormControlName> = {
+      phonenumber: 'phoneNumber',
+      nationalcode: 'nationalCode',
+      personnelcode: 'personnelCode',
+    };
+
+    let errorMapped = false;
+    const applyFieldError = (controlName: StringEmployeeFormControlName, message: string) => {
+      const control = this.form.controls[controlName];
+      if (!control || !message) {
+        return;
+      }
+      control.setErrors({ ...control.errors, server: message });
+      control.markAsTouched();
+      errorMapped = true;
+    };
+
+    // Backend validation errors are already keyed by their field.
+    for (const [rawField, message] of Object.entries(info.fieldErrors)) {
+      const controlName = fieldKeyAliases[rawField.replace(/[^a-zA-Z]/g, '').toLowerCase()];
+      if (controlName) {
+        applyFieldError(controlName, message);
+      }
     }
 
-    if (detailMessage) {
-      errorsList.push(detailMessage);
-    }
-
-    errorsList.forEach((msg) => {
-      fieldMappings.forEach(({ keyword, controlName }) => {
-        if (msg.includes(keyword)) {
-          const control = this.form.controls[controlName];
-          if (control) {
-            control.setErrors({
-              ...control.errors,
-              server: msg,
-            });
-            control.markAsTouched();
-            errorMapped = true;
-          }
+    // Business errors (such as duplicates) only arrive as one sentence.
+    if (!errorMapped && info.message) {
+      for (const { keyword, controlName } of fieldMappings) {
+        if (info.message.includes(keyword)) {
+          applyFieldError(controlName, info.message);
         }
-      });
-    });
+      }
+    }
 
     if (!errorMapped) {
-      this.errorMessage.set(
-        detailMessage || 'خطا در ثبت کارمند. لطفاً ورودی‌ها را بررسی کنید.'
-      );
+      this.errorMessage.set(info.message || 'خطا در ثبت کارمند. لطفاً ورودی‌ها را بررسی کنید.');
     }
   }
 
@@ -333,7 +335,9 @@ export class EmployeeFormComponent implements OnInit {
         removeProfileImage: this.removeProfileImage(),
       };
 
-      this.employeeService.updateEmployee(this.employeeId, request).subscribe({
+      this.employeeService
+        .updateEmployee(this.employeeId, request, inlineFormErrors().context)
+        .subscribe({
         next: () => {
           this.toastTone.set('success');
           this.toastMessage.set('اطلاعات کارمند با موفقیت بروزرسانی شد.');
@@ -360,7 +364,9 @@ export class EmployeeFormComponent implements OnInit {
         organizationId: orgId,
       };
 
-      this.employeeService.createEmployee(request).subscribe({
+      this.employeeService
+        .createEmployee(request, inlineFormErrors().context)
+        .subscribe({
         next: () => {
           this.toastTone.set('success');
           this.toastMessage.set('کارمند جدید با موفقیت ثبت شد.');

@@ -135,6 +135,40 @@ button:disabled {
   isolation: isolate;
 }
 
+/*
+ * Unified list-row interaction used by the management lists (Centers,
+ * Employees, …). The RowLinkDirective adds this class so every clickable row
+ * shares the same pointer, hover, focus and active states.
+ */
+.app-row-link {
+  cursor: pointer;
+}
+
+.app-row-link:hover {
+  background-color: #f8fafc;
+}
+
+.app-row-link:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+  background-color: #f8fafc;
+}
+
+.app-row-link:active {
+  background-color: #f1f5f9;
+}
+
+.app-row-link[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-row-link {
+    transition: background-color 0.15s ease-in-out;
+  }
+}
+
 /* Ensure smooth transitions for cards and interactive inputs */
 .card-hover-effect {
   transition: all 0.2s ease-in-out;

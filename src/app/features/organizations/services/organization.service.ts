@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -56,9 +56,16 @@ export class OrganizationService {
   /**
    * Creates an organization together with its manager account.
    * POST /api/organizations
+   *
+   * Pass an `HttpContext` (for example `inlineFormErrors().context`) when the
+   * caller renders the backend's validation errors inline, so the shared
+   * interceptor does not repeat the same message as a toast.
    */
-  createOrganization(request: CreateOrganizationDto): Observable<OrganizationResponseDto> {
-    return this.http.post<OrganizationResponseDto>(this.apiUrl, request);
+  createOrganization(
+    request: CreateOrganizationDto,
+    context?: HttpContext
+  ): Observable<OrganizationResponseDto> {
+    return this.http.post<OrganizationResponseDto>(this.apiUrl, request, { context });
   }
 
   /**

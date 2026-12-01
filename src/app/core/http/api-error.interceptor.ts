@@ -1,4 +1,9 @@
-import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import {
+  HttpContext,
+  HttpContextToken,
+  HttpErrorResponse,
+  HttpInterceptorFn,
+} from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
@@ -12,6 +17,22 @@ import { parseApiError } from './api-error.util';
  * whose failure must not interrupt the user with a global error toast.
  */
 export const SILENT_API_ERROR = new HttpContextToken<boolean>(() => false);
+
+/**
+ * Marks a request whose caller renders business/validation failures inline
+ * (under the affected field or in the form's own error area).
+ *
+ * When set, 400/409/422 responses are not repeated as a global toast, while
+ * unexpected failures (network, 403, 5xx) still notify the user globally.
+ * This is the single opt-out that removes duplicated error feedback; callers
+ * must keep displaying the parsed message themselves.
+ */
+export const INLINE_API_ERRORS = new HttpContextToken<boolean>(() => false);
+
+/** Request options for a call that handles its 4xx errors inline. */
+export function inlineFormErrors(): { context: HttpContext } {
+  return { context: new HttpContext().set(INLINE_API_ERRORS, true) };
+}
 
 /**
  * Centralized API error presentation.
@@ -30,7 +51,7 @@ export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && isBackendRequest(req.url)) {
         const info = parseApiError(error);
-        if (!req.context.get(SILENT_API_ERROR) && shouldNotify(info.status, router.url)) {
+        if (!req.context.get(SILENT_API_ERROR) && shouldNotify(info.status, req, router.url)) {
           notifications.showError(info.message);
         }
       }
@@ -42,10 +63,19 @@ export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
 /**
  * 401 already redirects to the login page through the auth interceptor, so the
  * login screen itself does not need an extra "session expired" toast.
+ * Form-level 4xx failures reported inline are not repeated as a toast.
  */
-function shouldNotify(status: number, currentUrl: string): boolean {
+function shouldNotify(status: number, request: { context: HttpContext }, currentUrl: string): boolean {
   if (status === 401 && currentUrl.startsWith('/login')) {
     return false;
   }
+  if (request.context.get(INLINE_API_ERRORS) && isHandledInline(status)) {
+    return false;
+  }
   return true;
+}
+
+/** Statuses a form renders itself: validation, business rules and conflicts. */
+function isHandledInline(status: number): boolean {
+  return status === 400 || status === 409 || status === 422;
 }

@@ -99,7 +99,11 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            <tr *ngFor="let emp of filteredEmployees()" class="hover:bg-slate-50/80 transition-colors">
+            <tr
+              *ngFor="let emp of filteredEmployees()"
+              [appRowLink]="[basePath(), emp.id]"
+              [rowLinkLabel]="'مشاهده جزئیات ' + getFullName(emp)"
+            >
               <td class="px-5 py-4 text-xs font-semibold text-slate-800">
                 {{ emp.personnelCode | persianDigits }}
               </td>
@@ -167,6 +171,8 @@
       <div class="space-y-3 md:hidden">
         <div
           *ngFor="let emp of filteredEmployees()"
+          [appRowLink]="[basePath(), emp.id]"
+          [rowLinkLabel]="'مشاهده جزئیات ' + getFullName(emp)"
           class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
         >
           <div class="flex items-center justify-between">

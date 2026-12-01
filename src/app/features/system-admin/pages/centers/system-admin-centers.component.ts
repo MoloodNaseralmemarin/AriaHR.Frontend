@@ -11,8 +11,9 @@ import { parseApiError } from '../../../../core/http/api-error.util';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
+import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
+import { RowLinkDirective } from '../../../../shared/directives/row-link.directive';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
-import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 
 @Component({
   selector: 'app-system-admin-centers',
@@ -24,6 +25,8 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
     PageHeaderComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
+    StatusBadgeComponent,
+    RowLinkDirective,
     PersianDigitsPipe
   ],
   templateUrl: './system-admin-centers.component.html',
@@ -90,5 +93,13 @@ export class SystemAdminCentersComponent implements OnInit {
 
   getCenterPhone(org: OrganizationListItemDto): string {
     return org.centerPhone || '—';
+  }
+
+  getStatusLabel(org: OrganizationListItemDto): string {
+    return org.isActive ? 'فعال' : 'غیرفعال';
+  }
+
+  rowLinkLabel(org: OrganizationListItemDto): string {
+    return `مشاهده جزئیات ${org.name?.trim() || 'مرکز'}`;
   }
 }

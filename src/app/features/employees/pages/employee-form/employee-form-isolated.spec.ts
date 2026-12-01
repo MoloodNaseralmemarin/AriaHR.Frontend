@@ -96,7 +96,8 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
         personnelCode: '10-04',
         nationalCode: '1234567890',
         profileImage: null,
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -125,7 +126,8 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
         gender: undefined,
         profileImage: null,
         removeProfileImage: false,
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -160,7 +162,8 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
     expect(mockEmployeeService.createEmployee).toHaveBeenCalledWith(
       expect.objectContaining({
         profileImage: dummyFile,
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -223,7 +226,8 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
       expect.objectContaining({
         profileImage: null,
         removeProfileImage: false,
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -255,7 +259,8 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
       expect.objectContaining({
         profileImage: newFile,
         removeProfileImage: false,
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -286,7 +291,8 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
       expect.objectContaining({
         profileImage: null,
         removeProfileImage: true,
-      })
+      }),
+      expect.anything()
     );
   });
 

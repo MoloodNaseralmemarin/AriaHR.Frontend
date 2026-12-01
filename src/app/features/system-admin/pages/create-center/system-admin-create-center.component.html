@@ -13,7 +13,7 @@
   </div>
 
   @if (errorMessage()) {
-    <div class="error-banner">
+    <div class="error-banner" role="alert">
       {{ errorMessage() }}
     </div>
   }
@@ -28,7 +28,7 @@
           [class.invalid]="isControlInvalid('centerName')"
         />
         @if (getControlError('centerName')) {
-          <span class="error-msg">{{ getControlError('centerName') }}</span>
+          <span class="error-msg" role="alert">{{ getControlError('centerName') }}</span>
         }
       </label>
 
@@ -40,7 +40,7 @@
           [class.invalid]="isControlInvalid('centerCode')"
         />
         @if (getControlError('centerCode')) {
-          <span class="error-msg">{{ getControlError('centerCode') }}</span>
+          <span class="error-msg" role="alert">{{ getControlError('centerCode') }}</span>
         }
       </label>
 
@@ -53,7 +53,7 @@
           }
         </select>
         @if (getControlError('centerType')) {
-          <span class="error-msg">{{ getControlError('centerType') }}</span>
+          <span class="error-msg" role="alert">{{ getControlError('centerType') }}</span>
         }
       </label>
       <label>
@@ -65,7 +65,7 @@
           [class.invalid]="isControlInvalid('address')"
         ></textarea>
         @if (getControlError('address')) {
-          <span class="error-msg">{{ getControlError('address') }}</span>
+          <span class="error-msg" role="alert">{{ getControlError('address') }}</span>
         }
       </label>
 
@@ -78,7 +78,7 @@
           [class.invalid]="isControlInvalid('phone')"
         />
         @if (getControlError('phone')) {
-          <span class="error-msg">{{ getControlError('phone') }}</span>
+          <span class="error-msg" role="alert">{{ getControlError('phone') }}</span>
         }
       </label>
 
@@ -94,7 +94,7 @@
           [class.invalid]="isControlInvalid('managerFirstName')"
         />
         @if (getControlError('managerFirstName')) {
-          <span class="error-msg">{{ getControlError('managerFirstName') }}</span>
+          <span class="error-msg" role="alert">{{ getControlError('managerFirstName') }}</span>
         }
       </label>
 
@@ -106,7 +106,7 @@
           [class.invalid]="isControlInvalid('managerLastName')"
         />
         @if (getControlError('managerLastName')) {
-          <span class="error-msg">{{ getControlError('managerLastName') }}</span>
+          <span class="error-msg" role="alert">{{ getControlError('managerLastName') }}</span>
         }
       </label>
 
@@ -119,7 +119,7 @@
           [class.invalid]="isControlInvalid('managerMobile')"
         />
         @if (getControlError('managerMobile')) {
-          <span class="error-msg">{{ getControlError('managerMobile') }}</span>
+          <span class="error-msg" role="alert">{{ getControlError('managerMobile') }}</span>
         }
       </label>
 
@@ -132,7 +132,7 @@
           [class.invalid]="isControlInvalid('managerEmail')"
         />
         @if (getControlError('managerEmail')) {
-          <span class="error-msg">{{ getControlError('managerEmail') }}</span>
+          <span class="error-msg" role="alert">{{ getControlError('managerEmail') }}</span>
         }
       </label>
 
