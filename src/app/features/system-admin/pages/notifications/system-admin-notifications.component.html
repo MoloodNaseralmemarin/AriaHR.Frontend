@@ -195,7 +195,7 @@
 
             <div class="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
               <span class="font-medium text-slate-500">
-                <bdi dir="ltr">{{ message.createdAt | jalali }}</bdi>
+                <bdi dir="ltr">{{ message.createdAt | jalaliDateTime }}</bdi>
               </span>
               @if (activeTab() === 'sent') {
                 <span class="flex items-center gap-2">
@@ -250,13 +250,13 @@
               <span aria-hidden="true">•</span>
               <span>
                 تاریخ انتشار:
-                <bdi dir="ltr" class="text-slate-600">{{ (message.publicationStart || message.createdAt) | jalali }}</bdi>
+                <bdi dir="ltr" class="text-slate-600">{{ (message.publicationStart || message.createdAt) | jalaliDateTime }}</bdi>
               </span>
               @if (getExpirationDate(message); as expiration) {
                 <span aria-hidden="true">•</span>
                 <span>
                   تاریخ انقضا:
-                  <bdi dir="ltr" class="font-medium text-rose-600">{{ expiration | jalali }}</bdi>
+                  <bdi dir="ltr" class="font-medium text-rose-600">{{ expiration | jalaliDateTime }}</bdi>
                 </span>
               }
               <span aria-hidden="true">•</span>
@@ -321,7 +321,7 @@
                               <span class="inline-flex items-center gap-1 font-medium text-emerald-600">
                                 ✓ خوانده شده
                                 @if (recipient.readAt) {
-                                  (<bdi dir="ltr">{{ recipient.readAt | jalali }}</bdi>)
+                                  (<bdi dir="ltr">{{ recipient.readAt | jalaliDateTime }}</bdi>)
                                 }
                               </span>
                             } @else {
@@ -333,7 +333,7 @@
                               <span class="inline-flex items-center gap-1 font-semibold text-emerald-600">
                                 ✓ تایید شد
                                 @if (recipient.acknowledgedAt) {
-                                  (<bdi dir="ltr">{{ recipient.acknowledgedAt | jalali }}</bdi>)
+                                  (<bdi dir="ltr">{{ recipient.acknowledgedAt | jalaliDateTime }}</bdi>)
                                 }
                               </span>
                             } @else if (message.requiresAcknowledgment) {
@@ -446,10 +446,10 @@
                 formControlName="messageType"
                 class="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-hidden"
               >
-                <option [value]="MessageType.Information">اطلاعیه</option>
-                <option [value]="MessageType.Warning">هشدار</option>
-                <option [value]="MessageType.Critical">بحرانی</option>
-                <option [value]="MessageType.Success">موفقیت</option>
+                <option [ngValue]="MessageType.Information">اطلاعیه</option>
+                <option [ngValue]="MessageType.Warning">هشدار</option>
+                <option [ngValue]="MessageType.Critical">بحرانی</option>
+                <option [ngValue]="MessageType.Success">موفقیت</option>
               </select>
             </div>
 
@@ -460,9 +460,9 @@
                 formControlName="messagePriority"
                 class="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-hidden"
               >
-                <option [value]="MessagePriority.Normal">عادی</option>
-                <option [value]="MessagePriority.High">مهم</option>
-                <option [value]="MessagePriority.Urgent">فوری</option>
+                <option [ngValue]="MessagePriority.Normal">عادی</option>
+                <option [ngValue]="MessagePriority.High">مهم</option>
+                <option [ngValue]="MessagePriority.Urgent">فوری</option>
               </select>
             </div>
           </div>
@@ -580,6 +580,9 @@
                 [readonly]="composeMode() === 'edit'"
                 class="w-full rounded-xl border border-slate-200 p-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-hidden read-only:bg-slate-50"
               />
+              @if (persianDateTimeForInput('publicationStart'); as persianDate) {
+                <p class="text-[11px] font-medium text-slate-500">{{ persianDate }} (شمسی)</p>
+              }
               <p class="text-[11px] text-slate-400">
                 {{ composeMode() === 'edit' ? 'زمان انتشار اولیه قابل تغییر نیست.' : 'خالی بگذارید تا همین حالا منتشر شود.' }}
               </p>
@@ -597,6 +600,9 @@
                   (publicationWindowError() ? 'border-rose-300 focus:border-rose-500' : 'border-slate-200 focus:border-blue-500')
                 "
               />
+              @if (persianDateTimeForInput('expiration'); as persianDate) {
+                <p class="text-[11px] font-medium text-slate-500">{{ persianDate }} (شمسی)</p>
+              }
               @if (publicationWindowError(); as error) {
                 <p class="text-[11px] text-rose-600">{{ error }}</p>
               } @else {

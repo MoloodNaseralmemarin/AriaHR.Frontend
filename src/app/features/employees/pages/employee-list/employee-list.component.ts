@@ -1,10 +1,11 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
 import { EmployeeService } from '../../services/employee.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
+import { EmployeeAvatarComponent } from '../../components/employee-avatar/employee-avatar.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
@@ -32,6 +33,7 @@ type EmployeeFilter = 'all' | 'active' | 'inactive';
     ToastComponent,
     JalaliPipe,
     PersianDigitsPipe,
+    EmployeeAvatarComponent,
   ],
   templateUrl: './employee-list.component.html',
   styleUrls: ['./employee-list.component.css'],
@@ -40,10 +42,12 @@ export class EmployeeListComponent implements OnInit {
   private readonly employeeService = inject(EmployeeService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly employees = signal<EmployeeResponseDto[]>([]);
 
   readonly basePath = signal<string>('/center-manager/employees');
+  readonly organizationId = signal<string | null>(null);
   readonly isLoading = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly searchTerm = signal('');
@@ -92,6 +96,17 @@ export class EmployeeListComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.basePath.set(
+      this.router.url.startsWith('/system-admin')
+        ? '/system-admin/employees'
+        : '/center-manager/employees'
+    );
+    this.organizationId.set(
+      this.route.snapshot.queryParamMap.get('organizationId') ||
+        this.authService.userDetails()?.organizationId ||
+        null
+    );
+
     if (!this.authService.userDetails()) {
       this.authService.getCurrentUser().subscribe({
         next: () => this.loadEmployees(),
@@ -106,7 +121,7 @@ export class EmployeeListComponent implements OnInit {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.employeeService.getEmployees().subscribe({
+    this.employeeService.getEmployees(this.organizationId()).subscribe({
       next: (data) => {
         this.employees.set(data || []);
         this.isLoading.set(false);
@@ -117,6 +132,12 @@ export class EmployeeListComponent implements OnInit {
         );
         this.isLoading.set(false);
       },
+    });
+  }
+
+  createEmployee(): void {
+    this.router.navigate([this.basePath(), 'new'], {
+      queryParams: this.organizationId() ? { organizationId: this.organizationId() } : {},
     });
   }
 
@@ -141,43 +162,33 @@ export class EmployeeListComponent implements OnInit {
   }
 
   toggleActive(employee: EmployeeResponseDto): void {
+    const nextState = !employee.isActive;
+    const confirmed = confirm(
+      nextState
+        ? `آیا از فعال کردن «${this.getFullName(employee)}» اطمینان دارید؟`
+        : `آیا از غیرفعال کردن «${this.getFullName(employee)}» اطمینان دارید؟ ورود این کارمند مسدود می‌شود.`
+    );
+    if (!confirmed) return;
+
     const action$ = employee.isActive
       ? this.employeeService.deactivateEmployee(employee.id)
       : this.employeeService.activateEmployee(employee.id);
 
     action$.subscribe({
       next: (updated) => {
-        const nextState = updated && typeof updated.isActive === 'boolean' ? updated.isActive : !employee.isActive;
         this.employees.update((list) =>
-          list.map((e) => (e.id === employee.id ? { ...e, isActive: nextState } : e))
+          list.map((e) => (e.id === employee.id ? { ...e, ...updated } : e))
         );
         this.showToast(
-          nextState ? 'کارمند با موفقیت فعال شد.' : 'کارمند با موفقیت غیرفعال شد.',
+          updated.isActive ? 'کارمند با موفقیت فعال شد.' : 'کارمند با موفقیت غیرفعال شد.',
           'success'
         );
       },
-      error: () => {
-        const fallbackDto = {
-          organizationId: employee.organizationId,
-          personnelCode: employee.personnelCode,
-          nationalCode: employee.nationalCode,
-          birthDate: employee.birthDate,
-          gender: employee.gender || undefined,
-          hireDate: employee.hireDate,
-          isActive: !employee.isActive,
-          profileImagePath: employee.profileImagePath || undefined,
-        };
-        this.employeeService.updateEmployee(employee.id, fallbackDto).subscribe({
-          next: () => {
-            this.employees.update((list) =>
-              list.map((e) => (e.id === employee.id ? { ...e, isActive: !e.isActive } : e))
-            );
-            this.showToast('وضعیت کارمند بروزرسانی شد.', 'success');
-          },
-          error: () => {
-            this.showToast('خطا در تغییر وضعیت کارمند.', 'error');
-          },
-        });
+      error: (err) => {
+        this.showToast(
+          err?.error?.detail || 'خطا در تغییر وضعیت کارمند. لطفاً دوباره تلاش کنید.',
+          'error'
+        );
       },
     });
   }
@@ -194,8 +205,8 @@ export class EmployeeListComponent implements OnInit {
         this.employees.update((list) => list.filter((e) => e.id !== employee.id));
         this.showToast('کارمند با موفقیت حذف شد.', 'success');
       },
-      error: () => {
-        this.showToast('خطا در حذف کارمند.', 'error');
+      error: (err) => {
+        this.showToast(err?.error?.detail || 'خطا در حذف کارمند.', 'error');
       },
     });
   }

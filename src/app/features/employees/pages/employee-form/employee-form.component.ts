@@ -86,6 +86,7 @@ export class EmployeeFormComponent implements OnInit {
 
   private existingImageUrl: string | null = null;
   private employeeId: string | null = null;
+  private organizationId: string | null = null;
 
   readonly genderOptions = [
     { value: 'Male', label: 'مرد' },
@@ -105,8 +106,23 @@ export class EmployeeFormComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.basePath.set(
+      this.router.url.startsWith('/system-admin')
+        ? '/system-admin/employees'
+        : '/center-manager/employees'
+    );
+
+    this.organizationId =
+      this.route.snapshot.queryParamMap.get('organizationId') ||
+      this.authService.userDetails()?.organizationId ||
+      null;
+
     if (!this.authService.userDetails()) {
-      this.authService.getCurrentUser().subscribe();
+      this.authService.getCurrentUser().subscribe({
+        next: (user) => {
+          this.organizationId = this.organizationId || user?.organizationId || null;
+        },
+      });
     }
 
     this.employeeId = this.route.snapshot.paramMap.get('id');
@@ -194,17 +210,11 @@ export class EmployeeFormComponent implements OnInit {
     this.isLoading.set(true);
     this.employeeService.getEmployeeById(id).subscribe({
       next: (employee) => {
-        let firstName = '';
-        let lastName = '';
-        if (employee.firstName) {
-          const parts = employee.firstName.trim().split(' ');
-          firstName = parts[0] || '';
-          lastName = parts.slice(1).join(' ') || '';
-        }
+        this.organizationId = employee.organizationId || this.organizationId;
 
         this.form.patchValue({
-          firstName: firstName,
-          lastName: lastName,
+          firstName: employee.firstName ?? '',
+          lastName: employee.lastName ?? '',
           phoneNumber: employee.phoneNumber ? toPersianDigits(employee.phoneNumber) : '',
           personnelCode: employee.personnelCode ? toPersianDigits(employee.personnelCode) : '',
           nationalCode: employee.nationalCode ? toPersianDigits(employee.nationalCode) : '',
@@ -214,9 +224,13 @@ export class EmployeeFormComponent implements OnInit {
           isActive: employee.isActive ?? true,
         });
 
-        if (employee.profileImagePath) {
-          this.existingImageUrl = employee.profileImagePath;
-          this.imagePreviewUrl.set(employee.profileImagePath);
+        if (employee.profileImageUrl) {
+          this.existingImageUrl = employee.profileImageUrl;
+          this.employeeService.getProfileImageUrl(employee.id).subscribe((url) => {
+            if (url) {
+              this.imagePreviewUrl.set(url);
+            }
+          });
         }
 
         this.isLoading.set(false);
@@ -303,10 +317,10 @@ export class EmployeeFormComponent implements OnInit {
       return;
     }
 
-    const orgId = this.authService.userDetails()?.organizationId;
+    const orgId = this.organizationId || this.authService.userDetails()?.organizationId || null;
     if (!orgId) {
       this.errorMessage.set(
-        'اطلاعات سازمان یافت نشد. لطفاً ابتدا به سیستم وارد شوید.'
+        'شناسه مرکز مشخص نشده است. لطفاً از صفحه مرکز، کارکنان آن را مدیریت کنید.'
       );
       return;
     }

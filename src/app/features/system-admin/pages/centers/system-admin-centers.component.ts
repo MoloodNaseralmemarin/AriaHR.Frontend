@@ -91,4 +91,17 @@ export class SystemAdminCentersComponent implements OnInit {
   getCenterPhone(org: OrganizationListItemDto): string {
     return org.centerPhone || '—';
   }
+
+  getLoginLabel(org: OrganizationListItemDto): string {
+    if (!org.managerMobile) {
+      return 'موبایل ثبت نشده';
+    }
+    return org.isManagerLoginEnabled ? 'ورود مجاز' : 'ورود غیرفعال';
+  }
+
+  getLoginClass(org: OrganizationListItemDto): string {
+    return org.isManagerLoginEnabled
+      ? 'bg-emerald-50 text-emerald-700'
+      : 'bg-amber-50 text-amber-700';
+  }
 }

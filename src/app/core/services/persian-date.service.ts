@@ -160,6 +160,40 @@ export class PersianDateService {
   }
 
   /**
+   * Formats an ISO timestamp as a Jalali date and time in the Tehran timezone.
+   * Example: "۱۴۰۵/۰۹/۰۹ - ۱۴:۳۰". The API stores UTC; conversion happens once here.
+   */
+  toJalaliDateTime(value: string | Date | null | undefined): string {
+    if (!value) {
+      return '';
+    }
+
+    const date = value instanceof Date ? value : this.parseTimestamp(value);
+    if (isNaN(date.getTime())) {
+      return '';
+    }
+
+    const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(date);
+
+    const read = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+    const year = read('year');
+    const month = read('month');
+    const day = read('day');
+    const hour = read('hour');
+    const minute = read('minute');
+
+    return `${year}/${month}/${day} - ${hour}:${minute}`;
+  }
+
+  /**
    * Converts Gregorian year, month, day to Jalali date components.
    */
   gregorianToJalali(gy: number, gm: number, gd: number): JalaliDateObject {

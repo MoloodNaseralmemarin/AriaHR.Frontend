@@ -40,9 +40,12 @@
     <!-- Header Section -->
     <div class="border-b border-slate-100 bg-slate-50/60 px-6 py-5 flex items-center justify-between">
       <div class="flex items-center gap-4">
-        <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 font-bold text-base">
-          {{ getFullName(emp).charAt(0) }}
-        </div>
+        <app-employee-avatar
+          size="lg"
+          [employeeId]="emp.id"
+          [firstName]="emp.firstName"
+          [lastName]="emp.lastName"
+        ></app-employee-avatar>
         <div>
           <h2 class="text-base font-bold text-slate-800">{{ getFullName(emp) }}</h2>
           <p class="text-xs text-slate-500 mt-0.5">کد پرسنلی: {{ emp.personnelCode | persianDigits }}</p>

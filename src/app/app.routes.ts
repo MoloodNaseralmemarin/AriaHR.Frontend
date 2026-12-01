@@ -53,6 +53,11 @@ export const routes: Routes = [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'dashboard', component: SystemAdminDashboardComponent },
       { path: 'centers', component: SystemAdminCentersComponent },
+      {
+        path: 'employees',
+        loadChildren: () =>
+          import('./features/employees/employees.routes').then((m) => m.EMPLOYEE_ROUTES),
+      },
       { path: 'centers/create', component: SystemAdminCreateCenterComponent },
       { path: 'centers/:id', component: SystemAdminCenterDetailsComponent },
       { path: 'notifications', component: SystemAdminNotificationsComponent },

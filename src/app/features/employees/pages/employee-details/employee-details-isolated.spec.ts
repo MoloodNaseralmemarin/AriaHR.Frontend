@@ -10,6 +10,7 @@ import { EmployeeService } from '../../services/employee.service';
 describe('EmployeeDetailsComponent (Isolated Unit Tests)', () => {
   const mockEmployeeService = {
     getEmployeeById: vi.fn(),
+    getProfileImageUrl: vi.fn().mockReturnValue(of(null)),
   };
 
   const mockActivatedRoute = {

@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { EmployeeService } from '../../services/employee.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
+import { EmployeeAvatarComponent } from '../../components/employee-avatar/employee-avatar.component';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -24,6 +25,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
     EmptyStateComponent,
     JalaliPipe,
     PersianDigitsPipe,
+    EmployeeAvatarComponent,
   ],
   templateUrl: './employee-details.component.html',
   styleUrls: ['./employee-details.component.css'],
@@ -40,6 +42,12 @@ export class EmployeeDetailsComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.basePath.set(
+      this.router.url.startsWith('/system-admin')
+        ? '/system-admin/employees'
+        : '/center-manager/employees'
+    );
+
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
       this.errorMessage.set('شناسه کارمند نامعتبر است.');

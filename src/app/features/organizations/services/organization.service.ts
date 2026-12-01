@@ -12,6 +12,7 @@ import { OrganizationListItemDto } from '../models/organization-list-item.dto';
 import { OrganizationResponseDto } from '../models/organization-response.dto';
 import { RecentOrganizationDto } from '../models/recent-organization.dto';
 import { UpdateCenterDto } from '../models/update-center.dto';
+import { UpdateOrganizationDto } from '../models/update-organization.dto';
 
 /**
  * API service for the Organization module.
@@ -51,6 +52,17 @@ export class OrganizationService {
     return this.http.get<BranchListItemDto[]>(
       `${this.apiUrl}/${organizationId}/centers`
     );
+  }
+
+  /**
+   * Updates a center (organization) identity and contact data.
+   * PUT /api/organizations/{organizationId}
+   */
+  updateOrganization(
+    organizationId: string,
+    request: UpdateOrganizationDto
+  ): Observable<OrganizationResponseDto> {
+    return this.http.put<OrganizationResponseDto>(`${this.apiUrl}/${organizationId}`, request);
   }
 
   /**

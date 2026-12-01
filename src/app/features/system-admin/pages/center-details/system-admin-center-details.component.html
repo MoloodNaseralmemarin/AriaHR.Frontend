@@ -1,26 +1,43 @@
 <div dir="rtl" class="space-y-6">
-  <app-page-header title="جزئیات مرکز" subtitle="مشاهده مشخصات کامل و اطلاعات مرکز درمانی">
-    <a
-      actions
-      routerLink="/system-admin/centers"
-      class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition"
-    >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l7-7-7-7"/></svg>
-      بازگشت به لیست مراکز
-    </a>
+  <app-page-header title="جزئیات مرکز" subtitle="مشاهده و مدیریت مشخصات کامل مرکز">
+    <div actions class="flex items-center gap-2">
+      <a
+        routerLink="/system-admin/centers"
+        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l7-7-7-7"/></svg>
+        بازگشت به لیست مراکز
+      </a>
+      @if (center()) {
+        <a
+          routerLink="/system-admin/employees"
+          [queryParams]="{ organizationId: center()!.id }"
+          class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+        >
+          کارکنان مرکز
+        </a>
+        <button
+          type="button"
+          (click)="openEdit()"
+          class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          ویرایش مرکز
+        </button>
+      }
+    </div>
   </app-page-header>
 
   @if (loading()) {
-    <app-skeleton-loader variant="card" [count]="1"></app-skeleton-loader>
+    <app-skeleton-loader variant="card" [count]="2"></app-skeleton-loader>
   } @else if (error()) {
-    <div class="rounded-2xl border border-rose-200 bg-rose-50/70 p-6 text-center text-rose-700 space-y-3">
+    <div class="space-y-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-6 text-center text-rose-700">
       <p class="text-sm font-medium">{{ error() }}</p>
       <button
         type="button"
         (click)="loadCenterDetails()"
-        class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 transition"
+        class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6"/><path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8M22 12.5a10 10 0 0 1-18.8 4.3L2.5 16"/></svg>
         تلاش مجدد
       </button>
     </div>
@@ -31,76 +48,73 @@
     ></app-empty-state>
   } @else {
     @let c = center()!;
-    <!-- Center Overview Banner Card -->
+
     <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-4">
           <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-xl font-bold text-blue-700">
             {{ c.name ? c.name.slice(0, 1) : 'م' }}
           </div>
-          <div>
-            <h2 class="text-lg font-bold text-slate-800">{{ c.name }}</h2>
-            <p class="text-xs text-slate-500 font-mono mt-0.5">
+          <div class="min-w-0">
+            <h2 class="truncate text-lg font-bold text-slate-800">{{ c.name }}</h2>
+            <p class="mt-0.5 font-mono text-xs text-slate-500">
               کد مرکز: {{ c.code ? (c.code | persianDigits) : 'ثبت نشده' }}
             </p>
+            <p class="mt-1 text-xs text-slate-500">{{ getTypeLabel(c) }}</p>
           </div>
         </div>
-        <div class="flex flex-col items-start gap-2 sm:items-end">
+        <div class="flex flex-wrap items-center gap-2 sm:justify-end">
           <app-status-badge
             [tone]="c.isActive ? 'success' : 'neutral'"
             [label]="getStatusLabel(c.isActive)"
           ></app-status-badge>
-          @if (c.isActive) {
-            <textarea
-              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
-              rows="2"
-              placeholder="دلیل غیرفعال‌سازی"
-              [value]="deactivationReason()"
-              (input)="deactivationReason.set($any($event.target).value)"
-            ></textarea>
-          }
           <button
             type="button"
-            (click)="toggleStatus()"
+            (click)="requestStatusChange(!c.isActive)"
             [disabled]="isUpdatingStatus()"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            [class]="
+              'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ' +
+              (c.isActive
+                ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100')
+            "
           >
-            {{ isUpdatingStatus() ? 'در حال ذخیره...' : (c.isActive ? 'غیرفعال کردن مرکز' : 'فعال کردن مرکز') }}
+            {{ c.isActive ? 'غیرفعال کردن مرکز' : 'فعال کردن مرکز' }}
           </button>
-          @if (statusError()) {
-            <p class="text-[11px] font-medium text-rose-600" role="alert">{{ statusError() }}</p>
-          }
         </div>
       </div>
+
+      @if (statusError()) {
+        <p class="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700" role="alert">
+          {{ statusError() }}
+        </p>
+      }
     </div>
 
-    <!-- Center Details Grid Card -->
-    <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
-      <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-3">اطلاعات شناسه و تماس</h3>
+    @if (!c.isActive && c.deactivationReason) {
+      <div class="rounded-2xl border border-rose-200 bg-rose-50/60 p-5">
+        <p class="text-xs font-bold text-rose-700">دلیل غیرفعال‌سازی</p>
+        <p class="mt-1 text-sm text-rose-800">{{ c.deactivationReason }}</p>
+      </div>
+    }
+
+    <div class="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+      <h3 class="border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">اطلاعات شناسه و تماس</h3>
 
       <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <!-- Center ID -->
         <div class="space-y-1">
-          <span class="text-xs font-medium text-slate-400">شناسه مرکز (ID)</span>
-          <p class="text-sm font-semibold font-mono text-slate-800 select-all"><bdi>{{ c.id | persianDigits }}</bdi></p>
+          <span class="text-xs font-medium text-slate-400">شناسه مرکز</span>
+          <p class="select-all font-mono text-sm font-semibold text-slate-800"><bdi>{{ c.id | persianDigits }}</bdi></p>
         </div>
 
-        <!-- Organization ID -->
-        <div class="space-y-1">
-          <span class="text-xs font-medium text-slate-400">شناسه سازمان (Organization ID)</span>
-          <p class="text-sm font-semibold font-mono text-slate-800 select-all"><bdi>{{ c.organizationId | persianDigits }}</bdi></p>
-        </div>
-
-        <!-- Center Name -->
         <div class="space-y-1">
           <span class="text-xs font-medium text-slate-400">نام مرکز</span>
           <p class="text-sm font-semibold text-slate-800">{{ c.name }}</p>
         </div>
 
-        <!-- Center Code -->
         <div class="space-y-1">
           <span class="text-xs font-medium text-slate-400">کد مرکز</span>
-          <p class="text-sm font-semibold font-mono text-slate-800">
+          <p class="font-mono text-sm font-semibold text-slate-800">
             @if (c.code) {
               <bdi>{{ c.code | persianDigits }}</bdi>
             } @else {
@@ -109,10 +123,9 @@
           </p>
         </div>
 
-        <!-- Phone -->
         <div class="space-y-1">
-          <span class="text-xs font-medium text-slate-400">شماره تماس</span>
-          <p class="text-sm font-semibold font-mono text-slate-800">
+          <span class="text-xs font-medium text-slate-400">شماره تماس مرکز</span>
+          <p class="font-mono text-sm font-semibold text-slate-800">
             @if (c.phone) {
               <bdi>{{ c.phone | persianDigits }}</bdi>
             } @else {
@@ -121,41 +134,188 @@
           </p>
         </div>
 
-        <!-- Email -->
         <div class="space-y-1">
-          <span class="text-xs font-medium text-slate-400">پست الکترونیکی (ایمیل)</span>
-          <p class="text-sm font-semibold text-slate-800 dir-ltr text-right">
-            {{ getDisplayValue(c.email) }}
+          <span class="text-xs font-medium text-slate-400">مدیر مرکز</span>
+          <p class="text-sm font-semibold text-slate-800">
+            {{ getDisplayValue((c.managerFirstName || '') + ' ' + (c.managerLastName || '')) }}
           </p>
         </div>
 
-        <!-- Status -->
         <div class="space-y-1">
-          <span class="text-xs font-medium text-slate-400">وضعیت</span>
-          <div>
-            <app-status-badge
-              [tone]="c.isActive ? 'success' : 'neutral'"
-              [label]="getStatusLabel(c.isActive)"
-            ></app-status-badge>
-          </div>
+          <span class="text-xs font-medium text-slate-400">موبایل مدیر (نام کاربری ورود)</span>
+          <p class="font-mono text-sm font-semibold text-slate-800">
+            @if (c.managerMobile) {
+              <bdi>{{ c.managerMobile | persianDigits }}</bdi>
+            } @else {
+              ثبت نشده
+            }
+          </p>
+          <span
+            [class]="
+              'inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-semibold ' +
+              (c.isManagerLoginEnabled
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-amber-50 text-amber-700')
+            "
+          >
+            <span class="h-1.5 w-1.5 rounded-full" [class]="c.isManagerLoginEnabled ? 'bg-emerald-500' : 'bg-amber-500'"></span>
+            {{ getLoginEligibilityLabel(c) }}
+          </span>
         </div>
 
-        <!-- Address -->
-        @if (!c.isActive && c.deactivationReason) {
-          <div class="space-y-1 sm:col-span-2 lg:col-span-3">
-            <span class="text-xs font-medium text-slate-400">دلیل غیرفعال‌سازی</span>
-            <p class="text-sm font-semibold text-rose-700">
-              {{ c.deactivationReason }}
-            </p>
-          </div>
-        }
+        <div class="space-y-1">
+          <span class="text-xs font-medium text-slate-400">شناسه ملی</span>
+          <p class="text-sm font-semibold text-slate-800">
+            {{ getDisplayValue(c.nationalIdentifier) }}
+          </p>
+        </div>
 
-        <!-- Address -->
+        <div class="space-y-1">
+          <span class="text-xs font-medium text-slate-400">تاریخ ثبت</span>
+          <p class="text-sm font-semibold text-slate-800">
+            <bdi dir="ltr">{{ c.createdAtUtc | jalali }}</bdi>
+          </p>
+        </div>
+
+        <div class="space-y-1">
+          <span class="text-xs font-medium text-slate-400">آخرین بروزرسانی</span>
+          <p class="text-sm font-semibold text-slate-800">
+            @if (c.updatedAtUtc) {
+              <bdi dir="ltr">{{ c.updatedAtUtc | jalali }}</bdi>
+            } @else {
+              ثبت نشده
+            }
+          </p>
+        </div>
+
         <div class="space-y-1 sm:col-span-2 lg:col-span-3">
           <span class="text-xs font-medium text-slate-400">آدرس</span>
-          <p class="text-sm font-semibold text-slate-800">
-            {{ getDisplayValue(c.address) }}
-          </p>
+          <p class="text-sm font-semibold text-slate-800">{{ getDisplayValue(c.address) }}</p>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (isEditOpen()) {
+    <div class="app-modal-layer fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+      <div class="my-4 w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-right shadow-xl sm:p-6">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">ویرایش مرکز</h3>
+            <p class="mt-1 text-xs text-slate-500">نام، کد و شماره تماس مرکز باید یکتا باشند.</p>
+          </div>
+          <button type="button" (click)="closeEdit()" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100" aria-label="بستن">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <form [formGroup]="editForm" (ngSubmit)="saveEdit()" class="space-y-4">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label class="space-y-1">
+              <span class="text-xs font-semibold text-slate-700">نام مرکز *</span>
+              <input formControlName="name" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-hidden" />
+              @if (editForm.controls.name.invalid && editForm.controls.name.touched) {
+                <span class="text-[11px] text-rose-600">نام مرکز الزامی است.</span>
+              }
+            </label>
+
+            <label class="space-y-1">
+              <span class="text-xs font-semibold text-slate-700">کد مرکز *</span>
+              <input formControlName="code" dir="ltr" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-left font-mono text-sm text-slate-800 focus:border-blue-500 focus:outline-hidden" />
+              @if (editForm.controls.code.invalid && editForm.controls.code.touched) {
+                <span class="text-[11px] text-rose-600">کد مرکز الزامی است.</span>
+              }
+            </label>
+
+            <label class="space-y-1">
+              <span class="text-xs font-semibold text-slate-700">نوع مرکز *</span>
+              <select formControlName="type" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-hidden">
+                @for (option of organizationTypeOptions; track option.value) {
+                  <option [ngValue]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="space-y-1">
+              <span class="text-xs font-semibold text-slate-700">شماره تماس مرکز</span>
+              <input formControlName="phone" dir="ltr" inputmode="tel" placeholder="021-12345678" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-left font-mono text-sm text-slate-800 focus:border-blue-500 focus:outline-hidden" />
+              @if (editForm.controls.phone.invalid && editForm.controls.phone.touched) {
+                <span class="text-[11px] text-rose-600">فرمت شماره تماس معتبر نیست (مثلاً 021-12345678).</span>
+              }
+            </label>
+
+            <label class="space-y-1">
+              <span class="text-xs font-semibold text-slate-700">شناسه ملی</span>
+              <input formControlName="nationalIdentifier" dir="ltr" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-left font-mono text-sm text-slate-800 focus:border-blue-500 focus:outline-hidden" />
+            </label>
+
+            <label class="space-y-1 sm:col-span-2">
+              <span class="text-xs font-semibold text-slate-700">آدرس</span>
+              <textarea formControlName="address" rows="3" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-hidden"></textarea>
+            </label>
+          </div>
+
+          @if (editError()) {
+            <p class="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700" role="alert">{{ editError() }}</p>
+          }
+
+          <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:justify-end">
+            <button type="button" (click)="closeEdit()" [disabled]="isSavingEdit()" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60">انصراف</button>
+            <button type="submit" [disabled]="isSavingEdit()" class="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60">
+              {{ isSavingEdit() ? 'در حال ذخیره…' : 'ذخیره تغییرات' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  @if (isStatusDialogOpen()) {
+    <div class="app-modal-layer fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+      <div class="my-4 w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-right shadow-xl sm:p-6">
+        <h3 class="text-base font-bold text-slate-900">
+          {{ pendingStatus() ? 'فعال کردن مرکز' : 'غیرفعال کردن مرکز' }}
+        </h3>
+        <p class="text-sm leading-6 text-slate-600">
+          @if (pendingStatus()) {
+            با فعال کردن این مرکز، دسترسی مدیر و کارکنان آن دوباره برقرار می‌شود.
+          } @else {
+            با غیرفعال کردن مرکز، ورود مدیر و عملیات مرتبط با مرکز مسدود می‌شود. دلیل این اقدام برای پیگیری ثبت خواهد شد.
+          }
+        </p>
+
+        @if (!pendingStatus()) {
+          <label class="block space-y-1">
+            <span class="text-xs font-semibold text-slate-700">دلیل غیرفعال‌سازی *</span>
+            <textarea
+              rows="3"
+              [value]="deactivationReason()"
+              (input)="deactivationReason.set($any($event.target).value)"
+              maxlength="500"
+              placeholder="مثلاً پایان قرارداد یا تخلف از مقررات"
+              class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-hidden"
+            ></textarea>
+            <span class="text-[11px] text-slate-400">حداقل ۵ و حداکثر ۵۰۰ کاراکتر</span>
+          </label>
+        }
+
+        @if (statusError()) {
+          <p class="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700" role="alert">{{ statusError() }}</p>
+        }
+
+        <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:justify-end">
+          <button type="button" (click)="cancelStatusChange()" [disabled]="isUpdatingStatus()" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60">انصراف</button>
+          <button
+            type="button"
+            (click)="confirmStatusChange()"
+            [disabled]="isUpdatingStatus()"
+            [class]="
+              'rounded-xl px-5 py-2.5 text-xs font-semibold text-white transition disabled:opacity-60 ' +
+              (pendingStatus() ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700')
+            "
+          >
+            {{ isUpdatingStatus() ? 'در حال انجام…' : 'تأیید و اعمال' }}
+          </button>
         </div>
       </div>
     </div>

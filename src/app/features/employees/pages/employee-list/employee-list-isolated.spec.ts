@@ -28,6 +28,10 @@ describe('EmployeeListComponent (Isolated Unit Tests)', () => {
       { provide: EmployeeService, useValue: {} },
       { provide: AuthService, useValue: {} },
       { provide: require('@angular/router').Router, useValue: { url: '/center-manager/employees' } },
+      {
+        provide: require('@angular/router').ActivatedRoute,
+        useValue: { snapshot: { queryParamMap: { get: () => null } } },
+      },
     ], {} as EnvironmentInjector);
 
     let comp!: EmployeeListComponent;

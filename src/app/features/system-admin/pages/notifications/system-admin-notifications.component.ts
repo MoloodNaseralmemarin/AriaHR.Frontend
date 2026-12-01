@@ -12,9 +12,10 @@ import {
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
-import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
+import { JalaliDateTimePipe } from '../../../../shared/pipes/jalali-date-time.pipe';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { NotificationService as AppToastService } from '../../../../core/services/notification.service';
+import { PersianDateService } from '../../../../core/services/persian-date.service';
 
 import { NotificationService } from '../../../notifications/services/notification.service';
 import {
@@ -75,7 +76,7 @@ function expirationAfterPublication(group: AbstractControl): ValidationErrors | 
     PageHeaderComponent,
     EmptyStateComponent,
     DeleteConfirmationComponent,
-    JalaliPipe,
+    JalaliDateTimePipe,
     PersianDigitsPipe,
   ],
   templateUrl: './system-admin-notifications.component.html',
@@ -86,6 +87,7 @@ export class SystemAdminNotificationsComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
   private readonly organizationService = inject(OrganizationService);
   private readonly toast = inject(AppToastService);
+  private readonly persianDateService = inject(PersianDateService);
 
   readonly activeTab = signal<ActiveTab>('inbox');
   readonly readFilter = signal<ReadFilter>('all');
@@ -448,8 +450,8 @@ export class SystemAdminNotificationsComponent implements OnInit {
     this.composeForm.reset({
       title: message.title,
       content: message.content,
-      messageType: message.messageType,
-      messagePriority: message.messagePriority,
+      messageType: this.toNumericEnum(message.messageType, MessageType.Information),
+      messagePriority: this.toNumericEnum(message.messagePriority, MessagePriority.Normal),
       recipientIds: [],
       requiresAcknowledgment: message.requiresAcknowledgment,
       publicationStart: this.toLocalInputValue(message.publicationStart),
@@ -637,6 +639,19 @@ export class SystemAdminNotificationsComponent implements OnInit {
     }
   }
 
+  /**
+   * Local datetime-local values are interpreted in the browser timezone and
+   * rendered in the Persian calendar; they are never re-converted on submit.
+   */
+  persianDateTimeForInput(name: 'publicationStart' | 'expiration'): string {
+    const raw = this.composeForm?.get(name)?.value;
+    if (!raw) {
+      return '';
+    }
+    const date = new Date(raw);
+    return isNaN(date.getTime()) ? '' : this.persianDateService.toJalaliDateTime(date);
+  }
+
   fieldError(name: string): string | null {
     const control = this.composeForm.get(name);
     if (!control || !control.invalid || !(control.touched || control.dirty)) {
@@ -661,6 +676,15 @@ export class SystemAdminNotificationsComponent implements OnInit {
     return expiration?.touched || expiration?.dirty
       ? 'تاریخ انقضا باید بعد از تاریخ انتشار باشد.'
       : null;
+  }
+
+  /**
+   * Selects bind numeric enum values; tolerate string enum payloads from
+   * older API responses so edit mode never resets the field to an empty option.
+   */
+  private toNumericEnum<T extends number>(value: unknown, fallback: T): number {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) && numeric > 0 ? numeric : fallback;
   }
 
   private toLocalInputValue(iso?: string | null): string {

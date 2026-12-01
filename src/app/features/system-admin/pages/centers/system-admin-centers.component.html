@@ -57,7 +57,9 @@
             <th scope="col" class="px-5 py-3.5 whitespace-nowrap">نام مرکز</th>
             <th scope="col" class="px-5 py-3.5 whitespace-nowrap">نوع مرکز</th>
             <th scope="col" class="px-5 py-3.5 whitespace-nowrap">مدیر مرکز</th>
+            <th scope="col" class="px-5 py-3.5 whitespace-nowrap">موبایل مدیر / ورود</th>
             <th scope="col" class="px-5 py-3.5 whitespace-nowrap">شماره تماس</th>
+            <th scope="col" class="px-5 py-3.5 whitespace-nowrap">وضعیت</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -88,11 +90,31 @@
                 {{ getManagerFullName(center) }}
               </td>
               <td class="px-5 py-4 text-xs font-medium text-slate-700">
+                <div class="space-y-1">
+                  @if (center.managerMobile) {
+                    <bdi>{{ center.managerMobile | persianDigits }}</bdi>
+                  } @else {
+                    —
+                  }
+                  <span [class]="'block w-fit rounded-md px-1.5 py-0.5 text-[10px] font-semibold ' + getLoginClass(center)">
+                    {{ getLoginLabel(center) }}
+                  </span>
+                </div>
+              </td>
+              <td class="px-5 py-4 text-xs font-medium text-slate-700">
                 @if (getCenterPhone(center) !== '—') {
                   <bdi>{{ getCenterPhone(center) | persianDigits }}</bdi>
                 } @else {
                   —
                 }
+              </td>
+              <td class="px-5 py-4">
+                <span
+                  [class]="'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold ' + (center.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600')"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full" [class]="center.isActive ? 'bg-emerald-500' : 'bg-slate-400'"></span>
+                  {{ center.isActive ? 'فعال' : 'غیرفعال' }}
+                </span>
               </td>
             </tr>
           }
@@ -124,8 +146,24 @@
               <dt class="text-slate-400">مدیر مرکز</dt>
               <dd class="mt-0.5 truncate font-medium text-slate-700">{{ getManagerFullName(center) }}</dd>
             </div>
+            <div class="min-w-0">
+              <dt class="text-slate-400">وضعیت</dt>
+              <dd class="mt-0.5 font-medium" [class]="center.isActive ? 'text-emerald-700' : 'text-slate-500'">
+                {{ center.isActive ? 'فعال' : 'غیرفعال' }}
+              </dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-slate-400">موبایل مدیر</dt>
+              <dd class="mt-0.5 font-medium text-slate-700">
+                @if (center.managerMobile) {
+                  <bdi>{{ center.managerMobile | persianDigits }}</bdi>
+                } @else {
+                  —
+                }
+              </dd>
+            </div>
             <div class="col-span-2 min-w-0">
-              <dt class="text-slate-400">شماره تماس</dt>
+              <dt class="text-slate-400">شماره تماس مرکز</dt>
               <dd class="mt-0.5 font-medium text-slate-700">
                 @if (getCenterPhone(center) !== '—') {
                   <bdi>{{ getCenterPhone(center) | persianDigits }}</bdi>

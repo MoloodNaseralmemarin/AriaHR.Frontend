@@ -12,7 +12,7 @@ export interface EmployeeResponseDto {
   hireDate: string;
   gender?: string | null;
   isActive: boolean;
-  profileImagePath?: string | null;
+  profileImageUrl?: string | null;
   createdAtUtc?: string | null;
   createdByUserId?: string | null;
 }

@@ -27,6 +27,7 @@ describe('EmployeeDetailsComponent', () => {
 
   const mockEmployeeService = {
     getEmployeeById: vi.fn().mockReturnValue(of(mockEmployee)),
+    getProfileImageUrl: vi.fn().mockReturnValue(of(null)),
   };
 
   beforeEach(async () => {

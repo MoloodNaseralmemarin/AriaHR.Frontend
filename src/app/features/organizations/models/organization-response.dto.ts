@@ -16,6 +16,8 @@ export interface OrganizationResponseDto {
   managerFirstName?: string | null;
   managerLastName?: string | null;
   managerMobile?: string | null;
+  managerUserId?: string | null;
+  isManagerLoginEnabled?: boolean;
   isActive: boolean;
   deactivationReason?: string | null;
   updatedAtUtc?: string | null;

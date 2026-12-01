@@ -34,6 +34,7 @@ describe('EmployeeListComponent', () => {
     deactivateEmployee: vi.fn().mockReturnValue(of({ ...mockEmployee, isActive: false })),
     updateEmployee: vi.fn().mockReturnValue(of(mockEmployee)),
     deleteEmployee: vi.fn().mockReturnValue(of(undefined)),
+    getProfileImageUrl: vi.fn().mockReturnValue(of(null)),
   };
 
   const mockAuthService = {
@@ -49,6 +50,7 @@ describe('EmployeeListComponent', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
 
     await TestBed.configureTestingModule({
       imports: [EmployeeListComponent],

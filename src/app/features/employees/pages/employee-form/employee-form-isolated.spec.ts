@@ -29,11 +29,15 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
       paramMap: {
         get: vi.fn().mockReturnValue(null),
       },
+      queryParamMap: {
+        get: vi.fn().mockReturnValue(null),
+      },
     },
   };
 
   const mockRouter = {
     navigate: vi.fn(),
+    url: '/center-manager/employees',
   };
 
   beforeEach(() => {

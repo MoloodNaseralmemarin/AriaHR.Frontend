@@ -8,6 +8,7 @@ import { SystemAdminNotificationsComponent } from './system-admin-notifications.
 import { NotificationService } from '../../../notifications/services/notification.service';
 import { OrganizationService } from '../../../organizations/services/organization.service';
 import { NotificationService as AppToastService } from '../../../../core/services/notification.service';
+import { PersianDateService } from '../../../../core/services/persian-date.service';
 
 const statistics = {
   sentMessages: 5,
@@ -111,6 +112,7 @@ describe('SystemAdminNotificationsComponent (Isolated Tests)', () => {
         { provide: NotificationService, useValue: mockNotificationService },
         { provide: OrganizationService, useValue: mockOrganizationService },
         { provide: AppToastService, useValue: mockToast },
+        { provide: PersianDateService, useValue: new PersianDateService() },
         SystemAdminNotificationsComponent,
       ],
     });
@@ -274,6 +276,11 @@ describe('SystemAdminNotificationsComponent (Isolated Tests)', () => {
     expect(component.editingMessageId()).toBe('sent-1');
     expect(component.selectedRecipientIds()).toEqual(['org-1']);
     expect(component.composeForm.get('title')?.value).toBe('اطلاعیه ارسالی');
+    // Select options bind numeric enum values, so edit mode must keep numbers.
+    expect(component.composeForm.get('messageType')?.value).toBe(1);
+    expect(component.composeForm.get('messagePriority')?.value).toBe(1);
+    expect(component.composeForm.valid).toBe(true);
+    expect(component.persianDateTimeForInput('publicationStart')).toMatch(/[۰-۹]/);
 
     component.composeForm.patchValue({ title: 'عنوان اصلاح شده' });
     component.submitCompose();
@@ -282,6 +289,8 @@ describe('SystemAdminNotificationsComponent (Isolated Tests)', () => {
       'sent-1',
       expect.objectContaining({
         title: 'عنوان اصلاح شده',
+        type: 1,
+        priority: 1,
         recipientOrganizationIds: ['org-1'],
         recipientUserIds: [],
       })
