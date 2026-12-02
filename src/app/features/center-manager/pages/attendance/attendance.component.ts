@@ -1,14 +1,14 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DestroyRef } from '@angular/core';
 import { finalize } from 'rxjs';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
+import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import {
@@ -18,12 +18,14 @@ import {
   toApiDate,
 } from '../../../../shared/utils/attendance-status.util';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PersianDateService } from '../../../../core/services/persian-date.service';
 import { AttendanceService } from '../../../employee/services/attendance.service';
 import {
   AttendanceRecordDto,
   UpdateAttendanceStatusRequestDto,
 } from '../../../employee/models/employee-attendance.models';
 import { resolveAttendanceErrorMessage } from '../../../employee/utils/attendance-error.util';
+import { validateAttendanceRange } from '../../utils/attendance-range.util';
 
 type AttendanceFilter = 'all' | 'open' | 'completed' | 'approved';
 
@@ -46,6 +48,7 @@ interface AttendanceRow {
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
+    JalaliDatePickerComponent,
     PersianDigitsPipe,
     JalaliPipe,
   ],
@@ -56,6 +59,7 @@ interface AttendanceRow {
 export class AttendanceComponent implements OnInit {
   private readonly attendanceService = inject(AttendanceService);
   private readonly authService = inject(AuthService);
+  private readonly persianDateService = inject(PersianDateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -66,9 +70,30 @@ export class AttendanceComponent implements OnInit {
   readonly searchTerm = signal('');
   readonly activeFilter = signal<AttendanceFilter>('all');
 
-  /** Default report window: today. */
-  readonly startDate = signal(toApiDate(new Date()));
-  readonly endDate = signal(toApiDate(new Date()));
+  /** Report window that was actually requested from the API. Defaults to today. */
+  private readonly today = toApiDate(new Date());
+  readonly appliedStartDate = signal(this.today);
+  readonly appliedEndDate = signal(this.today);
+
+  /** Draft Jalali/Gregorian range; only applied on submit. */
+  readonly rangeForm = this.fb.group({
+    startDate: [this.today, [Validators.required]],
+    endDate: [this.today, [Validators.required]],
+  });
+  readonly rangeError = signal<string | null>(null);
+
+  readonly appliedRangeLabel = computed(() => {
+    const start = this.persianDateService.toJalaliString(
+      this.appliedStartDate(),
+      true,
+      'YYYY-MM-DD'
+    );
+    const end = this.persianDateService.toJalaliString(this.appliedEndDate(), true, 'YYYY-MM-DD');
+    if (!start && !end) {
+      return '';
+    }
+    return start === end ? start : `${start} تا ${end}`;
+  });
 
   readonly correctionStatuses = ATTENDANCE_CORRECTION_STATUSES;
   readonly correctingRecord = signal<AttendanceRecordDto | null>(null);
@@ -82,7 +107,7 @@ export class AttendanceComponent implements OnInit {
 
   readonly filters: { value: AttendanceFilter; label: string }[] = [
     { value: 'all', label: 'همه' },
-    { value: 'open', label: 'حاضر در محل' },
+    { value: 'open', label: 'بدون خروج' },
     { value: 'completed', label: 'پایان‌یافته' },
     { value: 'approved', label: 'تأییدشده' },
   ];
@@ -144,8 +169,8 @@ export class AttendanceComponent implements OnInit {
     this.attendanceService
       .getOrganizationAttendance({
         organizationId,
-        startDate: this.startDate(),
-        endDate: this.endDate(),
+        startDate: this.appliedStartDate(),
+        endDate: this.appliedEndDate(),
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -160,28 +185,40 @@ export class AttendanceComponent implements OnInit {
       });
   }
 
+  /** Validates the picker values and triggers exactly one API request. */
+  applyDateRange(): void {
+    if (this.rangeForm.invalid) {
+      this.rangeForm.markAllAsTouched();
+      return;
+    }
+
+    const { startDate, endDate } = this.rangeForm.getRawValue();
+    const validationError = validateAttendanceRange(startDate, endDate);
+    if (validationError) {
+      this.rangeError.set(validationError);
+      return;
+    }
+
+    this.rangeError.set(null);
+    this.appliedStartDate.set(startDate);
+    this.appliedEndDate.set(endDate);
+    this.loadAttendance();
+  }
+
+  resetToToday(): void {
+    this.rangeForm.reset({ startDate: this.today, endDate: this.today });
+    this.rangeError.set(null);
+    this.appliedStartDate.set(this.today);
+    this.appliedEndDate.set(this.today);
+    this.loadAttendance();
+  }
+
   onSearchChange(value: string): void {
     this.searchTerm.set(value);
   }
 
   setFilter(filter: AttendanceFilter): void {
     this.activeFilter.set(filter);
-  }
-
-  onStartDateChange(value: string): void {
-    if (!value) {
-      return;
-    }
-    this.startDate.set(value);
-    this.loadAttendance();
-  }
-
-  onEndDateChange(value: string): void {
-    if (!value) {
-      return;
-    }
-    this.endDate.set(value);
-    this.loadAttendance();
   }
 
   onRetry(): void {

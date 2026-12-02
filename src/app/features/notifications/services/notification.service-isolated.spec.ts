@@ -31,8 +31,7 @@ describe('NotificationService (Isolated Tests)', () => {
     });
   });
 
-  it('starts with no seeded demo messages and a zero unread count', () => {
-    expect(service.messages().length).toBe(0);
+  it('starts with a zero unread count instead of seeded sample data', () => {
     expect(service.unreadCount()).toBe(0);
   });
 

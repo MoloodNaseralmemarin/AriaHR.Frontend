@@ -19,6 +19,7 @@ import {
   FormsModule,
 } from '@angular/forms';
 import { PersianDateService } from '../../../core/services/persian-date.service';
+import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
 import { toPersianDigits, normalizePersianDigits, normalizeMobileNumber } from '../../utils/mobile-number.util';
 
 const PERSIAN_MONTH_NAMES = [
@@ -39,7 +40,7 @@ const PERSIAN_MONTH_NAMES = [
 @Component({
   selector: 'app-jalali-date-picker',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PersianDigitsPipe],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -88,7 +89,7 @@ const PERSIAN_MONTH_NAMES = [
           >
             <option value="">انتخاب ماه</option>
             <option *ngFor="let m of monthOptions" [value]="m.value">
-              {{ m.value | number }} - {{ m.label }}
+              {{ m.value | persianDigits }} - {{ m.label }}
             </option>
           </select>
         </div>

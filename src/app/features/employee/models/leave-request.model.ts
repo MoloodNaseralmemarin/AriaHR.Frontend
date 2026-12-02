@@ -24,6 +24,7 @@ export interface CreateLeaveRequestApiDto {
 
 export interface LeaveRequestDto {
   id: string;
+  employeeId?: string;
   leaveType: LeaveType;
   leaveCategoryId?: string;
   categoryName?: string;
