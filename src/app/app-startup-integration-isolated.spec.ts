@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 
 import { App } from './app';
 import { AuthService } from './core/auth/auth.service';
+import { LogoutModalService } from './core/services/logout-modal.service';
 import { PwaStartupService } from './core/services/pwa-startup.service';
 
 describe('App Startup Integration (Isolated Unit Tests)', () => {
@@ -39,6 +40,9 @@ describe('App Startup Integration (Isolated Unit Tests)', () => {
     const injector = createEnvironmentInjector([
       { provide: AuthService, useValue: authServiceMock },
       { provide: PwaStartupService, useValue: pwaStartupServiceMock },
+      // App injects the logout modal service; without it the injector falls
+      // through to the (empty) parent and fails with `nextInjector.get`.
+      { provide: LogoutModalService, useValue: { open: vi.fn(), close: vi.fn() } },
       { provide: Router, useValue: routerMock },
       { provide: App, useClass: App },
     ], {} as EnvironmentInjector);

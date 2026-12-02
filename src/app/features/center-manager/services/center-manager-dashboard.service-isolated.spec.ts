@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { CenterManagerDashboardService } from './center-manager-dashboard.service';
 import { CenterManagerDashboardDto } from '../models/center-manager-dashboard.dto';
+import { environment } from '../../../../environments/environment';
 
 describe('CenterManagerDashboardService (isolated)', () => {
   let service: CenterManagerDashboardService;
@@ -43,7 +44,9 @@ describe('CenterManagerDashboardService (isolated)', () => {
       expect(data).toEqual(mockResponse);
     });
 
-    expect(httpClientMock.get).toHaveBeenCalledWith('/api/center-manager/dashboard');
+    expect(httpClientMock.get).toHaveBeenCalledWith(
+      `${environment.apiUrl}/api/center-manager/dashboard`
+    );
   });
 
   it('should handle API errors gracefully', () => {

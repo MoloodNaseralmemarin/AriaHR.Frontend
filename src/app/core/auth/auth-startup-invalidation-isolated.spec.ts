@@ -7,12 +7,60 @@ import { of } from 'rxjs';
 import { AuthService } from './auth.service';
 import { AuthApiService } from './auth-api.service';
 
+/**
+ * Minimal in-memory Web Storage implementation.
+ *
+ * Node >= 22.4 defines a `localStorage`/`sessionStorage` global that stays
+ * undefined without `--localstorage-file`, and in this runner jsdom does not
+ * expose its own storage either, so `localStorage` would be undefined and the
+ * service's `typeof localStorage !== 'undefined'` guards would silently skip
+ * persistence. A real Storage stub keeps the assertions meaningful.
+ */
+class MemoryStorage implements Storage {
+  private readonly items = new Map<string, string>();
+
+  get length(): number {
+    return this.items.size;
+  }
+
+  clear(): void {
+    this.items.clear();
+  }
+
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+
+  key(index: number): string | null {
+    return Array.from(this.items.keys())[index] ?? null;
+  }
+
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
+
+  setItem(key: string, value: string): void {
+    this.items.set(key, String(value));
+  }
+}
+
 describe('AuthService Startup Invalidation (Isolated Unit Tests)', () => {
   let authService: AuthService;
   let authApiMock: { logout: ReturnType<typeof vi.fn>; sendOtp: ReturnType<typeof vi.fn>; verifyOtp: ReturnType<typeof vi.fn>; getCurrentUser: ReturnType<typeof vi.fn> };
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: new MemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      value: new MemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+
     localStorage.clear();
     sessionStorage.clear();
     vi.clearAllMocks();

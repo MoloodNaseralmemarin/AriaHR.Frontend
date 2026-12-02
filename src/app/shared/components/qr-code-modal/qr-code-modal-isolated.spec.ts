@@ -38,9 +38,9 @@ describe('QrCodeModalComponent (Isolated Unit Tests)', () => {
       },
     });
 
-    // Wait for QRCode.toDataURL promise
-    await new Promise((r) => setTimeout(r, 50));
-
+    // Wait for the async QRCode.toDataURL call instead of a fixed delay, which
+    // made this assertion flaky on slower runs.
+    await vi.waitFor(() => expect(comp.isGenerating()).toBe(false));
     expect(comp.isGenerating()).toBe(false);
     expect(comp.qrDataUrl()).toContain('data:image/png;base64,');
     expect(comp.formattedExpiration()).toContain('15-02-1405');
@@ -61,7 +61,7 @@ describe('QrCodeModalComponent (Isolated Unit Tests)', () => {
       },
     });
 
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(comp.isGenerating()).toBe(false));
 
     expect(comp.isDynamic).toBe(false);
     expect(comp.modeLabel).toBe('ثابت');
