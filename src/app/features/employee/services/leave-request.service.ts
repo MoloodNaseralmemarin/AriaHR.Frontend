@@ -348,6 +348,7 @@ export class LeaveRequestService {
 
     return {
       id,
+      employeeId: String(raw.employeeId ?? raw.EmployeeId ?? '') || undefined,
       leaveType,
       leaveCategoryId,
       categoryName,

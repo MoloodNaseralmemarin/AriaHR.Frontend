@@ -29,18 +29,9 @@ describe('EmployeeNotificationsComponent (Isolated Tests)', () => {
           },
         ])
       ),
-      getThread: vi.fn().mockReturnValue(of([])),
       markAsRead: vi.fn().mockReturnValue(of(undefined)),
       acknowledgeMessage: vi.fn().mockReturnValue(
         of({ acknowledgedAt: '2026-08-25T09:00:00Z' })
-      ),
-      replyToMessage: vi.fn().mockReturnValue(
-        of({
-          id: 'rep-1',
-          content: 'پاسخ من',
-          senderName: 'من (کارمند)',
-          isSelf: true,
-        })
       ),
     };
 
@@ -82,17 +73,5 @@ describe('EmployeeNotificationsComponent (Isolated Tests)', () => {
     expect(mockNotificationService.acknowledgeMessage).toHaveBeenCalledWith('msg-1');
     expect(component.selectedMessage()?.isAcknowledged).toBe(true);
     expect(component.selectedMessage()?.acknowledgedAt).toBe('2026-08-25T09:00:00Z');
-  });
-
-  it('should submit private thread reply', () => {
-    component.ngOnInit();
-    const msg = component.messages()[0];
-    component.openDetails(msg);
-
-    component.replyControl.setValue('پاسخ اختصاصی کارمند');
-    component.sendReply();
-
-    expect(mockNotificationService.replyToMessage).toHaveBeenCalledWith('msg-1', 'پاسخ اختصاصی کارمند', 'من (کارمند)');
-    expect(component.threadReplies().length).toBe(1);
   });
 });

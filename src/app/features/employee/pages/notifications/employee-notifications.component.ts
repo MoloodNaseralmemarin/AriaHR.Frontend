@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -10,7 +10,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
 
 import { NotificationService } from '../../../notifications/services/notification.service';
 import { MessagePriorityLabels, MessageTypeLabels, MessagePriority, MessageType } from '../../../notifications/models/message-enums';
-import { MessageReply, NotificationMessage } from '../../../notifications/models/notification.models';
+import { NotificationMessage } from '../../../notifications/models/notification.models';
 
 type ReadFilter = 'all' | 'unread';
 
@@ -19,7 +19,6 @@ type ReadFilter = 'all' | 'unread';
   standalone: true,
   imports: [
     CommonModule,
-    ReactiveFormsModule,
     PageHeaderComponent,
     EmptyStateComponent,
     ToastComponent,
@@ -77,9 +76,16 @@ type ReadFilter = 'all' | 'unread';
             [value]="searchQuery()"
             (input)="onSearch($event)"
             placeholder="جستجو در متن یا عنوان..."
-            class="w-full rounded-xl border border-slate-200 bg-white py-1.5 pr-8 pl-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-hidden"
+            class="w-full rounded-xl border border-slate-200 bg-white py-2 pe-3 ps-9 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none"
           />
-          <span class="absolute right-2.5 top-2 text-slate-400 text-xs">🔍</span>
+          <svg
+            aria-hidden="true"
+            class="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          >
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
         </div>
       </div>
 
@@ -89,6 +95,14 @@ type ReadFilter = 'all' | 'unread';
           <div class="h-24 w-full animate-pulse rounded-2xl bg-slate-200"></div>
           <div class="h-24 w-full animate-pulse rounded-2xl bg-slate-200"></div>
         </div>
+      } @else if (loadError()) {
+        <app-empty-state
+          title="دریافت اعلان‌ها انجام نشد"
+          [description]="loadError() ?? ''"
+          actionLabel="تلاش مجدد"
+          [isError]="true"
+          (action)="loadMessages()"
+        ></app-empty-state>
       } @else if (filteredMessages().length === 0) {
         <app-empty-state
           title="هیچ اعلانی یافت نشد"
@@ -219,45 +233,6 @@ type ReadFilter = 'all' | 'unread';
                 </div>
               }
 
-              <!-- Private Reply Thread -->
-              <div class="space-y-4 pt-4 border-t border-slate-100">
-                <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">گفتگو و پاسخ خصوصی با فرستنده</h4>
-
-                <div class="space-y-3">
-                  @for (rep of threadReplies(); track rep.id) {
-                    <div [class]="rep.isSelf ? 'mr-auto max-w-[85%] rounded-2xl bg-blue-600 p-3.5 text-white text-xs' : 'ml-auto max-w-[85%] rounded-2xl bg-slate-100 p-3.5 text-slate-800 text-xs'">
-                      <div class="flex items-center justify-between gap-3 mb-1 text-[10px] opacity-80">
-                        <span class="font-bold">{{ rep.senderName }}</span>
-                        <span><bdi dir="ltr">{{ rep.createdAt | jalali }}</bdi></span>
-                      </div>
-                      <p class="leading-relaxed whitespace-pre-line">{{ rep.content }}</p>
-                    </div>
-                  }
-                </div>
-
-                <div class="space-y-2 pt-2">
-                  <textarea
-                    [formControl]="replyControl"
-                    rows="2"
-                    placeholder="پاسخ خصوصی خود را بنویسید..."
-                    class="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-hidden"
-                  ></textarea>
-                  <div class="flex justify-end">
-                    <button
-                      type="button"
-                      (click)="sendReply()"
-                      [disabled]="replyControl.invalid || isReplying()"
-                      class="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
-                    >
-                      @if (isReplying()) {
-                        در حال ارسال...
-                      } @else {
-                        ارسال پاسخ
-                      }
-                    </button>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -267,7 +242,6 @@ type ReadFilter = 'all' | 'unread';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EmployeeNotificationsComponent implements OnInit {
-  private readonly fb = inject(FormBuilder);
   private readonly notificationService = inject(NotificationService);
 
   readonly activeFilter = signal<ReadFilter>('all');
@@ -275,17 +249,14 @@ export class EmployeeNotificationsComponent implements OnInit {
 
   readonly messages = signal<NotificationMessage[]>([]);
   readonly isLoading = signal<boolean>(true);
+  readonly loadError = signal<string | null>(null);
 
   readonly selectedMessage = signal<NotificationMessage | null>(null);
-  readonly threadReplies = signal<MessageReply[]>([]);
 
   readonly isAcknowledging = signal<boolean>(false);
-  readonly isReplying = signal<boolean>(false);
 
   readonly toastMessage = signal<string>('');
   readonly toastTone = signal<ToastTone>('success');
-
-  readonly replyControl = this.fb.control('', [Validators.required, Validators.minLength(2)]);
 
   readonly MessageTypeLabels = MessageTypeLabels;
   readonly MessagePriorityLabels = MessagePriorityLabels;
@@ -316,12 +287,17 @@ export class EmployeeNotificationsComponent implements OnInit {
 
   loadMessages(): void {
     this.isLoading.set(true);
+    this.loadError.set(null);
     this.notificationService.getInbox().subscribe({
       next: (res) => {
-        this.messages.set(res);
+        this.messages.set(res ?? []);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false),
+      error: () => {
+        this.messages.set([]);
+        this.loadError.set('ارتباط با سرویس اعلان‌ها برقرار نشد. لطفاً دوباره تلاش کنید.');
+        this.isLoading.set(false);
+      },
     });
   }
 
@@ -338,23 +314,20 @@ export class EmployeeNotificationsComponent implements OnInit {
     this.selectedMessage.set(msg);
 
     if (!msg.isRead) {
-      this.notificationService.markAsRead(msg.id).subscribe(() => {
-        this.messages.update((list) =>
-          list.map((m) => (m.id === msg.id ? { ...m, isRead: true } : m))
-        );
+      this.notificationService.markAsRead(msg.id).subscribe({
+        next: () => {
+          this.messages.update((list) =>
+            list.map((m) => (m.id === msg.id ? { ...m, isRead: true } : m))
+          );
+          this.selectedMessage.update((m) => (m ? { ...m, isRead: true } : null));
+        },
+        error: () => this.triggerToast('ثبت وضعیت خوانده‌شدن پیام انجام نشد.', 'error'),
       });
     }
-
-    this.loadThread(msg.id);
   }
 
   closeDetails(): void {
     this.selectedMessage.set(null);
-    this.threadReplies.set([]);
-  }
-
-  loadThread(messageId: string): void {
-    this.notificationService.getThread(messageId).subscribe((res) => this.threadReplies.set(res));
   }
 
   acknowledgeReceipt(): void {
@@ -378,27 +351,6 @@ export class EmployeeNotificationsComponent implements OnInit {
       error: () => {
         this.isAcknowledging.set(false);
         this.triggerToast('خطا در ثبت تاییدیه دریافت.', 'error');
-      },
-    });
-  }
-
-  sendReply(): void {
-    const msg = this.selectedMessage();
-    if (!msg || this.replyControl.invalid) return;
-
-    this.isReplying.set(true);
-    const content = this.replyControl.value!.trim();
-
-    this.notificationService.replyToMessage(msg.id, content, 'من (کارمند)').subscribe({
-      next: (newReply) => {
-        this.isReplying.set(false);
-        this.threadReplies.update((list) => [...list, newReply]);
-        this.replyControl.reset();
-        this.triggerToast('پاسخ خصوصی شما ارسال شد.', 'success');
-      },
-      error: () => {
-        this.isReplying.set(false);
-        this.triggerToast('خطا در ارسال پاسخ.', 'error');
       },
     });
   }

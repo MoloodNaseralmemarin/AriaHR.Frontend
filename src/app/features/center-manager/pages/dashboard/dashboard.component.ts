@@ -1,28 +1,45 @@
-import { Component, OnInit, inject, computed, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
 import { SummaryCardComponent } from '../../../../shared/components/summary-card/summary-card.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
-import { CenterManagerDashboardService } from '../../services/center-manager-dashboard.service';
-import { CenterManagerDashboardDto } from '../../models/center-manager-dashboard.dto';
+import { toApiDate } from '../../../../shared/utils/attendance-status.util';
 
-import {
-  mockDashboardNotifications,
-  mockEmployeeStatusPreview,
-  mockTodayAttendanceSummary,
-  mockTodayShifts,
-} from '../../mock-data/mock-data';
-import { attendanceStatusMap, shiftStatusMap } from '../../../../shared/utils/status-map';
+import { CenterManagerDashboardService } from '../../services/center-manager-dashboard.service';
+import { ShiftService } from '../../services/shift.service';
+import { CenterManagerDashboardDto } from '../../models/center-manager-dashboard.dto';
+import { ShiftDto } from '../../models/shift.dto';
+import { buildTodayShifts, TODAY_SHIFT_STATUS_META } from '../../utils/today-shift.util';
+import { buildEmployeeTodayRows } from '../../utils/employee-today-status.util';
+
+import { EmployeeService } from '../../../employees/services/employee.service';
+import { EmployeeResponseDto } from '../../../employees/models/employee-response.dto';
+import { AttendanceService } from '../../../employee/services/attendance.service';
+import { AttendanceRecordDto } from '../../../employee/models/employee-attendance.models';
+import { LeaveRequestService } from '../../../employee/services/leave-request.service';
+import { LeaveRequestDto } from '../../../employee/models/leave-request.model';
+import { NotificationService as NotificationsApiService } from '../../../notifications/services/notification.service';
+import { NotificationMessage } from '../../../notifications/models/notification.models';
+
+const EMPLOYEE_PREVIEW_SIZE = 5;
+const NOTIFICATION_PREVIEW_SIZE = 3;
 
 /**
  * /center-manager/dashboard
- * Center Manager landing screen: greeting, today's overview stats from API,
- * attendance snapshot, action-required queue, today's shifts and a quick employee /
- * notifications preview.
+ *
+ * Management landing screen. Every value on this page comes from the backend:
+ * KPI counts from the dashboard endpoint, today's shifts from the scheduling
+ * service, employee states from employees + today's attendance + approved
+ * leave requests, and the notification preview from the inbox endpoint.
+ *
+ * Failure of one data source only degrades its own card; it never replaces
+ * data with samples.
  */
 @Component({
   selector: 'app-center-dashboard',
@@ -41,6 +58,12 @@ export class DashboardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly persianDateService = inject(PersianDateService);
   private readonly dashboardService = inject(CenterManagerDashboardService);
+  private readonly shiftService = inject(ShiftService);
+  private readonly employeeService = inject(EmployeeService);
+  private readonly attendanceService = inject(AttendanceService);
+  private readonly leaveRequestService = inject(LeaveRequestService);
+  private readonly notificationsService = inject(NotificationsApiService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly managerNameSignal = computed(() => {
     const details = this.authService.userDetails();
@@ -54,10 +77,8 @@ export class DashboardComponent implements OnInit {
     }
 
     const user = this.authService.currentUser();
-    if (user) {
-      if (user.fullName && user.fullName.trim()) {
-        return user.fullName.trim();
-      }
+    if (user?.fullName?.trim()) {
+      return user.fullName.trim();
     }
 
     return 'مدیر مرکز';
@@ -69,7 +90,7 @@ export class DashboardComponent implements OnInit {
 
   readonly centerNameSignal = computed(() => {
     const details = this.authService.userDetails();
-    if (details && details.organizationName && details.organizationName.trim()) {
+    if (details?.organizationName?.trim()) {
       return details.organizationName.trim();
     }
     return 'تعیین نشده';
@@ -81,45 +102,178 @@ export class DashboardComponent implements OnInit {
 
   readonly persianDate = this.persianDateService.getTodayFormatted();
 
-  // Dashboard API state
-  readonly isLoading = signal<boolean>(true);
-  readonly errorMessage = signal<string | null>(null);
+  readonly shiftStatusMeta = TODAY_SHIFT_STATUS_META;
+
+  // ---- Today's overview (dashboard API) ----
   readonly metrics = signal<CenterManagerDashboardDto | null>(null);
+  readonly metricsLoading = signal(true);
+  readonly metricsError = signal<string | null>(null);
 
-  todayAttendance = mockTodayAttendanceSummary;
-  todayShifts = mockTodayShifts;
-  employeePreview = mockEmployeeStatusPreview;
-  notifications = mockDashboardNotifications;
+  // ---- Today's shifts (scheduling API) ----
+  private readonly shiftDefinitions = signal<ShiftDto[]>([]);
+  readonly shiftsLoading = signal(true);
+  readonly shiftsError = signal<string | null>(null);
+  readonly todayShifts = computed(() => buildTodayShifts(this.shiftDefinitions()));
 
-  attendanceStatusMap = attendanceStatusMap;
-  shiftStatusMap = shiftStatusMap;
+  // ---- Employee preview (employees + attendance + leave APIs) ----
+  private readonly employeeSource = signal<EmployeeResponseDto[]>([]);
+  private readonly attendanceSource = signal<AttendanceRecordDto[]>([]);
+  private readonly leaveSource = signal<LeaveRequestDto[]>([]);
+  readonly employeesLoading = signal(true);
+  readonly employeesError = signal<string | null>(null);
+  readonly employeeRows = computed(() =>
+    buildEmployeeTodayRows(
+      this.employeeSource(),
+      this.attendanceSource(),
+      this.leaveSource(),
+      this.todayShifts()
+    )
+  );
+  readonly previewEmployeeRows = computed(() =>
+    this.employeeRows().slice(0, EMPLOYEE_PREVIEW_SIZE)
+  );
+  readonly activeEmployeeCount = computed(() => this.employeeRows().length);
+  readonly hasMoreEmployees = computed(() => this.employeeRows().length > EMPLOYEE_PREVIEW_SIZE);
+
+  // ---- Notification preview (inbox API) ----
+  readonly notifications = signal<NotificationMessage[]>([]);
+  readonly unreadNotificationsCount = signal(0);
+  readonly notificationsLoading = signal(true);
+  readonly notificationsError = signal<string | null>(null);
+
+  // ---- Action required ----
+  readonly pendingLeaveRequestsCount = computed(
+    () => this.metrics()?.pendingLeaveRequestsCount ?? 0
+  );
+  readonly hasActionItems = computed(
+    () => this.pendingLeaveRequestsCount() > 0 || this.unreadNotificationsCount() > 0
+  );
 
   ngOnInit(): void {
-    if (!this.authService.userDetails()) {
-      this.authService.getCurrentUser().subscribe({
-        error: () => {
-          // Fallback handled gracefully in managerNameSignal
-        },
-      });
-    }
-
     this.loadDashboardMetrics();
+    this.loadTodayShifts();
+    this.loadNotifications();
+    this.loadEmployeeContext();
   }
 
   loadDashboardMetrics(): void {
-    this.isLoading.set(true);
-    this.errorMessage.set(null);
+    this.metricsLoading.set(true);
+    this.metricsError.set(null);
 
-    this.dashboardService.getDashboardMetrics().subscribe({
-      next: (data) => {
-        this.metrics.set(data);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.errorMessage.set('خطا در دریافت اطلاعات داشبورد. لطفاً دوباره تلاش کنید.');
-        this.isLoading.set(false);
-      },
-    });
+    this.dashboardService
+      .getDashboardMetrics()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.metrics.set(data);
+          this.metricsLoading.set(false);
+        },
+        error: () => {
+          this.metrics.set(null);
+          this.metricsError.set('دریافت آمار امروز انجام نشد. لطفاً دوباره تلاش کنید.');
+          this.metricsLoading.set(false);
+        },
+      });
   }
 
+  loadTodayShifts(): void {
+    this.shiftsLoading.set(true);
+    this.shiftsError.set(null);
+
+    this.shiftService
+      .getShifts()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.shiftDefinitions.set(data ?? []);
+          this.shiftsLoading.set(false);
+        },
+        error: () => {
+          this.shiftDefinitions.set([]);
+          this.shiftsError.set('دریافت برنامه شیفت‌های امروز انجام نشد.');
+          this.shiftsLoading.set(false);
+        },
+      });
+  }
+
+  loadNotifications(): void {
+    this.notificationsLoading.set(true);
+    this.notificationsError.set(null);
+
+    this.notificationsService
+      .getInbox()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (messages) => {
+          const sorted = [...(messages ?? [])].sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          this.notifications.set(sorted.slice(0, NOTIFICATION_PREVIEW_SIZE));
+          this.unreadNotificationsCount.set(
+            (messages ?? []).filter((message) => !message.isRead).length
+          );
+          this.notificationsLoading.set(false);
+        },
+        error: () => {
+          this.notifications.set([]);
+          this.unreadNotificationsCount.set(0);
+          this.notificationsError.set('دریافت اعلان‌ها انجام نشد.');
+          this.notificationsLoading.set(false);
+        },
+      });
+  }
+
+  /** Employee preview needs the manager's organization, which the auth profile carries. */
+  private loadEmployeeContext(): void {
+    if (this.authService.userDetails()) {
+      this.loadEmployeePreview();
+      return;
+    }
+
+    this.authService
+      .getCurrentUser()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.loadEmployeePreview(),
+        error: () => this.loadEmployeePreview(),
+      });
+  }
+
+  loadEmployeePreview(): void {
+    this.employeesLoading.set(true);
+    this.employeesError.set(null);
+
+    const today = toApiDate(new Date());
+    const organizationId = this.authService.userDetails()?.organizationId ?? undefined;
+
+    forkJoin({
+      employees: this.employeeService.getEmployees(),
+      attendance: this.attendanceService.getOrganizationAttendance({
+        organizationId,
+        startDate: today,
+        endDate: today,
+      }),
+      leaves: this.leaveRequestService.getAllLeaveRequests(),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ employees, attendance, leaves }) => {
+          this.employeeSource.set(employees ?? []);
+          this.attendanceSource.set(attendance ?? []);
+          this.leaveSource.set(leaves ?? []);
+          this.employeesLoading.set(false);
+        },
+        error: () => {
+          this.employeeSource.set([]);
+          this.attendanceSource.set([]);
+          this.leaveSource.set([]);
+          this.employeesError.set('دریافت وضعیت کارکنان انجام نشد. لطفاً دوباره تلاش کنید.');
+          this.employeesLoading.set(false);
+        },
+      });
+  }
+
+  notificationTime(createdAt: string): string {
+    return this.persianDateService.getRelativeTime(createdAt);
+  }
 }

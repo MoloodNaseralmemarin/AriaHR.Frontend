@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, of, tap } from 'rxjs';
-import { catchError, delay, map } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import { environment } from '../../../../environments/environment';
 import { SILENT_API_ERROR } from '../../../core/http/api-error.interceptor';
 import { MessagePriority, MessageType, PublicationStatus } from '../models/message-enums';
@@ -14,9 +14,7 @@ import {
   UpdateNotificationDto,
 } from '../models/notification.dto';
 import {
-  CreateMessagePayload,
   MessageRecipientStatus,
-  MessageReply,
   NotificationMessage,
   NotificationStatistics,
 } from '../models/notification.models';
@@ -36,17 +34,10 @@ export class NotificationService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/api/notifications`;
 
-  /** Local-only conversation cache used by the reply thread UI of other portals. */
-  private readonly _replies = signal<Record<string, MessageReply[]>>({});
-  /** Local-only messages created through the legacy in-portal composer. */
-  private readonly _localMessages = signal<NotificationMessage[]>([]);
-
   private readonly _unreadCount = signal<number>(0);
 
   /** Unread badge count for the authenticated user, always sourced from the API. */
   readonly unreadCount = this._unreadCount.asReadonly();
-
-  readonly messages = computed(() => this._localMessages());
 
   /**
    * Calls POST /api/notifications to create a real backend notification.
@@ -91,14 +82,6 @@ export class NotificationService {
         const items = this.normalizeNotificationListResponse(res);
         return items.map((dto) => this.mapDtoToNotificationMessage(dto));
       })
-    );
-  }
-
-  /** Retrieves a single message by id from the backend. */
-  getMessageById(id: string): Observable<NotificationMessage | null> {
-    return this.http.get<NotificationResponseDto>(`${this.apiUrl}/${id}`).pipe(
-      map((dto) => (dto ? this.mapDtoToNotificationMessage(dto) : null)),
-      catchError(() => of(null))
     );
   }
 
@@ -161,70 +144,6 @@ export class NotificationService {
         return { acknowledgedAt };
       })
     );
-  }
-
-  /**
-   * Legacy in-portal composer used by the Center Manager portal.
-   * Kept local because that workflow is outside the System Admin scope.
-   */
-  createMessage(payload: CreateMessagePayload, senderRole: string = 'CenterManager', senderName: string = 'کاربر جاری'): Observable<NotificationMessage> {
-    const nowIso = new Date().toISOString();
-    const newMsg: NotificationMessage = {
-      id: `msg-${Date.now()}`,
-      title: payload.title,
-      content: payload.content,
-      messageType: payload.messageType,
-      messagePriority: payload.messagePriority,
-      status: PublicationStatus.Published,
-      senderId: 'current-user',
-      senderName,
-      senderRole,
-      createdAt: nowIso,
-      publicationStart: payload.publicationStart,
-      expiration: payload.expiration,
-      isRead: true,
-      requiresAcknowledgment: payload.requiresAcknowledgment,
-      isAcknowledged: false,
-      recipientType: payload.recipientType,
-      recipientCount: payload.recipientIds.length || 1,
-      acknowledgedCount: 0,
-      readCount: 0,
-      unreadCount: payload.recipientIds.length || 1,
-    };
-
-    this._localMessages.update((list) => [newMsg, ...list]);
-    return of(newMsg).pipe(delay(150));
-  }
-
-  /** Submits a private thread reply (local conversation cache). */
-  replyToMessage(messageId: string, content: string, senderName: string = 'من'): Observable<MessageReply> {
-    const nowIso = new Date().toISOString();
-    const newReply: MessageReply = {
-      id: `rep-${Date.now()}`,
-      messageId,
-      senderId: 'current-user',
-      senderName,
-      senderRole: 'CurrentUser',
-      content,
-      createdAt: nowIso,
-      isSelf: true,
-    };
-
-    this._replies.update((map) => {
-      const existing = map[messageId] || [];
-      return {
-        ...map,
-        [messageId]: [...existing, newReply],
-      };
-    });
-
-    return of(newReply).pipe(delay(100));
-  }
-
-  /** Retrieves the local conversation thread for a message. */
-  getThread(messageId: string): Observable<MessageReply[]> {
-    const thread = this._replies()[messageId] || [];
-    return of(thread).pipe(delay(50));
   }
 
   /** Retrieves recipient read and acknowledgment status for sent messages. */

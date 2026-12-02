@@ -1,255 +1,326 @@
 <div class="space-y-6">
   <!-- Header -->
-  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <p class="text-lg font-bold text-slate-800">
-      سلام، {{ managerName }} 
-    </p>
+  <header class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <p class="text-lg font-bold text-slate-800">سلام، {{ managerName }}</p>
     <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
       <span class="inline-flex items-center gap-1.5">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/></svg>
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/></svg>
         {{ centerName }}
       </span>
       <span class="inline-flex items-center gap-1.5">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-        {{ persianDate }}
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <bdi>{{ persianDate }}</bdi>
       </span>
     </div>
-  </div>
+  </header>
 
-  <!-- Today's Overview Metrics -->
-  <section>
-    <h2 class="mb-3 text-sm font-semibold text-slate-500">نمای امروز</h2>
+  <!-- Today's overview -->
+  <section aria-labelledby="today-overview-heading">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h2 id="today-overview-heading" class="text-sm font-semibold text-slate-500">نمای امروز</h2>
+      <a
+        routerLink="/center-manager/attendance"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+      >
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15h8M8 19h5"/></svg>
+        مشاهده جزئیات حضور
+      </a>
+    </div>
 
-    <!-- Loading Skeleton State -->
-    <div *ngIf="isLoading()" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      <div *ngFor="let i of [1, 2, 3, 4, 5]" class="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-4">
-        <div class="flex items-center justify-between">
-          <div class="h-4 w-20 rounded bg-slate-200"></div>
-          <div class="h-9 w-9 rounded-xl bg-slate-200"></div>
-        </div>
-        <div class="mt-6 h-7 w-12 rounded bg-slate-200"></div>
+    @if (metricsLoading()) {
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <div class="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-4">
+            <div class="flex items-center justify-between">
+              <div class="h-4 w-20 rounded bg-slate-200"></div>
+              <div class="h-9 w-9 rounded-xl bg-slate-200"></div>
+            </div>
+            <div class="mt-6 h-7 w-12 rounded bg-slate-200"></div>
+          </div>
+        }
       </div>
-    </div>
-
-    <!-- Error State -->
-    <div *ngIf="!isLoading() && errorMessage()" class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2 text-sm font-medium">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-rose-600"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          <span>{{ errorMessage() }}</span>
+    } @else if (metricsError()) {
+      <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800" role="alert">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm font-medium">{{ metricsError() }}</p>
+          <button
+            type="button"
+            (click)="loadDashboardMetrics()"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-700"
+          >
+            تلاش مجدد
+          </button>
         </div>
-        <button
-          type="button"
-          (click)="loadDashboardMetrics()"
-          class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 transition-colors"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-          تلاش مجدد
-        </button>
       </div>
-    </div>
+    } @else if (metrics(); as data) {
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <app-summary-card label="تعداد کارکنان فعال" [value]="data.activeEmployeesCount" tone="default">
+          <svg icon aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </app-summary-card>
 
-    <!-- Metrics Cards Grid -->
-    <div *ngIf="!isLoading() && !errorMessage() && metrics()" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      <!-- 1. Active Employees Count -->
-      <app-summary-card label="تعداد کارکنان فعال" [value]="metrics()!.activeEmployeesCount | persianDigits" tone="default">
-        <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      </app-summary-card>
+        <app-summary-card label="حاضرین امروز" [value]="data.presentTodayCount" tone="success">
+          <svg icon aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </app-summary-card>
 
-      <!-- 2. Present Today Count -->
-      <app-summary-card label="حاضرین امروز" [value]="metrics()!.presentTodayCount | persianDigits" tone="success">
-        <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-      </app-summary-card>
+        <app-summary-card label="غایبین امروز" [value]="data.absentTodayCount" tone="danger">
+          <svg icon aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+        </app-summary-card>
 
-      <!-- 3. Absent Today Count -->
-      <app-summary-card label="غایبین امروز" [value]="metrics()!.absentTodayCount | persianDigits" tone="danger">
-        <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>
-      </app-summary-card>
+        <app-summary-card label="در مرخصی تأییدشده" [value]="data.approvedLeaveTodayCount" tone="info">
+          <svg icon aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
+        </app-summary-card>
 
-      <!-- 4. Approved Leave Today Count -->
-      <app-summary-card label="در مرخصی امروز" [value]="metrics()!.approvedLeaveTodayCount | persianDigits" tone="info">
-        <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
-      </app-summary-card>
-
-      <!-- 5. Late Arrivals Today Count -->
-      <app-summary-card label="تأخیرهای امروز" [value]="metrics()!.lateArrivalsTodayCount | persianDigits" tone="warning">
-        <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-      </app-summary-card>
-    </div>
+        <app-summary-card label="تأخیرهای امروز" [value]="data.lateArrivalsTodayCount" tone="warning">
+          <svg icon aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+        </app-summary-card>
+      </div>
+    }
   </section>
 
   <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
     <!-- Main column -->
     <div class="space-y-6 lg:col-span-2">
-      <!-- Today's Attendance -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="mb-4 flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-slate-700">وضعیت حضور امروز</h2>
+      <!-- Today's shifts -->
+      <section aria-labelledby="today-shifts-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <h2 id="today-shifts-heading" class="text-sm font-semibold text-slate-700">شیفت‌های امروز</h2>
+          <a routerLink="/center-manager/shifts" class="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+            مدیریت شیفت‌ها
+          </a>
         </div>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div class="rounded-xl bg-emerald-50 p-3 text-center">
-            <p class="text-lg font-bold text-emerald-700">{{ todayAttendance.present | persianDigits }}</p>
-            <p class="mt-0.5 text-xs text-emerald-700/80">حاضر</p>
+
+        @if (shiftsLoading()) {
+          <div class="space-y-2">
+            @for (i of [1, 2]; track i) {
+              <div class="h-16 animate-pulse rounded-xl border border-slate-100 bg-slate-50"></div>
+            }
           </div>
-          <div class="rounded-xl bg-amber-50 p-3 text-center">
-            <p class="text-lg font-bold text-amber-700">{{ todayAttendance.late | persianDigits }}</p>
-            <p class="mt-0.5 text-xs text-amber-700/80">تأخیر</p>
+        } @else if (shiftsError()) {
+          <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700" role="alert">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span>{{ shiftsError() }}</span>
+              <button type="button" (click)="loadTodayShifts()" class="font-semibold text-rose-700 hover:underline">تلاش مجدد</button>
+            </div>
           </div>
-          <div class="rounded-xl bg-rose-50 p-3 text-center">
-            <p class="text-lg font-bold text-rose-700">{{ todayAttendance.absent | persianDigits }}</p>
-            <p class="mt-0.5 text-xs text-rose-700/80">غایب</p>
+        } @else if (todayShifts().length === 0) {
+          <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center">
+            <p class="text-sm font-medium text-slate-700">امروز شیفتی برنامه‌ریزی نشده است.</p>
+            <p class="mt-1 text-xs text-slate-500">برای تعریف شیفت کاری مرکز به صفحه مدیریت شیفت‌ها بروید.</p>
+            <a routerLink="/center-manager/shifts" class="mt-3 inline-block text-xs font-semibold text-blue-600 hover:underline">
+              رفتن به مدیریت شیفت‌ها
+            </a>
           </div>
-          <div class="rounded-xl bg-sky-50 p-3 text-center">
-            <p class="text-lg font-bold text-sky-700">{{ todayAttendance.onLeave | persianDigits }}</p>
-            <p class="mt-0.5 text-xs text-sky-700/80">مرخصی</p>
-          </div>
-        </div>
-        <a
-          routerLink="/center-manager/attendance"
-          class="mt-4 flex w-full items-center justify-center rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
-        >
-          مشاهده جزئیات حضور
-        </a>
+        } @else {
+          <ul class="space-y-2.5">
+            @for (shift of todayShifts(); track shift.id) {
+              <li
+                class="rounded-xl border p-3.5"
+                [ngClass]="shift.status === 'inProgress'
+                  ? 'border-emerald-200 bg-emerald-50/40'
+                  : shift.status === 'next'
+                    ? 'border-sky-200 bg-sky-50/40'
+                    : 'border-slate-100 bg-slate-50/50'"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="truncate text-sm font-semibold text-slate-800">{{ shift.name }}</span>
+                    <app-status-badge
+                      [label]="shiftStatusMeta[shift.status].label"
+                      [tone]="shiftStatusMeta[shift.status].tone"
+                    ></app-status-badge>
+                  </div>
+                  <p class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600">
+                    <bdi dir="ltr">{{ shift.startTime }}</bdi>
+                    <span class="text-slate-300">تا</span>
+                    <bdi dir="ltr">{{ shift.endTime }}</bdi>
+                  </p>
+                </div>
+              </li>
+            }
+          </ul>
+
+          <p class="mt-3 flex items-start gap-1.5 text-[11px] leading-5 text-slate-400">
+            <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 shrink-0"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+            تخصیص پرسنل و آمار حضور به تفکیک شیفت هنوز از سرویس برنامه‌ریزی در دسترس نیست؛ بنابراین هیچ عددی برای هر شیفت نمایش داده نمی‌شود.
+          </p>
+        }
       </section>
 
-      <!-- Today's Shifts -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="mb-4 text-sm font-semibold text-slate-700">شیفت‌های امروز</h2>
-        <div class="space-y-3">
-          <div
-            *ngFor="let shift of todayShifts"
-            class="rounded-xl border border-slate-100 bg-slate-50/60 p-4"
-          >
+      <!-- Employee status preview -->
+      <section aria-labelledby="employee-status-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <h2 id="employee-status-heading" class="text-sm font-semibold text-slate-700">وضعیت کارکنان</h2>
+          @if (!employeesLoading() && !employeesError()) {
+            <span class="text-xs text-slate-400">{{ activeEmployeeCount() | persianDigits }} کارمند فعال</span>
+          }
+        </div>
+
+        @if (employeesLoading()) {
+          <div class="space-y-2">
+            @for (i of [1, 2, 3, 4, 5]; track i) {
+              <div class="h-11 animate-pulse rounded-xl bg-slate-100"></div>
+            }
+          </div>
+        } @else if (employeesError()) {
+          <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700" role="alert">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                <span>{{ shift.startTime | persianDigits }}</span>
-                <span class="h-px w-8 bg-slate-300"></span>
-                <span>{{ shift.endTime | persianDigits }}</span>
-              </div>
-              <app-status-badge
-                [label]="shiftStatusMap[shift.status].label"
-                [tone]="shiftStatusMap[shift.status].tone"
-              ></app-status-badge>
-            </div>
-            <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-              <span>{{ shift.plannedCount | persianDigits }} نفر برنامه‌ریزی شده</span>
-              <span *ngIf="shift.presentCount > 0">{{ shift.presentCount | persianDigits }} نفر حاضر</span>
+              <span>{{ employeesError() }}</span>
+              <button type="button" (click)="loadEmployeePreview()" class="font-semibold text-rose-700 hover:underline">تلاش مجدد</button>
             </div>
           </div>
-        </div>
+        } @else if (previewEmployeeRows().length === 0) {
+          <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center">
+            <p class="text-sm font-medium text-slate-700">کارمند فعالی برای مرکز ثبت نشده است.</p>
+            <a routerLink="/center-manager/employees/new" class="mt-3 inline-block text-xs font-semibold text-blue-600 hover:underline">
+              افزودن کارمند
+            </a>
+          </div>
+        } @else {
+          <ul class="space-y-1">
+            @for (employee of previewEmployeeRows(); track employee.id) {
+              <li class="flex items-center justify-between gap-3 rounded-xl px-1 py-2">
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700" aria-hidden="true">
+                    {{ employee.initials }}
+                  </span>
+                  <p class="truncate text-sm text-slate-700">{{ employee.fullName }}</p>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                  @if (employee.checkInTime) {
+                    <span class="text-[11px] text-slate-400">
+                      ورود <bdi dir="ltr">{{ employee.checkInTime | persianDigits }}</bdi>
+                    </span>
+                  }
+                  <app-status-badge [label]="employee.label" [tone]="employee.tone"></app-status-badge>
+                </div>
+              </li>
+            }
+          </ul>
+
+          <a
+            routerLink="/center-manager/employees"
+            class="mt-4 flex w-full items-center justify-center rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+          >
+            مشاهده همه کارکنان
+          </a>
+        }
       </section>
     </div>
 
     <!-- Side column -->
     <div class="space-y-6">
-      <!-- Action Required -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="mb-4 text-sm font-semibold text-slate-700">نیازمند بررسی</h2>
+      <!-- Action required -->
+      <section aria-labelledby="action-required-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 id="action-required-heading" class="mb-4 text-sm font-semibold text-slate-700">نیازمند بررسی</h2>
 
-        <!-- Skeleton Loader State -->
-        <div *ngIf="isLoading()" class="space-y-2">
-          <div *ngFor="let i of [1, 2, 3]" class="h-11 animate-pulse rounded-xl border border-slate-100 bg-slate-50"></div>
-        </div>
-
-        <!-- Action Items Rows -->
-        <div *ngIf="!isLoading()" class="space-y-2">
-          <!-- 1. Pending Leave Requests -->
-          <div class="flex w-full items-center justify-between rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3 text-start">
-            <span class="flex items-center gap-2.5">
-              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-700">
-                {{ (metrics()?.pendingLeaveRequestsCount ?? 0) | persianDigits }}
-              </span>
-              <span class="text-sm text-slate-700">درخواست مرخصی در انتظار تأیید</span>
-            </span>
-            <a
-              routerLink="/center-manager/leave-requests"
-              [queryParams]="{ status: 'pending' }"
-              class="shrink-0 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors"
-            >
-              بررسی
-            </a>
+        @if (metricsLoading()) {
+          <div class="space-y-2">
+            @for (i of [1, 2]; track i) {
+              <div class="h-11 animate-pulse rounded-xl border border-slate-100 bg-slate-50"></div>
+            }
           </div>
-
-          <!-- 2. Attendance Correction Requests -->
-          <div class="flex w-full items-center justify-between rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3 text-start">
-            <span class="flex items-center gap-2.5">
-              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-500">
-                {{ (metrics()?.pendingAttendanceCorrectionRequestsCount ?? 0) | persianDigits }}
-              </span>
-              <span class="text-sm text-slate-700">درخواست اصلاح حضور</span>
-            </span>
-            <span
-              title="این قابلیت هنوز در سامانه فعال نشده است."
-              class="inline-flex cursor-not-allowed items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-400"
-            >
-              غیرفعال
-            </span>
+        } @else if (metricsError()) {
+          <p class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+            آمار درخواست‌ها در دسترس نیست.
+          </p>
+        } @else if (!hasActionItems()) {
+          <div class="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4 text-center">
+            <p class="text-sm font-medium text-emerald-800">موردی نیازمند بررسی نیست.</p>
+            <p class="mt-1 text-xs text-emerald-700/80">همه درخواست‌های مرخصی بررسی شده‌اند.</p>
           </div>
+        } @else {
+          <div class="space-y-2">
+            @if (pendingLeaveRequestsCount() > 0) {
+              <a
+                routerLink="/center-manager/leave-requests"
+                [queryParams]="{ status: 'pending' }"
+                class="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3 transition-colors hover:bg-slate-100"
+              >
+                <span class="flex items-center gap-2.5">
+                  <span class="flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-700">
+                    {{ pendingLeaveRequestsCount() | persianDigits }}
+                  </span>
+                  <span class="text-sm text-slate-700">درخواست مرخصی در انتظار تأیید</span>
+                </span>
+                <span class="shrink-0 text-xs font-semibold text-blue-600">بررسی</span>
+              </a>
+            }
 
-          <!-- 3. Unapproved Shifts -->
-          <div class="flex w-full items-center justify-between rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3 text-start">
-            <span class="flex items-center gap-2.5">
-              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-500">
-                {{ (metrics()?.unapprovedShiftsCount ?? 0) | persianDigits }}
-              </span>
-              <span class="text-sm text-slate-700">شیفت بدون تأیید</span>
-            </span>
-            <span
-              title="این قابلیت هنوز در سامانه فعال نشده است."
-              class="inline-flex cursor-not-allowed items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-400"
-            >
-              غیرفعال
-            </span>
+            @if (unreadNotificationsCount() > 0) {
+              <a
+                routerLink="/center-manager/notifications"
+                class="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3 transition-colors hover:bg-slate-100"
+              >
+                <span class="flex items-center gap-2.5">
+                  <span class="flex h-7 w-7 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">
+                    {{ unreadNotificationsCount() | persianDigits }}
+                  </span>
+                  <span class="text-sm text-slate-700">پیام خوانده‌نشده</span>
+                </span>
+                <span class="shrink-0 text-xs font-semibold text-blue-600">مشاهده</span>
+              </a>
+            }
           </div>
-        </div>
-      </section>
-
-      <!-- Employee Status -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="mb-4 text-sm font-semibold text-slate-700">وضعیت کارکنان</h2>
-        <div class="space-y-2">
-          <div
-            *ngFor="let emp of employeePreview"
-            class="flex items-center justify-between gap-3 rounded-xl px-1 py-2"
-          >
-            <div class="flex min-w-0 items-center gap-2.5">
-              <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700">
-                {{ emp.avatarInitials }}
-              </div>
-              <p class="truncate text-sm text-slate-700">{{ emp.fullName }}</p>
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-              <span *ngIf="emp.checkInTime" class="text-xs text-slate-400">{{ emp.checkInTime | persianDigits }}</span>
-              <app-status-badge
-                [label]="attendanceStatusMap[emp.todayAttendance].label"
-                [tone]="attendanceStatusMap[emp.todayAttendance].tone"
-              ></app-status-badge>
-            </div>
-          </div>
-        </div>
-        <a
-          routerLink="/center-manager/employees"
-          class="mt-4 flex w-full items-center justify-center rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
-        >
-          مشاهده همه کارکنان
-        </a>
+        }
       </section>
 
       <!-- Notifications -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="mb-4 text-sm font-semibold text-slate-700">اعلان‌ها</h2>
-        <ul class="space-y-3">
-          <li *ngFor="let n of notifications" class="flex items-start gap-2.5 text-sm text-slate-600">
-            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>
-            <span>{{ n.text | persianDigits }}</span>
-          </li>
-        </ul>
-        <a
-          routerLink="/center-manager/notifications"
-          class="mt-4 flex w-full items-center justify-center rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
-        >
-          مشاهده همه
-        </a>
+      <section aria-labelledby="notifications-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <h2 id="notifications-heading" class="text-sm font-semibold text-slate-700">اعلان‌ها</h2>
+          @if (!notificationsLoading() && !notificationsError() && unreadNotificationsCount() > 0) {
+            <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
+              {{ unreadNotificationsCount() | persianDigits }} خوانده‌نشده
+            </span>
+          }
+        </div>
+
+        @if (notificationsLoading()) {
+          <div class="space-y-2">
+            @for (i of [1, 2, 3]; track i) {
+              <div class="h-10 animate-pulse rounded-xl bg-slate-100"></div>
+            }
+          </div>
+        } @else if (notificationsError()) {
+          <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700" role="alert">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span>{{ notificationsError() }}</span>
+              <button type="button" (click)="loadNotifications()" class="font-semibold text-rose-700 hover:underline">تلاش مجدد</button>
+            </div>
+          </div>
+        } @else if (notifications().length === 0) {
+          <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center">
+            <p class="text-sm font-medium text-slate-700">اعلانی وجود ندارد.</p>
+            <p class="mt-1 text-xs text-slate-500">پیام‌های جدید در این بخش نمایش داده می‌شوند.</p>
+          </div>
+        } @else {
+          <ul class="space-y-3">
+            @for (notification of notifications(); track notification.id) {
+              <li class="flex items-start gap-2.5">
+                <span
+                  class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
+                  [ngClass]="notification.isRead ? 'bg-slate-300' : 'bg-blue-500'"
+                  [attr.aria-label]="notification.isRead ? 'خوانده‌شده' : 'خوانده‌نشده'"
+                ></span>
+                <div class="min-w-0">
+                  <p class="text-sm leading-6" [ngClass]="notification.isRead ? 'text-slate-600' : 'font-semibold text-slate-800'">
+                    {{ notification.title }}
+                  </p>
+                  <p class="mt-0.5 text-[11px] text-slate-400">
+                    {{ notification.senderName }} · {{ notificationTime(notification.createdAt) }}
+                  </p>
+                </div>
+              </li>
+            }
+          </ul>
+
+          <a
+            routerLink="/center-manager/notifications"
+            class="mt-4 flex w-full items-center justify-center rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+          >
+            مشاهده همه اعلان‌ها
+          </a>
+        }
       </section>
     </div>
   </div>
