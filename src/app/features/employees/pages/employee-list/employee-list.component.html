@@ -20,8 +20,8 @@
   </app-page-header>
 
   <!-- Controls Section: Search & Filters -->
-  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div class="relative w-full sm:w-80">
+  <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="relative w-full lg:w-80">
       <input
         type="text"
         placeholder="جستجو بر اساس نام، کد پرسنلی، کد ملی..."
@@ -84,18 +84,19 @@
     <!-- Content Available -->
     <div *ngIf="filteredEmployees().length > 0" class="space-y-4">
       <!-- Desktop Table (hidden on mobile) -->
-      <div class="hidden md:block overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block">
+        <div class="overflow-x-auto">
         <table class="w-full text-right text-sm text-slate-700">
           <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
             <tr>
-              <th class="px-5 py-3.5">کد پرسنلی</th>
-              <th class="px-5 py-3.5">نام و نام خانوادگی</th>
-              <th class="px-5 py-3.5">شماره موبایل</th>
-              <th class="px-5 py-3.5">کد ملی</th>
-              <th class="px-5 py-3.5">جنسیت</th>
-              <th class="px-5 py-3.5">تاریخ استخدام</th>
-              <th class="px-5 py-3.5">وضعیت</th>
-              <th class="px-5 py-3.5 text-left">عملیات</th>
+              <th class="whitespace-nowrap px-4 py-3.5">کد پرسنلی</th>
+              <th class="whitespace-nowrap px-4 py-3.5">نام و نام خانوادگی</th>
+              <th class="whitespace-nowrap px-4 py-3.5">شماره موبایل</th>
+              <th class="whitespace-nowrap px-4 py-3.5">کد ملی</th>
+              <th class="whitespace-nowrap px-4 py-3.5">جنسیت</th>
+              <th class="whitespace-nowrap px-4 py-3.5">تاریخ استخدام</th>
+              <th class="whitespace-nowrap px-4 py-3.5">وضعیت</th>
+              <th class="whitespace-nowrap px-4 py-3.5 text-left">عملیات</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
@@ -104,31 +105,31 @@
               [appRowLink]="[basePath(), emp.id]"
               [rowLinkLabel]="'مشاهده جزئیات ' + getFullName(emp)"
             >
-              <td class="px-5 py-4 text-xs font-semibold text-slate-800">
+              <td class="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-800">
                 {{ emp.personnelCode | persianDigits }}
               </td>
-              <td class="px-5 py-4 font-medium text-slate-800">
+              <td class="px-4 py-4 font-medium text-slate-800">
                 {{ getFullName(emp) }}
               </td>
-              <td class="px-5 py-4 text-xs text-slate-600">
+              <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
                 {{ emp.phoneNumber | persianDigits }}
               </td>
-              <td class="px-5 py-4 text-xs text-slate-600">
+              <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
                 {{ emp.nationalCode | persianDigits }}
               </td>
-              <td class="px-5 py-4 text-xs text-slate-600">
+              <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
                 {{ getGenderLabel(emp.gender) }}
               </td>
-              <td class="px-5 py-4 text-xs text-slate-600">
+              <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
                 <bdi dir="ltr">{{ emp.hireDate | jalali }}</bdi>
               </td>
-              <td class="px-5 py-4">
+              <td class="px-4 py-4">
                 <app-status-badge
                   [tone]="emp.isActive ? 'success' : 'neutral'"
                   [label]="emp.isActive ? 'فعال' : 'غیرفعال'"
                 ></app-status-badge>
               </td>
-              <td class="px-5 py-4 text-left">
+              <td class="px-4 py-4 text-left">
                 <div class="flex items-center justify-end gap-2">
                   <a
                     [routerLink]="[basePath(), emp.id]"
@@ -165,10 +166,11 @@
             </tr>
           </tbody>
         </table>
+        </div>
       </div>
 
       <!-- Mobile Cards View (shown on small screens) -->
-      <div class="space-y-3 md:hidden">
+      <div class="space-y-3 xl:hidden">
         <div
           *ngFor="let emp of filteredEmployees()"
           [appRowLink]="[basePath(), emp.id]"

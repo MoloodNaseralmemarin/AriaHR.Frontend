@@ -10,8 +10,8 @@
     </a>
   </app-page-header>
 
-  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div class="relative w-full sm:w-80">
+  <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="relative w-full lg:w-80">
       <input
         type="text"
         placeholder="جستجوی نام مرکز، کد، مدیر یا شماره تماس..."
@@ -49,7 +49,7 @@
     <app-empty-state title="مرکزی با این مشخصات یافت نشد." description="عبارت دیگری را جستجو کرده یا فیلتر را تغییر دهید."></app-empty-state>
   } @else {
     <!-- Desktop Table View -->
-    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
+    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs xl:block">
       <div class="overflow-x-auto">
         <table class="w-full text-right text-sm text-slate-700">
           <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
@@ -108,7 +108,7 @@
     </div>
 
     <!-- Mobile Card Grid View -->
-    <div class="grid grid-cols-1 gap-3 md:hidden">
+    <div class="grid grid-cols-1 gap-3 xl:hidden">
       @for (center of filteredOrganizations(); track center.id) {
         <a
           [routerLink]="['/system-admin/centers', center.id]"
