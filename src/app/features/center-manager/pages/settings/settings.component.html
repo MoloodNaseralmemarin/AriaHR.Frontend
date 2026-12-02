@@ -97,8 +97,19 @@
           />
         </label>
 
+                <label class="block">
+          <span class="mb-1.5 block text-xs font-medium text-slate-500">روش ثبت تردد</span>
+          <select
+            [ngModel]="attendanceMethod()"
+            (ngModelChange)="attendanceMethod.set($event)"
+            class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          >
+            <option *ngFor="let opt of attendanceMethodOptions" [value]="opt.value">{{ opt.label }}</option>
+          </select>
+        </label>
+
         <label class="block">
-          <span class="mb-1.5 block text-xs font-medium text-slate-500">مهلت مجاز تأخیر (دقیقه)</span>
+          <span class="mb-1.5 block text-xs font-medium text-slate-500">مهلت مجاز تأخیر (دقیقه)</span>
           <input
             type="number"
             [ngModel]="attendanceGraceMinutes()"

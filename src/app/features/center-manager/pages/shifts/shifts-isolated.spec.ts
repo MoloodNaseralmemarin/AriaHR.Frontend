@@ -76,13 +76,14 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
   });
 
   it('toggleStatus() should deactivate an active shift', () => {
+    vi.spyOn(window, 'prompt').mockReturnValue('test reason');
     mockShiftService.deactivateShift.mockReturnValue(of({ ...dummyShifts[0], isActive: false }));
     const comp = createComponent();
     comp.shifts.set(dummyShifts);
 
     comp.toggleStatus(dummyShifts[0]);
 
-    expect(mockShiftService.deactivateShift).toHaveBeenCalledWith('shift-1');
+    expect(mockShiftService.deactivateShift).toHaveBeenCalledWith('shift-1', 'test reason');
     expect(comp.shifts().find((s) => s.id === 'shift-1')?.isActive).toBe(false);
   });
 

@@ -12,6 +12,7 @@ import { OrganizationListItemDto } from '../models/organization-list-item.dto';
 import { OrganizationResponseDto } from '../models/organization-response.dto';
 import { RecentOrganizationDto } from '../models/recent-organization.dto';
 import { UpdateCenterDto } from '../models/update-center.dto';
+import { AttendanceMethodResponseDto } from '../models/attendance-method.dto';
 
 /**
  * API service for the Organization module.
@@ -125,6 +126,30 @@ export class OrganizationService {
     return this.http.patch<OrganizationResponseDto>(
       `${this.apiUrl}/${organizationId}/status`,
       request
+    );
+  }
+
+  /**
+   * Gets the center-level attendance method.
+   * GET /api/organizations/{organizationId}/attendance-method
+   */
+  getAttendanceMethod(organizationId: string): Observable<AttendanceMethodResponseDto> {
+    return this.http.get<AttendanceMethodResponseDto>(
+      `${this.apiUrl}/${organizationId}/attendance-method`
+    );
+  }
+
+  /**
+   * Updates the center-level attendance method.
+   * PATCH /api/organizations/{organizationId}/attendance-method
+   */
+  updateAttendanceMethod(
+    organizationId: string,
+    attendanceMethod: number
+  ): Observable<AttendanceMethodResponseDto> {
+    return this.http.patch<AttendanceMethodResponseDto>(
+      `${this.apiUrl}/${organizationId}/attendance-method`,
+      { attendanceMethod }
     );
   }
 }

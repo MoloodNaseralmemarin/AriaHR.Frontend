@@ -18,7 +18,7 @@ describe('LeaveCategoryService (Isolated Unit Tests)', () => {
     patch: vi.fn(),
   };
 
-  const baseUrl = `${environment.apiUrl}/api/leave-categories`;
+  const baseUrl = `${environment.apiUrl}/api/requests/leave-categories`;
 
   const mockCategory: LeaveCategoryDto = {
     id: 'cat-1',
