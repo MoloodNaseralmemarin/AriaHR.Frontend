@@ -59,9 +59,18 @@ export class ShiftsComponent implements OnInit {
   toggleStatus(shift: ShiftDto): void {
     if (this.togglingId()) return;
 
+    let reason: string | undefined;
+    if (shift.isActive) {
+      const entered = window.prompt('دلیل غیرفعال‌سازی شیفت را وارد کنید:');
+      if (!entered || !entered.trim()) {
+        return;
+      }
+      reason = entered.trim();
+    }
+
     this.togglingId.set(shift.id);
     const action$ = shift.isActive
-      ? this.shiftService.deactivateShift(shift.id)
+      ? this.shiftService.deactivateShift(shift.id, reason)
       : this.shiftService.activateShift(shift.id);
 
     action$.subscribe({
@@ -78,32 +87,11 @@ export class ShiftsComponent implements OnInit {
           shift.isActive ? 'شیفت با موفقیت غیرفعال شد.' : 'شیفت با موفقیت فعال شد.'
         );
       },
-      error: () => {
+      error: (err) => {
         this.togglingId.set(null);
-        // Fallback using full update if specific endpoint is not supported by backend
-        const updateRequest = {
-          name: shift.name,
-          startTime: shift.startTime,
-          endTime: shift.endTime,
-          isActive: !shift.isActive,
-        };
-        this.shiftService.updateShift(shift.id, updateRequest).subscribe({
-          next: () => {
-            this.shifts.update((list) =>
-              list.map((item) =>
-                item.id === shift.id ? { ...item, isActive: !shift.isActive } : item
-              )
-            );
-            this.toastMessage.set(
-              shift.isActive ? 'شیفت با موفقیت غیرفعال شد.' : 'شیفت با موفقیت فعال شد.'
-            );
-          },
-          error: (err) => {
-            this.errorMessage.set(
-              err?.error?.message || 'خطا در تغییر وضعیت شیفت. لطفاً مجدداً تلاش نمایید.'
-            );
-          },
-        });
+        this.errorMessage.set(
+          err?.error?.message || 'خطا در تغییر وضعیت شیفت. لطفاً مجدداً تلاش نمایید.'
+        );
       },
     });
   }

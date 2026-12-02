@@ -16,6 +16,12 @@ export function formatTimeDigits(digits: string): string {
   if (clean.length <= 2) {
     return clean;
   }
+  // Insert the colon intelligently: only treat the first two digits as the hour
+  // when they form a plausible 00-23 hour. Otherwise the first digit is the
+  // hour, which avoids invalid intermediate values such as `80:0`.
+  if (clean.length === 3 && Number(clean.slice(0, 2)) > 23) {
+    return `${clean.slice(0, 1)}:${clean.slice(1)}`;
+  }
   return `${clean.slice(0, 2)}:${clean.slice(2)}`;
 }
 

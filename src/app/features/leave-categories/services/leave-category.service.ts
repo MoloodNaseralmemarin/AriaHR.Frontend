@@ -16,11 +16,11 @@ import { UpdateLeaveCategoryDto } from '../models/update-leave-category.dto';
 })
 export class LeaveCategoryService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = `${environment.apiUrl}/api/leave-categories`;
+  private readonly apiUrl = `${environment.apiUrl}/api/requests/leave-categories`;
 
   /** Retrieves all leave categories for the authenticated organization. */
   getAll(): Observable<LeaveCategoryDto[]> {
-    return this.http.get<LeaveCategoryDto[]>(`${environment.apiUrl}/api/requests/leave-categories`);
+    return this.http.get<LeaveCategoryDto[]>(this.apiUrl);
   }
 
   /** Retrieves a specific leave category by ID. */
