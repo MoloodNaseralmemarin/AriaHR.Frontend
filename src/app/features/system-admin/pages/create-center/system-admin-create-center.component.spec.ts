@@ -413,6 +413,44 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     expect(comp.errorMessage()).toBeNull();
   });
 
+  it('returns to Step 1 and reveals server validation errors for Step 1 fields', () => {
+    mockOrganizationService.createOrganization.mockReturnValue(
+      throwError(() => ({
+        status: 400,
+        error: {
+          title: 'One or more validation errors occurred.',
+          errors: {
+            Name: ['نام مرکز تکراری است.'],
+            Code: ['The field Code must be a string with a maximum length of 50.'],
+          },
+        },
+      }))
+    );
+
+    const comp = createComponent();
+    comp.form.patchValue({
+      centerName: 'کلینیک سلامت',
+      centerCode: 'C-101',
+      centerType: '1',
+      managerFirstName: 'مریم',
+      managerLastName: 'حسینی',
+      managerMobile: '09129876543',
+      managerEmail: 'manager@example.com',
+    });
+
+    comp.nextStep();
+    expect(comp.step()).toBe(2);
+
+    comp.onSubmit();
+
+    expect(comp.step()).toBe(1);
+    expect(comp.form.get('centerName')?.touched).toBe(true);
+    expect(comp.form.get('centerCode')?.touched).toBe(true);
+    expect(comp.form.get('centerName')?.getError('serverError')).toBe('نام مرکز تکراری است.');
+    expect(comp.form.get('centerCode')?.getError('serverError')).toBe('حداکثر ۵۰ کاراکتر مجاز است.');
+    expect(comp.errorMessage()).toBeNull();
+  });
+
   it('shows an unmapped backend failure once in the general error banner', () => {
     mockOrganizationService.createOrganization.mockReturnValue(
       throwError(() => ({
