@@ -220,6 +220,26 @@ export class SystemAdminCreateCenterComponent implements OnInit {
         error: (err) => {
           const { errors, general } = resolveCreateCenterFieldErrors(err);
           const unmatched = applyServerFieldErrors(this.form, errors);
+
+          // The API validates the complete DTO, including fields from Step 1.
+          // If the server rejects one of those fields after Step 2 was submitted,
+          // return to Step 1 so its field-level message is actually visible.
+          const hasStep1FieldError = this.step1ControlNames.some((name) => !!errors[name as keyof typeof errors]);
+          if (hasStep1FieldError) {
+            this.step.set(1);
+            for (const controlName of this.step1ControlNames) {
+              if (errors[controlName as keyof typeof errors]) {
+                this.form.get(controlName)?.markAsTouched();
+              }
+            }
+          }
+
+          for (const controlName of this.step2ControlNames) {
+            if (errors[controlName as keyof typeof errors]) {
+              this.form.get(controlName)?.markAsTouched();
+            }
+          }
+
           // Field-level messages are shown once, under their input. The banner
           // is reserved for errors this form cannot attach to a control.
           this.errorMessage.set(general ?? (unmatched[0] ?? null));
