@@ -2,7 +2,7 @@
 // Cache-first for static application assets (scripts, styles, fonts, images)
 // Network-only for API requests, authentication, and user data
 
-const CACHE_NAME = 'aria-hr-v2';
+const CACHE_NAME = 'aria-hr-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -45,6 +45,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
+
+  // 0. In development (localhost), never intercept or cache: let the dev server
+  //    (Vite) serve every chunk/file directly to avoid stale/corrupted chunks.
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    return;
+  }
 
   // 1. NEVER cache any API requests, authentication calls, or non-GET requests
   if (
