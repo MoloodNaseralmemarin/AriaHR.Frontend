@@ -13,6 +13,7 @@ import { LeaveCategoryDto } from '../../../leave-categories/models/leave-categor
 import { CreateLeaveRequestApiDto, LeaveRequestDto, LeaveType } from '../../models/leave-request.model';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { findLeaveConflict } from '../../utils/leave-conflict.validator';
+import { normalizeTimeValue } from '../../../../shared/utils/time-input.util';
 
 @Component({
   selector: 'app-leave-request-form',
@@ -353,6 +354,18 @@ export class LeaveRequestFormComponent implements OnInit {
       const gregStart = this.toGregorian(startDate);
       const gregEnd = this.toGregorian(endDate);
 
+      const startError = this.validateLeaveDate(gregStart, 'تاریخ شروع');
+      if (startError) {
+        this.formError.set(startError);
+        return;
+      }
+
+      const endError = this.validateLeaveDate(gregEnd, 'تاریخ پایان');
+      if (endError) {
+        this.formError.set(endError);
+        return;
+      }
+
       if (gregEnd < gregStart) {
         this.formError.set('تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد.');
         return;
@@ -367,8 +380,22 @@ export class LeaveRequestFormComponent implements OnInit {
         return;
       }
 
-      const [sH, sM] = startTime.split(':').map(Number);
-      const [eH, eM] = endTime.split(':').map(Number);
+      const gregDate = this.toGregorian(date);
+      const dateError = this.validateLeaveDate(gregDate, 'تاریخ');
+      if (dateError) {
+        this.formError.set(dateError);
+        return;
+      }
+
+      const normStart = normalizeTimeValue(startTime);
+      const normEnd = normalizeTimeValue(endTime);
+      if (!normStart || !normEnd) {
+        this.formError.set('ساعت وارد شده معتبر نیست. ساعت باید بین ۰۰ تا ۲۳ و دقیقه بین ۰۰ تا ۵۹ باشد.');
+        return;
+      }
+
+      const [sH, sM] = normStart.split(':').map(Number);
+      const [eH, eM] = normEnd.split(':').map(Number);
 
       if (eH * 60 + eM <= sH * 60 + sM) {
         this.formError.set('ساعت پایان باید بعد از ساعت شروع باشد.');
@@ -388,13 +415,16 @@ export class LeaveRequestFormComponent implements OnInit {
     const effectiveEndDate = type === 'daily' ? (formVal.endDate || formVal.startDate) : formVal.date;
     const gregEndDate = this.toGregorian(effectiveEndDate);
 
+    const normalizedStartTime = type === 'hourly' && formVal.startTime ? normalizeTimeValue(formVal.startTime) : null;
+    const normalizedEndTime = type === 'hourly' && formVal.endTime ? normalizeTimeValue(formVal.endTime) : null;
+
     const apiDto: CreateLeaveRequestApiDto = {
       leaveType: type === 'daily' ? 2 : 1,
       leaveCategoryId: formVal.leaveCategoryId,
       startDate: gregStartDate,
       endDate: gregEndDate,
-      startTime: type === 'hourly' && formVal.startTime ? formVal.startTime : null,
-      endTime: type === 'hourly' && formVal.endTime ? formVal.endTime : null,
+      startTime: normalizedStartTime,
+      endTime: normalizedEndTime,
       reason: formVal.reason?.trim() ? formVal.reason.trim() : null,
     };
 
@@ -411,6 +441,60 @@ export class LeaveRequestFormComponent implements OnInit {
         this.handleApiError(err);
       },
     });
+  }
+
+  private validateLeaveDate(gregDate: string | null | undefined, label: string): string | null {
+    if (!gregDate) {
+      return `لطفاً ${label} را وارد کنید.`;
+    }
+
+    const trimmed = String(gregDate).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return `فرمت ${label} معتبر نمی‌باشد.`;
+    }
+
+    const selected = new Date(trimmed + 'T00:00:00');
+    if (isNaN(selected.getTime())) {
+      return `فرمت ${label} معتبر نمی‌باشد.`;
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (selected < today) {
+      return 'امکان ثبت مرخصی برای تاریخ‌های گذشته وجود ندارد.';
+    }
+
+    let jalaliYear = NaN;
+    try {
+      const jalaliStr = this.persianDateService.toJalaliString(trimmed, 'ascii', 'YYYY-MM-DD');
+      const firstPart = String(jalaliStr || '').split('/')[0] || String(jalaliStr || '').split('-')[0];
+      jalaliYear = parseInt(firstPart, 10);
+    } catch {
+      jalaliYear = NaN;
+    }
+
+    const currentYear = this.getCurrentJalaliYear();
+    if (!isNaN(jalaliYear) && !isNaN(currentYear) && jalaliYear !== currentYear) {
+      return 'امکان ثبت مرخصی خارج از سال جاری وجود ندارد.';
+    }
+
+    return null;
+  }
+
+  private getCurrentJalaliYear(): number {
+    const today = new Date();
+    const g = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    try {
+      const jalaliStr = this.persianDateService.toJalaliString(g, 'ascii', 'YYYY-MM-DD');
+      const firstPart = String(jalaliStr || '').split('/')[0] || String(jalaliStr || '').split('-')[0];
+      const year = parseInt(firstPart, 10);
+      if (!isNaN(year)) {
+        return year;
+      }
+    } catch {
+      // fall through
+    }
+    return today.getFullYear();
   }
 
   private toGregorian(dateVal: string | null | undefined): string {

@@ -70,6 +70,7 @@ export class LeaveRequestsListComponent implements OnInit {
   readonly showToast = signal<boolean>(false);
   readonly toastMessage = signal<string>('');
   readonly toastTone = signal<ToastTone>('info');
+  readonly cancellingId = signal<string | null>(null);
 
   ngOnInit(): void {
     this.loadData();
@@ -128,6 +129,45 @@ export class LeaveRequestsListComponent implements OnInit {
     setTimeout(() => this.selectedRequest.set(null), 200);
   }
 
+  cancelRequest(req: LeaveRequestDto): void {
+    if (!req || req.status !== 'pending') {
+      return;
+    }
+
+    const confirmed = window.confirm('آیا از لغو این درخواست اطمینان دارید؟');
+    if (!confirmed) {
+      return;
+    }
+
+    this.cancellingId.set(req.id);
+    this.leaveRequestService.cancelLeaveRequest(req.id).subscribe({
+      next: () => {
+        this.requests.update((list) =>
+          list.map((item) =>
+            item.id === req.id ? { ...item, status: 'cancelled' as LeaveRequestStatus } : item
+          )
+        );
+        this.computeSummaryFromList(this.requests());
+        if (this.selectedRequest()?.id === req.id) {
+          this.selectedRequest.set({ ...this.selectedRequest()!, status: 'cancelled' });
+        }
+        this.cancellingId.set(null);
+        this.triggerToast('درخواست مرخصی با موفقیت لغو شد.', 'success');
+      },
+      error: () => {
+        this.cancellingId.set(null);
+        this.triggerToast('لغو درخواست انجام نشد. لطفاً مجدداً تلاش کنید.', 'error');
+      },
+    });
+  }
+
+  private triggerToast(message: string, tone: ToastTone): void {
+    this.toastMessage.set(message);
+    this.toastTone.set(tone);
+    this.showToast.set(true);
+    setTimeout(() => this.showToast.set(false), 3000);
+  }
+
   /**
    * Safe check to filter out invalid dates like '0001-01-01' or empty values.
    */
@@ -139,9 +179,9 @@ export class LeaveRequestsListComponent implements OnInit {
   getDisplayDate(req: LeaveRequestDto): string {
     if (req.leaveType === 'daily') {
       if (this.isInvalidDate(req.startDate)) return 'تعیین نشده';
-      const start = this.persianDateService.toJalaliString(req.startDate);
+      const start = this.persianDateService.toJalaliString(req.startDate, 'persian');
       if (this.isInvalidDate(req.endDate)) return start || 'تعیین نشده';
-      const end = this.persianDateService.toJalaliString(req.endDate);
+      const end = this.persianDateService.toJalaliString(req.endDate, 'persian');
 
       if (start && end && start !== end) {
         return `${start} تا ${end}`;
@@ -150,11 +190,11 @@ export class LeaveRequestsListComponent implements OnInit {
     } else {
       if (this.isInvalidDate(req.date)) {
         if (!this.isInvalidDate(req.startDate)) {
-          return this.persianDateService.toJalaliString(req.startDate) || 'تعیین نشده';
+          return this.persianDateService.toJalaliString(req.startDate, 'persian') || 'تعیین نشده';
         }
         return 'تعیین نشده';
       }
-      return this.persianDateService.toJalaliString(req.date) || 'تعیین نشده';
+      return this.persianDateService.toJalaliString(req.date, 'persian') || 'تعیین نشده';
     }
   }
 
