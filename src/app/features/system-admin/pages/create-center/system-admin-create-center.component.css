@@ -131,3 +131,72 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* Attendance authentication method (center-level) */
+.attendance-method {
+  margin: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.attendance-method.invalid {
+  border-color: #ef4444;
+}
+.attendance-method legend {
+  padding: 0 6px;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+}
+.attendance-method .hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.attendance-method .options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.attendance-method .option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: white;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.attendance-method .option.selected {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+.attendance-method .option input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: #2563eb;
+  padding: 0;
+}
+.attendance-method .option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.attendance-method .option-title {
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 700;
+}
+.attendance-method .option-description {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.8;
+}

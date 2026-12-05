@@ -5,6 +5,8 @@ import { of, throwError } from 'rxjs';
 
 import { EmployeeAttendanceComponent } from './employee-attendance.component';
 import { AttendanceService } from '../../services/attendance.service';
+import { OrganizationService } from '../../../organizations/services/organization.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
 import {
   AttendanceRecordDto,
@@ -18,9 +20,8 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     getMyAttendanceHistory: ReturnType<typeof vi.fn>;
     scanAttendance: ReturnType<typeof vi.fn>;
   };
-  let mockPersianDateService: {
-    getTodayFormatted: ReturnType<typeof vi.fn>;
-  };
+  let mockOrganizationService: { getAttendanceMethod: ReturnType<typeof vi.fn> };
+  let mockPersianDateService: { getTodayFormatted: ReturnType<typeof vi.fn> };
 
   const openRecord: AttendanceRecordDto = {
     id: 'att-1',
@@ -33,10 +34,49 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     createdAtUtc: new Date().toISOString(),
   };
 
+  const successResponse: AttendanceScanResponseDto = {
+    success: true,
+    code: 'ATTENDANCE_REGISTERED',
+    message: 'حضور شما با موفقیت ثبت شد',
+    data: {
+      attendanceAction: 'CheckIn',
+      workLocationName: 'بیمارستان سینا',
+      isReplay: false,
+    },
+  };
+
+  /** Installs a geolocation implementation on `navigator`. */
+  function mockGeolocation(
+    implementation: (
+      success: PositionCallback,
+      error: PositionErrorCallback
+    ) => void
+  ): void {
+    Object.defineProperty(global.navigator, 'geolocation', {
+      value: { getCurrentPosition: vi.fn(implementation) },
+      configurable: true,
+      writable: true,
+    });
+  }
+
+  function mockValidReading(): void {
+    mockGeolocation((success) => {
+      success({
+        coords: { latitude: 35.6892, longitude: 51.389, accuracy: 12.34 },
+        timestamp: 1763281800000,
+      } as unknown as GeolocationPosition);
+    });
+  }
+
   function createComponent(): EmployeeAttendanceComponent {
     const injector = Injector.create({
       providers: [
         { provide: AttendanceService, useValue: mockAttendanceService },
+        { provide: OrganizationService, useValue: mockOrganizationService },
+        {
+          provide: AuthService,
+          useValue: { userDetails: () => ({ organizationId: 'org-1' }) },
+        },
         { provide: PersianDateService, useValue: mockPersianDateService },
         {
           provide: DestroyRef,
@@ -59,6 +99,13 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
       scanAttendance: vi.fn(),
     };
 
+    mockOrganizationService = {
+      // `Both` (legacy) = GPS + QR Code center.
+      getAttendanceMethod: vi.fn().mockReturnValue(
+        of({ organizationId: 'org-1', attendanceMethod: 'Both' })
+      ),
+    };
+
     mockPersianDateService = {
       getTodayFormatted: vi.fn().mockReturnValue('چهارشنبه، ۲۳ مهر ۱۴۰۵'),
     };
@@ -66,7 +113,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     component = createComponent();
   });
 
-  it('should load the current record and history on init', () => {
+  it('should load the current record, history and center attendance method on init', () => {
     mockAttendanceService.getCurrentAttendance.mockReturnValue(of(openRecord));
     mockAttendanceService.getMyAttendanceHistory.mockReturnValue(of([openRecord]));
 
@@ -74,8 +121,11 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
 
     expect(mockAttendanceService.getCurrentAttendance).toHaveBeenCalled();
     expect(mockAttendanceService.getMyAttendanceHistory).toHaveBeenCalled();
+    expect(mockOrganizationService.getAttendanceMethod).toHaveBeenCalledWith('org-1');
     expect(component.currentRecord()).toEqual(openRecord);
     expect(component.isCheckedIn()).toBe(true);
+    expect(component.authMethod()).toBe('GPS_AND_QR');
+    expect(component.requiresQrCode()).toBe(true);
     expect(component.viewState()).toBe('ready');
   });
 
@@ -87,97 +137,197 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     expect(component.nextActionLabel()).toBe('ثبت خروج');
   });
 
-  it('should set state to scanner on onStartScan', () => {
-    component.onStartScan();
+  it('GPS_ONLY: should go straight to confirmation and never open the scanner', () => {
+    mockOrganizationService.getAttendanceMethod.mockReturnValue(
+      of({ organizationId: 'org-1', attendanceMethod: 'GpsOnly' })
+    );
+    mockValidReading();
 
-    expect(component.viewState()).toBe('scanner');
-    expect(component.errorMessage()).toBeNull();
-  });
-
-  it('should handle scanner error and set error state', () => {
-    component.onScannerError('دسترسی به دوربین فعال نیست.');
-
-    expect(component.viewState()).toBe('error');
-    expect(component.errorMessage()).toBe('دسترسی به دوربین فعال نیست.');
-  });
-
-  it('should reset state to ready on onScannerCancel', () => {
-    component.onStartScan();
-    component.onScannerCancel();
-
-    expect(component.viewState()).toBe('ready');
-  });
-
-  it('should set error state when geolocation is denied', () => {
-    component.onQrScanned('sample-qr-token');
-
-    const mockGeolocation = {
-      getCurrentPosition: vi.fn((_success, error) => {
-        error({ code: 1, PERMISSION_DENIED: 1 });
-      }),
-    };
-
-    Object.defineProperty(global.navigator, 'geolocation', {
-      value: mockGeolocation,
-      configurable: true,
-      writable: true,
-    });
-
-    component.onQrScanned('sample-qr-token');
-
-    expect(component.viewState()).toBe('error');
-    expect(component.errorMessage()).toContain('دسترسی به موقعیت مکانی فعال نیست');
-  });
-
-  it('should submit the scan with GPS accuracy, timestamp and action', () => {
-    const response: AttendanceScanResponseDto = {
-      success: true,
-      code: 'ATTENDANCE_REGISTERED',
-      message: 'حضور شما با موفقیت ثبت شد',
-      data: {
-        attendanceAction: 'CheckIn',
-        workLocationName: 'بیمارستان سینا',
-        isReplay: false,
-      },
-    };
-
-    mockAttendanceService.scanAttendance.mockReturnValue(of(response));
-
-    const mockGeolocation = {
-      getCurrentPosition: vi.fn((success) => {
-        success({
-          coords: { latitude: 35.6892, longitude: 51.389, accuracy: 12.34 },
-          timestamp: 1763281800000,
-        });
-      }),
-    };
-
-    Object.defineProperty(global.navigator, 'geolocation', {
-      value: mockGeolocation,
-      configurable: true,
-      writable: true,
-    });
+    component.ngOnInit();
+    expect(component.requiresQrCode()).toBe(false);
 
     component.onStartScan();
-    component.onQrScanned('sample-qr-token');
 
+    expect(component.gpsVerified()).toBe(true);
     expect(component.viewState()).toBe('confirming');
+    // The camera is only reachable through the `scanner` state.
+    expect(component.viewState()).not.toBe('scanner');
+  });
 
+  it('GPS_ONLY: should submit without a QR token', () => {
+    mockOrganizationService.getAttendanceMethod.mockReturnValue(
+      of({ organizationId: 'org-1', attendanceMethod: 'GpsOnly' })
+    );
+    mockAttendanceService.scanAttendance.mockReturnValue(of(successResponse));
+    mockValidReading();
+
+    component.ngOnInit();
+    component.onStartScan();
     component.onConfirmAttendance();
 
     expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(1);
 
     const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
-    expect(payload.qrCodeToken).toBe('sample-qr-token');
+    expect(payload.qrCodeToken).toBeUndefined();
     expect(payload.latitude).toBe(35.6892);
     expect(payload.longitude).toBe(51.389);
     expect(payload.gpsAccuracyInMeters).toBe(12.3);
     expect(payload.locationTimestampUtc).toBe(new Date(1763281800000).toISOString());
     expect(payload.attendanceAction).toBe('CheckIn');
     expect(typeof payload.idempotencyKey).toBe('string');
-
     expect(component.viewState()).toBe('success');
-    expect(component.lastResult()).toEqual(response);
+  });
+
+  it('GPS_AND_QR: should open the scanner only after a valid GPS reading', () => {
+    mockValidReading();
+
+    component.ngOnInit();
+    component.onStartScan();
+
+    expect(component.gpsVerified()).toBe(true);
+    expect(component.viewState()).toBe('scanner');
+
+    component.onQrScanned('sample-qr-token');
+
+    expect(component.viewState()).toBe('confirming');
+    expect(mockAttendanceService.scanAttendance).not.toHaveBeenCalled();
+  });
+
+  it('GPS_AND_QR: should reject a QR token that arrives before GPS validation', () => {
+    component.ngOnInit();
+
+    component.onQrScanned('sample-qr-token');
+
+    expect(component.viewState()).toBe('ready');
+    expect((component as unknown as { scannedQrToken: string | null }).scannedQrToken).toBeNull();
+  });
+
+  it('GPS_AND_QR: should submit GPS data together with the scanned QR token', () => {
+    mockAttendanceService.scanAttendance.mockReturnValue(of(successResponse));
+    mockValidReading();
+
+    component.ngOnInit();
+    component.onStartScan();
+    component.onQrScanned('sample-qr-token');
+    component.onConfirmAttendance();
+
+    const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
+    expect(payload.qrCodeToken).toBe('sample-qr-token');
+    expect(payload.gpsAccuracyInMeters).toBe(12.3);
+    expect(payload.attendanceAction).toBe('CheckIn');
+    expect(component.viewState()).toBe('success');
+    expect(component.lastResult()).toEqual(successResponse);
+  });
+
+  it('GPS_AND_QR: should refuse to submit without a QR token', () => {
+    mockValidReading();
+
+    component.ngOnInit();
+    component.onStartScan();
+
+    (component as unknown as { submitAttendance: (p: unknown) => void }).submitAttendance({
+      coords: { latitude: 35.6, longitude: 51.3, accuracy: 10 },
+      timestamp: Date.now(),
+    });
+
+    expect(mockAttendanceService.scanAttendance).not.toHaveBeenCalled();
+    expect(component.viewState()).toBe('error');
+    expect(component.errorMessage()).toContain('کد QR');
+  });
+
+  it('GPS_AND_QR: check-out must follow the same authentication rules', () => {
+    mockAttendanceService.getCurrentAttendance.mockReturnValue(of(openRecord));
+    mockAttendanceService.scanAttendance.mockReturnValue(of(successResponse));
+    mockValidReading();
+
+    component.ngOnInit();
+    component.onStartScan();
+
+    expect(component.viewState()).toBe('scanner');
+
+    component.onQrScanned('checkout-token');
+    component.onConfirmAttendance();
+
+    const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
+    expect(payload.attendanceAction).toBe('CheckOut');
+    expect(payload.qrCodeToken).toBe('checkout-token');
+    expect(payload.latitude).toBe(35.6892);
+  });
+
+  it('should fail closed to GPS_AND_QR when the center method cannot be read', () => {
+    mockOrganizationService.getAttendanceMethod.mockReturnValue(
+      throwError(() => ({ status: 403, error: null }))
+    );
+    mockValidReading();
+
+    component.ngOnInit();
+
+    expect(component.authMethod()).toBe('GPS_AND_QR');
+    expect(component.requiresQrCode()).toBe(true);
+
+    component.onStartScan();
+    expect(component.viewState()).toBe('scanner');
+  });
+
+  it('should set error state when geolocation is denied', () => {
+    mockGeolocation((_success, error) => {
+      error({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError);
+    });
+
+    component.ngOnInit();
+    component.onStartScan();
+
+    expect(component.viewState()).toBe('error');
+    expect(component.errorMessage()).toContain('دسترسی به موقعیت مکانی فعال نیست');
+  });
+
+  it('should report an unavailable GPS position', () => {
+    mockGeolocation((_success, error) => {
+      error({ code: 2, POSITION_UNAVAILABLE: 2 } as GeolocationPositionError);
+    });
+
+    component.ngOnInit();
+    component.onStartScan();
+
+    expect(component.viewState()).toBe('error');
+    expect(component.errorMessage()).toContain('GPS');
+  });
+
+  it('should handle scanner errors and cancellation', () => {
+    component.onScannerError('دسترسی به دوربین فعال نیست.');
+
+    expect(component.viewState()).toBe('error');
+    expect(component.errorMessage()).toBe('دسترسی به دوربین فعال نیست.');
+
+    component.onScannerCancel();
+    expect(component.viewState()).toBe('ready');
+  });
+
+  it('should cancel confirmation and clear the GPS validation', () => {
+    mockValidReading();
+
+    component.ngOnInit();
+    component.onStartScan();
+    expect(component.gpsVerified()).toBe(true);
+
+    component.onCancelConfirmation();
+
+    expect(component.viewState()).toBe('ready');
+    expect(component.pendingPosition).toBeNull();
+    expect(component.gpsVerified()).toBe(false);
+  });
+
+  it('should prevent duplicate submission while confirming', () => {
+    mockAttendanceService.scanAttendance.mockReturnValue(of(successResponse));
+    mockValidReading();
+
+    component.ngOnInit();
+    component.onStartScan();
+    component.onQrScanned('qr-token');
+    component.onConfirmAttendance();
+    component.onConfirmAttendance();
+
+    expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(1);
   });
 
   it('should map the QR_CODE_EXPIRED backend code to a Persian message', () => {
@@ -191,14 +341,12 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
         },
       }))
     );
+    mockValidReading();
 
-    (component as unknown as { scannedQrToken: string | null }).scannedQrToken = 'qr-token';
+    component.ngOnInit();
     component.onStartScan();
-    (component as unknown as { scannedQrToken: string | null }).scannedQrToken = 'qr-token';
-    (component as unknown as { submitAttendance: (p: unknown) => void }).submitAttendance({
-      coords: { latitude: 35.6, longitude: 51.3, accuracy: 10 },
-      timestamp: Date.now(),
-    });
+    component.onQrScanned('qr-token');
+    component.onConfirmAttendance();
 
     expect(component.viewState()).toBe('error');
     expect(component.errorMessage()).toBe(
@@ -206,66 +354,28 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     );
   });
 
-  it('should enter confirming state after a valid scan and location', () => {
-    const mockGeolocation = {
-      getCurrentPosition: vi.fn((success) => {
-        success({ coords: { latitude: 35.6, longitude: 51.3, accuracy: 10 }, timestamp: Date.now() });
-      }),
-    };
-    Object.defineProperty(global.navigator, 'geolocation', { value: mockGeolocation, configurable: true, writable: true });
+  it('should map a QR code that belongs to another center', () => {
+    mockAttendanceService.scanAttendance.mockReturnValue(
+      throwError(() => ({
+        status: 400,
+        error: {
+          success: false,
+          code: 'EMPLOYEE_NOT_AUTHORIZED',
+          message: 'forbidden',
+        },
+      }))
+    );
+    mockValidReading();
 
+    component.ngOnInit();
     component.onStartScan();
-    component.onQrScanned('qr-token');
-
-    expect(component.viewState()).toBe('confirming');
-    expect(mockAttendanceService.scanAttendance).not.toHaveBeenCalled();
-  });
-
-  it('should cancel confirmation and return to ready', () => {
-    const mockGeolocation = {
-      getCurrentPosition: vi.fn((success) => {
-        success({ coords: { latitude: 35.6, longitude: 51.3, accuracy: 10 }, timestamp: Date.now() });
-      }),
-    };
-    Object.defineProperty(global.navigator, 'geolocation', { value: mockGeolocation, configurable: true, writable: true });
-
-    component.onStartScan();
-    component.onQrScanned('qr-token');
-    component.onCancelConfirmation();
-
-    expect(component.viewState()).toBe('ready');
-    expect(component.pendingPosition).toBeNull();
-  });
-
-  it('should reject invalid QR token', () => {
-    component.onStartScan();
-    component.onQrScanned('   ');
-
-    expect(component.viewState()).not.toBe('confirming');
-  });
-
-  it('should prevent duplicate submission when confirming', () => {
-    const response: AttendanceScanResponseDto = {
-      success: true,
-      code: 'ATTENDANCE_REGISTERED',
-      message: 'ok',
-      data: { attendanceAction: 'CheckIn', isReplay: false },
-    };
-    mockAttendanceService.scanAttendance.mockReturnValue(of(response));
-
-    const mockGeolocation = {
-      getCurrentPosition: vi.fn((success) => {
-        success({ coords: { latitude: 35.6, longitude: 51.3, accuracy: 10 }, timestamp: Date.now() });
-      }),
-    };
-    Object.defineProperty(global.navigator, 'geolocation', { value: mockGeolocation, configurable: true, writable: true });
-
-    component.onStartScan();
-    component.onQrScanned('qr-token');
-    component.onConfirmAttendance();
+    component.onQrScanned('other-center-token');
     component.onConfirmAttendance();
 
-    expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(1);
+    expect(component.viewState()).toBe('error');
+    expect(component.errorMessage()).toBe(
+      'شما مجاز به ثبت تردد در این محل کار نیستید.'
+    );
   });
 
   it('should show the approved-leave restriction message', () => {
@@ -279,15 +389,16 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
         },
       }))
     );
+    mockValidReading();
 
+    component.ngOnInit();
     component.onStartScan();
-    (component as unknown as { scannedQrToken: string | null }).scannedQrToken = 'qr-token';
-    (component as unknown as { submitAttendance: (p: unknown) => void }).submitAttendance({
-      coords: { latitude: 35.6, longitude: 51.3, accuracy: 10 },
-      timestamp: Date.now(),
-    });
+    component.onQrScanned('qr-token');
+    component.onConfirmAttendance();
 
     expect(component.viewState()).toBe('error');
-    expect(component.errorMessage()).toBe('امکان ثبت تردد در بازه مرخصی تأییدشده وجود ندارد.');
+    expect(component.errorMessage()).toBe(
+      'امکان ثبت تردد در بازه مرخصی تأییدشده وجود ندارد.'
+    );
   });
 });

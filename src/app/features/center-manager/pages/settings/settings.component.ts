@@ -13,6 +13,8 @@ import { OrganizationService } from '../../../organizations/services/organizatio
 import {
   AttendanceMethod,
   ATTENDANCE_METHOD_OPTIONS,
+  CenterAttendanceMethod,
+  toCenterAttendanceMethod,
 } from '../../../organizations/models/attendance-method.dto';
 
 /**
@@ -76,11 +78,18 @@ export class SettingsComponent implements OnInit {
     });
   }
 
-  private toMethod(value: AttendanceMethod | number | undefined): AttendanceMethod | null {
+  private toMethod(
+    value: AttendanceMethod | CenterAttendanceMethod | number | undefined
+  ): AttendanceMethod | null {
     if (value === 'QrCodeOnly' || value === 'GpsOnly' || value === 'Both') return value;
     if (value === 0) return 'QrCodeOnly';
     if (value === 1) return 'GpsOnly';
     if (value === 2) return 'Both';
+
+    // Center-level enum names returned by newer backend versions.
+    const centerMethod = toCenterAttendanceMethod(value);
+    if (centerMethod === 'GPS_ONLY') return 'GpsOnly';
+    if (centerMethod === 'GPS_AND_QR') return 'Both';
     return null;
   }
 

@@ -1,8 +1,18 @@
 <div class="space-y-5 pb-8">
-  <!-- Header Title & Date -->
-  <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm text-center">
+  <!-- Header Title, Date & Configured Method -->
+  <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm text-center space-y-2">
     <h1 class="text-xl font-bold text-slate-800">ثبت حضور و غیاب</h1>
     <p class="text-xs text-slate-500 mt-1 font-medium">{{ todayJalaliDate() }}</p>
+
+    <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+        روش اعتبارسنجی مرکز:
+        <span class="text-slate-800">{{ authMethodLabel() }}</span>
+      </span>
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+        {{ stepLabel() }}
+      </span>
+    </div>
   </div>
 
   <!-- Loading State -->
@@ -16,8 +26,11 @@
     </div>
   }
 
-  <!-- QR Scanner View State -->
-  @if (viewState() === 'scanner') {
+  <!-- QR Scanner View State — only reachable for GPS + QR centers, after GPS -->
+  @if (viewState() === 'scanner' && requiresQrCode()) {
+    <div class="bg-blue-50 border border-blue-200 text-blue-800 rounded-2xl p-3 text-xs font-medium">
+      موقعیت مکانی شما تأیید شد. اکنون کد QR محل کار را اسکن کنید.
+    </div>
     <app-qr-scanner
       (scanSuccess)="onQrScanned($event)"
       (scanError)="onScannerError($event)"
@@ -36,6 +49,9 @@
       </div>
       <h3 class="text-base font-bold text-slate-800">در حال بررسی موقعیت شما...</h3>
       <p class="text-xs text-slate-500">لطفاً موقعیت مکانی (GPS) خود را فعال نگه دارید.</p>
+      @if (requiresQrCode()) {
+        <p class="text-[11px] text-slate-400">پس از تأیید موقعیت مکانی، امکان اسکن کد QR فراهم می‌شود.</p>
+      }
     </div>
   }
 
@@ -65,14 +81,27 @@
             <span class="text-slate-500">طول جغرافیایی موقعیت شما</span>
             <span class="font-bold text-slate-800" dir="ltr">{{ formatCoordinate(pendingPosition.coords.longitude) }}</span>
           </div>
+          @if (requiresQrCode()) {
+            <div class="flex items-center justify-between border-t border-slate-200 pt-2">
+              <span class="text-slate-500">کد QR محل کار</span>
+              <span class="inline-flex items-center gap-1 font-bold text-emerald-700">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                اسکن و ارسال شد
+              </span>
+            </div>
+          }
           <p class="pt-1 text-[11px] leading-5 text-slate-400">
-            این مختصات موقعیت فعلی شماست؛ محل کار از روی کد QR در سرور تعیین می‌شود.
+            این مختصات موقعیت فعلی شماست؛ محل کار و فاصله مجاز در سرور تعیین می‌شود.
           </p>
         }
       </div>
 
       <p class="text-[11px] text-slate-400 text-center leading-relaxed">
-        اعتبار کد QR و فاصله تا محل کار در سرور بررسی می‌شود.
+        @if (requiresQrCode()) {
+          اعتبار موقعیت مکانی، فاصله تا محل کار و کد QR در سرور بررسی می‌شود.
+        } @else {
+          اعتبار موقعیت مکانی و فاصله تا محل کار در سرور بررسی می‌شود.
+        }
       </p>
 
       <div class="flex gap-2">
@@ -200,6 +229,7 @@
         وضعیت ثبت حضور هنوز مشخص نیست؛ در حال بررسی مجدد هستیم.
       </div>
     }
+
     <!-- Today's Status Card -->
     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -246,21 +276,66 @@
         </div>
       }
 
+      <!-- Authentication steps -->
+      <div class="rounded-xl border border-slate-100 bg-white p-3">
+        <ol class="space-y-2">
+          <li class="flex items-start gap-2 text-[11px] leading-5" [class]="gpsVerified() ? 'text-emerald-700' : 'text-slate-600'">
+            <span
+              class="mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+              [class]="gpsVerified() ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'"
+            >۱</span>
+            <span>
+              اعتبارسنجی موقعیت مکانی (GPS)
+              @if (gpsVerified() && gpsAccuracyInMeters() !== null) {
+                — دقت ثبت‌شده: {{ gpsAccuracyInMeters() | persianDigits }} متر
+              }
+            </span>
+          </li>
+          @if (requiresQrCode()) {
+            <li class="flex items-start gap-2 text-[11px] leading-5 text-slate-600">
+              <span
+                class="mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+                [class]="gpsVerified() ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-400'"
+              >۲</span>
+              <span>
+                اسکن کد QR محل کار
+                @if (!gpsVerified()) {
+                  — پس از تأیید موقعیت مکانی فعال می‌شود
+                }
+              </span>
+            </li>
+          }
+        </ol>
+      </div>
+
       <!-- Primary Call To Action Button -->
       <div class="pt-2">
         <button
           type="button"
           (click)="onStartScan()"
-          class="w-full py-3 text-white font-bold text-sm rounded-xl transition shadow-sm flex items-center justify-center gap-2"
+          [disabled]="!authMethodReady()"
+          class="w-full py-3 text-white font-bold text-sm rounded-xl transition shadow-sm flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-60"
           [class]="isCheckedIn() ? 'bg-amber-600 hover:bg-amber-700 active:bg-amber-800' : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path>
-          </svg>
-          <span>{{ nextActionLabel() }}</span>
+          @if (requiresQrCode()) {
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path>
+            </svg>
+          } @else {
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+            </svg>
+          }
+          <span>{{ authMethodReady() ? startButtonLabel() : 'در حال دریافت تنظیمات مرکز...' }}</span>
         </button>
+
         <p class="mt-2 text-center text-[11px] leading-relaxed text-slate-400">
-          برای ثبت تردد، QR محل کار را اسکن کنید. موقعیت مکانی و دقت GPS شما در سرور بررسی می‌شود.
+          @if (requiresQrCode()) {
+            ابتدا موقعیت مکانی شما بررسی می‌شود؛ سپس دوربین برای اسکن کد QR محل کار فعال می‌شود.
+          } @else {
+            ثبت تردد این مرکز فقط با اعتبارسنجی موقعیت مکانی انجام می‌شود؛ نیازی به کد QR و دوربین نیست.
+          }
         </p>
       </div>
     </div>

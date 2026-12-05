@@ -9,10 +9,17 @@ import { OrganizationService } from '../../../organizations/services/organizatio
 import { OrganizationResponseDto } from '../../../organizations/models/organization-response.dto';
 import { OrganizationType } from '../../../organizations/models/organization-type.enum';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { WorkLocationService } from '../../../center-manager/services/work-location.service';
 
 describe('SystemAdminCenterDetailsComponent (Isolated Tests)', () => {
   let component: SystemAdminCenterDetailsComponent;
-  let mockOrgService: { getOrganization: any; updateOrganizationStatus: any };
+  let mockOrgService: {
+    getOrganization: any;
+    updateOrganizationStatus: any;
+    getAttendanceMethod: any;
+    updateAttendanceMethod: any;
+  };
+  let mockWorkLocationService: { getWorkLocations: any };
   let mockToast: { showSuccess: any; showError: any; showInfo: any };
   let mockRoute: {
     snapshot: { paramMap: any };
@@ -40,6 +47,18 @@ describe('SystemAdminCenterDetailsComponent (Isolated Tests)', () => {
     mockOrgService = {
       getOrganization: vi.fn().mockReturnValue(of(center)),
       updateOrganizationStatus: vi.fn().mockReturnValue(of({ ...center, isActive: false })),
+      getAttendanceMethod: vi
+        .fn()
+        .mockReturnValue(of({ organizationId: 'org-202', attendanceMethod: 'GpsOnly' })),
+      updateAttendanceMethod: vi
+        .fn()
+        .mockReturnValue(of({ organizationId: 'org-202', attendanceMethod: 'Both' })),
+    };
+
+    mockWorkLocationService = {
+      getWorkLocations: vi.fn().mockReturnValue(
+        of([{ id: 'wl-1', isActive: true, qrCodeEnabled: true }])
+      ),
     };
 
     mockToast = { showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn() };
@@ -52,6 +71,7 @@ describe('SystemAdminCenterDetailsComponent (Isolated Tests)', () => {
     const injector = Injector.create({
       providers: [
         { provide: OrganizationService, useValue: mockOrgService },
+        { provide: WorkLocationService, useValue: mockWorkLocationService },
         { provide: ActivatedRoute, useValue: mockRoute },
         { provide: NotificationService, useValue: mockToast },
       ],
@@ -173,5 +193,55 @@ describe('SystemAdminCenterDetailsComponent (Isolated Tests)', () => {
     expect(component.getTypeLabel({ id: 'x', isActive: true, type: OrganizationType.Pharmacy })).toBe(
       'داروخانه'
     );
+  });
+
+  it('loads the persisted attendance method and saves the new one', () => {
+    component.loadCenterDetails();
+
+    expect(mockOrgService.getAttendanceMethod).toHaveBeenCalledWith('org-202');
+    expect(component.attendanceMethod()).toBe('GPS_ONLY');
+    expect(component.savedAttendanceMethod()).toBe('GPS_ONLY');
+    expect(component.canSaveMethod()).toBe(false);
+
+    component.onAttendanceMethodChange('GPS_AND_QR');
+    expect(component.methodIsDirty()).toBe(true);
+    expect(component.canSaveMethod()).toBe(true);
+
+    component.saveAttendanceMethod();
+
+    expect(mockOrgService.updateAttendanceMethod).toHaveBeenCalledWith('org-202', 2);
+    expect(component.savedAttendanceMethod()).toBe('GPS_AND_QR');
+    expect(component.canSaveMethod()).toBe(false);
+  });
+
+  it('blocks GPS_AND_QR when no active work location has QR enabled', () => {
+    mockWorkLocationService.getWorkLocations.mockReturnValue(
+      of([{ id: 'wl-1', isActive: true, qrCodeEnabled: false }])
+    );
+
+    component.loadCenterDetails();
+    component.onAttendanceMethodChange('GPS_AND_QR');
+
+    expect(component.qrConfigurationIncomplete()).toBe(true);
+    expect(component.methodRequiresQrConfiguration()).toBe(true);
+    expect(component.canSaveMethod()).toBe(false);
+
+    component.saveAttendanceMethod();
+
+    expect(mockOrgService.updateAttendanceMethod).not.toHaveBeenCalled();
+  });
+
+  it('keeps the saved method unchanged when the update fails', () => {
+    mockOrgService.updateAttendanceMethod.mockReturnValue(
+      throwError(() => ({ status: 403, error: { detail: 'شما دسترسی لازم را ندارید.' } }))
+    );
+
+    component.loadCenterDetails();
+    component.onAttendanceMethodChange('GPS_AND_QR');
+    component.saveAttendanceMethod();
+
+    expect(component.savedAttendanceMethod()).toBe('GPS_ONLY');
+    expect(component.methodError()).toBe('شما دسترسی لازم را ندارید.');
+    expect(component.methodIsDirty()).toBe(true);
   });
 });

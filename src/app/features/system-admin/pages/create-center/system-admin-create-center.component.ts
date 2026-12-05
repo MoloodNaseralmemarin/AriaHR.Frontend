@@ -14,6 +14,11 @@ import {
 } from '../../../../shared/utils/server-form-errors';
 import { CreateOrganizationDto } from '../../../organizations/models/create-organization.dto';
 import {
+  CENTER_ATTENDANCE_METHOD_OPTIONS,
+  CenterAttendanceMethod,
+  toApiAttendanceMethodValue,
+} from '../../../organizations/models/attendance-method.dto';
+import {
   ORGANIZATION_TYPE_OPTIONS,
   OrganizationType,
 } from '../../../organizations/models/organization-type.enum';
@@ -41,6 +46,7 @@ export class SystemAdminCreateCenterComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
 
   readonly organizationTypeOptions = ORGANIZATION_TYPE_OPTIONS;
+  readonly attendanceMethodOptions = CENTER_ATTENDANCE_METHOD_OPTIONS;
 
   readonly form = this.fb.group({
     centerName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(150)]],
@@ -52,9 +58,17 @@ export class SystemAdminCreateCenterComponent implements OnInit {
     managerLastName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     managerMobile: ['', [Validators.required, Validators.pattern(IRAN_MOBILE_PATTERN)]],
     managerEmail: ['', [Validators.required, Validators.email]],
+    attendanceMethod: this.fb.control<CenterAttendanceMethod>('GPS_AND_QR', [Validators.required]),
   });
 
-  private step1ControlNames = ['centerName', 'centerCode', 'centerType', 'address', 'phone'];
+  private step1ControlNames = [
+    'centerName',
+    'centerCode',
+    'centerType',
+    'address',
+    'phone',
+    'attendanceMethod',
+  ];
   private step2ControlNames = ['managerFirstName', 'managerLastName', 'managerMobile', 'managerEmail'];
 
   ngOnInit(): void {
@@ -89,6 +103,8 @@ export class SystemAdminCreateCenterComponent implements OnInit {
           return 'کد مرکز الزامی است.';
         case 'centerType':
           return 'انتخاب نوع مرکز الزامی است.';
+        case 'attendanceMethod':
+          return 'انتخاب روش اعتبارسنجی تردد الزامی است.';
         case 'managerFirstName':
           return 'نام مدیر الزامی است.';
         case 'managerLastName':
@@ -199,6 +215,7 @@ export class SystemAdminCreateCenterComponent implements OnInit {
       managerMobile: formValues.managerMobile.trim(),
       managerEmail: formValues.managerEmail.trim(),
       isActive: true,
+      attendanceMethod: toApiAttendanceMethodValue(formValues.attendanceMethod),
     };
 
     this.organizationService

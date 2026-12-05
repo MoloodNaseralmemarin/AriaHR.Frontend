@@ -44,9 +44,16 @@ export interface AttendanceRecordDto {
   createdAtUtc: string;
 }
 
-/** Body of `POST /api/attendance/scan` (`ScanAttendanceRequest`). */
+/**
+ * Body of `POST /api/attendance/scan` (`ScanAttendanceRequest`).
+ *
+ * `qrCodeToken` is required only for centers configured as `GPS_AND_QR`: the
+ * scan endpoint is the single authenticated attendance path and the server
+ * decides from the employee's center whether a QR token must be present.
+ */
 export interface ScanAttendanceRequestDto {
-  qrCodeToken: string;
+  /** Work-location QR token — omitted for `GPS_ONLY` centers. */
+  qrCodeToken?: string;
   latitude: number;
   longitude: number;
   /** Required by the server; readings that are too imprecise are rejected. */

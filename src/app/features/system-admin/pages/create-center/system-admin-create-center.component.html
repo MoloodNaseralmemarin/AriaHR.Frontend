@@ -82,6 +82,34 @@
         }
       </label>
 
+      <fieldset class="attendance-method" [class.invalid]="isControlInvalid('attendanceMethod')">
+        <legend>Attendance Authentication Method</legend>
+        <p class="hint">
+          روش اعتبارسنجی تردد کارکنان این مرکز را انتخاب کنید. این تنظیم برای همین مرکز ذخیره می‌شود و
+          رابط ثبت تردد کارکنان به‌صورت خودکار با آن هماهنگ می‌شود.
+        </p>
+
+        <div class="options">
+          @for (opt of attendanceMethodOptions; track opt.value) {
+            <label class="option" [class.selected]="form.controls.attendanceMethod.value === opt.value">
+              <input
+                type="radio"
+                formControlName="attendanceMethod"
+                [value]="opt.value"
+              />
+              <span class="option-body">
+                <span class="option-title">{{ opt.label }}</span>
+                <span class="option-description">{{ opt.description }}</span>
+              </span>
+            </label>
+          }
+        </div>
+
+        @if (getControlError('attendanceMethod')) {
+          <span class="error-msg" role="alert">{{ getControlError('attendanceMethod') }}</span>
+        }
+      </fieldset>
+
       <div class="actions">
         <button class="submit" type="submit" [disabled]="saving()">ادامه <span>←</span></button>
       </div>

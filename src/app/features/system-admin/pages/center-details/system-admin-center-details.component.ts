@@ -14,6 +14,14 @@ import { OrganizationService } from '../../../organizations/services/organizatio
 import { OrganizationResponseDto } from '../../../organizations/models/organization-response.dto';
 import { CenterStatusUpdateDto } from '../../../organizations/models/center-status-update.dto';
 import {
+  CENTER_ATTENDANCE_METHOD_OPTIONS,
+  CenterAttendanceMethod,
+  getCenterAttendanceMethodLabel,
+  toApiAttendanceMethodValue,
+  toCenterAttendanceMethod,
+} from '../../../organizations/models/attendance-method.dto';
+import { WorkLocationService } from '../../../center-manager/services/work-location.service';
+import {
   OrganizationType,
   getOrganizationTypeLabel,
 } from '../../../organizations/models/organization-type.enum';
@@ -61,11 +69,48 @@ type CenterDetails = Partial<OrganizationResponseDto> & {
 export class SystemAdminCenterDetailsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly organizationService = inject(OrganizationService);
+  private readonly workLocationService = inject(WorkLocationService);
   private readonly toast = inject(NotificationService);
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly center = signal<CenterDetails | null>(null);
+
+  // Center-level attendance authentication method (independent per center).
+  readonly attendanceMethod = signal<CenterAttendanceMethod>('GPS_AND_QR');
+  readonly savedAttendanceMethod = signal<CenterAttendanceMethod | null>(null);
+  readonly attendanceMethodOptions = CENTER_ATTENDANCE_METHOD_OPTIONS;
+  readonly isLoadingMethod = signal(false);
+  readonly isSavingMethod = signal(false);
+  readonly methodError = signal<string | null>(null);
+
+  /**
+   * Number of active work locations with QR attendance enabled, or `null` when
+   * the QR configuration could not be read (unknown — never blocks the admin
+   * on a network/permission error, the backend still validates the update).
+   */
+  readonly qrEnabledWorkLocationCount = signal<number | null>(null);
+
+  readonly qrConfigurationIncomplete = computed(
+    () => this.qrEnabledWorkLocationCount() === 0
+  );
+
+  readonly methodRequiresQrConfiguration = computed(
+    () => this.attendanceMethod() === 'GPS_AND_QR' && this.qrConfigurationIncomplete()
+  );
+
+  readonly methodIsDirty = computed(
+    () => this.savedAttendanceMethod() !== null && this.attendanceMethod() !== this.savedAttendanceMethod()
+  );
+
+  readonly canSaveMethod = computed(
+    () =>
+      this.savedAttendanceMethod() !== null &&
+      this.methodIsDirty() &&
+      !this.isLoadingMethod() &&
+      !this.isSavingMethod() &&
+      !this.methodRequiresQrConfiguration()
+  );
 
   readonly isUpdatingStatus = signal(false);
   readonly statusError = signal<string | null>(null);
@@ -106,12 +151,108 @@ export class SystemAdminCenterDetailsComponent implements OnInit {
           this.center.set(organization);
           this.statusError.set(null);
           this.deactivationReason.set('');
+          this.loadAttendanceMethod(organization);
         },
         error: (err) => {
           this.center.set(null);
+          this.savedAttendanceMethod.set(null);
+          this.qrEnabledWorkLocationCount.set(null);
           this.error.set(parseApiError(err).message);
         },
       });
+  }
+
+  /** Reads the persisted attendance method of the center plus its QR configuration. */
+  loadAttendanceMethod(center: CenterDetails): void {
+    this.isLoadingMethod.set(true);
+    this.methodError.set(null);
+
+    this.organizationService
+      .getAttendanceMethod(center.id)
+      .pipe(finalize(() => this.isLoadingMethod.set(false)))
+      .subscribe({
+        next: (response) => {
+          const method = toCenterAttendanceMethod(response?.attendanceMethod);
+          if (!method) {
+            // Never guess the authentication method of a center.
+            this.savedAttendanceMethod.set(null);
+            this.methodError.set(
+              'روش اعتبارسنجی تردد این مرکز قابل خواندن نیست. تا رفع مشکل، تغییر آن ممکن نیست.'
+            );
+            return;
+          }
+          this.attendanceMethod.set(method);
+          this.savedAttendanceMethod.set(method);
+        },
+        error: (err) => {
+          this.savedAttendanceMethod.set(null);
+          this.methodError.set(parseApiError(err).message);
+        },
+      });
+
+    this.loadQrConfiguration(center);
+  }
+
+  /**
+   * Counts the active work locations of the center whose QR attendance is
+   * enabled, so the admin cannot switch a center to `GPS_AND_QR` while no QR
+   * code can be scanned there. A failed read leaves the count unknown.
+   */
+  private loadQrConfiguration(center: CenterDetails): void {
+    this.qrEnabledWorkLocationCount.set(null);
+
+    this.workLocationService
+      .getWorkLocations(center.organizationId ?? center.id)
+      .subscribe({
+        next: (locations) => {
+          const enabled = (locations ?? []).filter(
+            (location) => location.isActive && location.qrCodeEnabled
+          ).length;
+          this.qrEnabledWorkLocationCount.set(enabled);
+        },
+        error: () => {
+          // Unknown configuration: the backend remains the final validator.
+          this.qrEnabledWorkLocationCount.set(null);
+        },
+      });
+  }
+
+  onAttendanceMethodChange(method: CenterAttendanceMethod): void {
+    this.attendanceMethod.set(method);
+    if (this.methodError()) {
+      this.methodError.set(null);
+    }
+  }
+
+  /** Saves the selected method; blocked while the QR configuration is incomplete. */
+  saveAttendanceMethod(): void {
+    const center = this.center();
+    if (!center || !this.canSaveMethod()) {
+      return;
+    }
+
+    const method = this.attendanceMethod();
+    this.isSavingMethod.set(true);
+    this.methodError.set(null);
+
+    this.organizationService
+      .updateAttendanceMethod(center.id, toApiAttendanceMethodValue(method))
+      .pipe(finalize(() => this.isSavingMethod.set(false)))
+      .subscribe({
+        next: () => {
+          this.savedAttendanceMethod.set(method);
+          this.toast.showSuccess(
+            `روش اعتبارسنجی تردد مرکز به «${getCenterAttendanceMethodLabel(method)}» تغییر کرد.`
+          );
+        },
+        error: (err) => {
+          this.methodError.set(parseApiError(err).message);
+        },
+      });
+  }
+
+  getAttendanceMethodLabel(method: CenterAttendanceMethod): string {
+    return getCenterAttendanceMethodLabel(method);
   }
 
   onDeactivationReasonInput(event: Event): void {

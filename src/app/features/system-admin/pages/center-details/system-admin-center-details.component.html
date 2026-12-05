@@ -141,6 +141,95 @@
       </p>
     </section>
 
+    <!-- Attendance authentication method (center-level) -->
+    <section class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">روش اعتبارسنجی تردد</h3>
+          <p class="mt-1 text-[11px] leading-5 text-slate-500">
+            این تنظیم فقط برای همین مرکز اعمال می‌شود و رابط ثبت تردد کارکنان آن به‌صورت خودکار با آن هماهنگ می‌شود.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] text-slate-400">تنظیم فعلی:</span>
+          <app-status-badge
+            tone="info"
+            [label]="savedAttendanceMethod() ? getAttendanceMethodLabel(savedAttendanceMethod()!) : 'نامشخص'"
+          ></app-status-badge>
+        </div>
+      </div>
+
+      @if (isLoadingMethod()) {
+        <div class="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs font-medium text-slate-500">
+          <span class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
+          در حال دریافت تنظیم فعلی مرکز…
+        </div>
+      } @else {
+        <fieldset class="space-y-2" [attr.aria-invalid]="methodError() ? 'true' : null">
+          <legend class="sr-only">انتخاب روش اعتبارسنجی تردد</legend>
+
+          @for (option of attendanceMethodOptions; track option.value) {
+            <label
+              [class]="
+                'flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ' +
+                (attendanceMethod() === option.value
+                  ? 'border-blue-300 bg-blue-50/60'
+                  : 'border-slate-200 bg-white hover:bg-slate-50')
+              "
+            >
+              <input
+                type="radio"
+                name="center-attendance-method"
+                class="mt-1 h-4 w-4 accent-blue-600"
+                [value]="option.value"
+                [checked]="attendanceMethod() === option.value"
+                [disabled]="isSavingMethod() || !savedAttendanceMethod()"
+                (change)="onAttendanceMethodChange(option.value)"
+              />
+              <span class="min-w-0 space-y-1">
+                <span class="block text-xs font-bold text-slate-800">{{ option.label }}</span>
+                <span class="block text-[11px] leading-5 text-slate-500">{{ option.description }}</span>
+              </span>
+            </label>
+          }
+        </fieldset>
+
+        @if (methodRequiresQrConfiguration()) {
+          <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-800" role="alert">
+            این مرکز هیچ محل کار فعالی با کد QR فعال ندارد. برای روش «GPS + کد QR» ابتدا در بخش محل کارها، کد QR را برای حداقل یک محل کار فعال کنید؛ تا آن زمان ذخیره این تنظیم ممکن نیست.
+          </div>
+        } @else if (attendanceMethod() === 'GPS_AND_QR' && qrEnabledWorkLocationCount() === null) {
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] leading-5 text-slate-500">
+            پیکربندی کد QR این مرکز قابل بررسی نیست. اگر هیچ محل کار فعالی با کد QR فعال وجود نداشته باشد، سرور ذخیره این تنظیم را نمی‌پذیرد.
+          </div>
+        }
+
+        @if (methodError()) {
+          <p class="text-[11px] font-medium text-rose-600" role="alert">{{ methodError() }}</p>
+        }
+
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            (click)="saveAttendanceMethod()"
+            [disabled]="!canSaveMethod()"
+            class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            @if (isSavingMethod()) {
+              <span class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
+              در حال ذخیره…
+            } @else {
+              ذخیره روش اعتبارسنجی
+            }
+          </button>
+
+          <span class="text-[11px] text-slate-400">
+            تغییرات در همان درخواست بعدی ثبت تردد کارکنان اعمال می‌شود.
+          </span>
+        </div>
+      }
+    </section>
+
     <!-- Center information -->
     <section class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
       <h3 class="border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">اطلاعات مرکز</h3>
