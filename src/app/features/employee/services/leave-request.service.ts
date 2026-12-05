@@ -113,6 +113,16 @@ export class LeaveRequestService {
   }
 
   /**
+   * Cancels a pending leave request owned by the authenticated user.
+   * Endpoint: POST /api/requests/{id}/cancel
+   */
+  cancelLeaveRequest(id: string): Observable<LeaveRequestDto> {
+    return this.http.post<any>(`${this.requestsBaseUrl}/${id}/cancel`, {}).pipe(
+      map((res) => this.normalizeLeaveRequest(res))
+    );
+  }
+
+  /**
    * Safely normalizes raw API response objects for request details GET /api/requests/{id}
    */
   normalizeLeaveRequestDetail(raw: any): LeaveRequestDetailDto {

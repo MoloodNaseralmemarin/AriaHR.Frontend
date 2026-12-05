@@ -89,8 +89,6 @@
     <app-empty-state
       title="هنوز درخواست مرخصی ثبت نکرده‌اید."
       description="اولین درخواست مرخصی خود را ثبت کنید."
-      actionLabel="ثبت درخواست مرخصی"
-      actionRoute="/employee/leave-requests/new"
     ></app-empty-state>
   </div>
 
@@ -231,16 +229,26 @@
                 ></app-status-badge>
               </td>
               <td class="px-6 py-4 text-center">
-                <button
-                  (click)="openDetails(req)"
-                  class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50 transition cursor-pointer"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                  <span>مشاهده جزئیات</span>
-                </button>
+                <div class="flex items-center justify-center gap-2">
+                  <button
+                    (click)="openDetails(req)"
+                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50 transition cursor-pointer"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <span>مشاهده جزئیات</span>
+                  </button>
+                  <button
+                    *ngIf="req.status === 'pending'"
+                    (click)="cancelRequest(req)"
+                    [disabled]="cancellingId() === req.id"
+                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <span>{{ cancellingId() === req.id ? 'در حال لغو...' : 'لغو درخواست' }}</span>
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -282,12 +290,20 @@
             </div>
           </div>
 
-          <div class="pt-2 flex justify-end">
+          <div class="pt-2 flex flex-col gap-2">
             <button
               (click)="openDetails(req)"
               class="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
             >
               <span>مشاهده جزئیات</span>
+            </button>
+            <button
+              *ngIf="req.status === 'pending'"
+              (click)="cancelRequest(req)"
+              [disabled]="cancellingId() === req.id"
+              class="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
+            >
+              <span>{{ cancellingId() === req.id ? 'در حال لغو...' : 'لغو درخواست' }}</span>
             </button>
           </div>
         </div>
@@ -356,7 +372,7 @@
                 <div>
                   <span class="text-xs font-medium text-slate-500 block mb-1">تا تاریخ</span>
                   <bdi class="font-semibold text-slate-800 inline-block">
-                    {{ persianDateService.toJalaliString(selectedRequest()?.endDate) || getDisplayDate(selectedRequest()!) }}
+                    {{ persianDateService.toJalaliString(selectedRequest()?.endDate, 'persian') || getDisplayDate(selectedRequest()!) }}
                   </bdi>
                 </div>
               </div>
@@ -425,7 +441,15 @@
           </div>
 
           <!-- Drawer Footer -->
-          <div class="border-t border-slate-100 p-4">
+          <div class="border-t border-slate-100 p-4 space-y-2">
+            <button
+              *ngIf="selectedRequest()?.status === 'pending'"
+              (click)="cancelRequest(selectedRequest()!)"
+              [disabled]="cancellingId() === selectedRequest()?.id"
+              class="w-full rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
+            >
+              {{ cancellingId() === selectedRequest()?.id ? 'در حال لغو...' : 'لغو درخواست' }}
+            </button>
             <button
               (click)="closeDrawer()"
               class="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
