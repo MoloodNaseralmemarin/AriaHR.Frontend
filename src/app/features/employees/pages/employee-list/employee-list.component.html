@@ -34,7 +34,7 @@
         'آیا از حذف «' +
         getFullName(target) +
         '» با کد پرسنلی «' +
-        target.personnelCode +
+        (target.personnelCode | persianDigits) +
         '» اطمینان دارید؟ این عملیات قابل بازگشت نیست.'
       "
       confirmText="حذف کارمند"
