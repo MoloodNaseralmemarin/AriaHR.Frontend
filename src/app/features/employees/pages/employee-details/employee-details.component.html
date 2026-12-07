@@ -109,9 +109,9 @@
         <span class="text-slate-500 font-medium">شناسه کاربر (UserId)</span>
         <span class="font-mono text-xs text-slate-600">{{ emp.userId | persianDigits }}</span>
       </div>
-      <div class="flex items-center justify-between px-6 py-4">
-        <span class="text-slate-500 font-medium">شناسه سازمان</span>
-        <span class="font-mono text-xs text-slate-600">{{ emp.organizationId | persianDigits }}</span>
+      <div *ngIf="organizationName()" class="flex items-center justify-between px-6 py-4">
+        <span class="text-slate-500 font-medium">نام سازمان</span>
+        <span class="font-semibold text-slate-800">{{ organizationName() }}</span>
       </div>
     </div>
   </div>

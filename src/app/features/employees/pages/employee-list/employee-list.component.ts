@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 
 import { EmployeeService } from '../../services/employee.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
@@ -13,6 +14,7 @@ import { StatusBadgeComponent } from '../../../../shared/components/status-badge
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { ToastComponent, ToastTone } from '../../../../shared/components/toast/toast.component';
+import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
 import { RowLinkDirective } from '../../../../shared/directives/row-link.directive';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
@@ -32,6 +34,7 @@ type EmployeeFilter = 'all' | 'active' | 'inactive';
     EmptyStateComponent,
     SkeletonLoaderComponent,
     ToastComponent,
+    DeleteConfirmationComponent,
     RowLinkDirective,
     JalaliPipe,
     PersianDigitsPipe,
@@ -54,6 +57,15 @@ export class EmployeeListComponent implements OnInit {
 
   readonly toastMessage = signal<string | null>(null);
   readonly toastTone = signal<ToastTone>('success');
+
+  /** Employee awaiting status confirmation; never changed until the API succeeds. */
+  readonly pendingStatus = signal<EmployeeResponseDto | null>(null);
+  /** Employee awaiting delete confirmation. */
+  readonly pendingDelete = signal<EmployeeResponseDto | null>(null);
+
+  /** Id of the employee whose status/delete request is in flight. */
+  readonly processingId = signal<string | null>(null);
+  readonly processingAction = signal<'status' | 'delete' | null>(null);
 
   readonly filters: { value: EmployeeFilter; label: string }[] = [
     { value: 'all', label: 'همه' },
@@ -141,44 +153,96 @@ export class EmployeeListComponent implements OnInit {
     return gender;
   }
 
-  toggleActive(employee: EmployeeResponseDto): void {
+  /** Opens the confirmation dialog; the employee status is untouched until confirmed. */
+  requestToggleActive(employee: EmployeeResponseDto): void {
+    if (this.processingId()) return;
+    this.pendingStatus.set(employee);
+  }
+
+  cancelToggleActive(): void {
+    if (!this.processingId()) {
+      this.pendingStatus.set(null);
+    }
+  }
+
+  /** Runs activate/deactivate from the list without leaving the page or its filters. */
+  confirmToggleActive(): void {
+    const employee = this.pendingStatus();
+    if (!employee || this.processingId()) return;
+
     const action$ = employee.isActive
       ? this.employeeService.deactivateEmployee(employee.id)
       : this.employeeService.activateEmployee(employee.id);
 
-    action$.subscribe({
-      next: (updated) => {
-        const nextState = updated && typeof updated.isActive === 'boolean' ? updated.isActive : !employee.isActive;
-        this.employees.update((list) =>
-          list.map((e) => (e.id === employee.id ? { ...e, isActive: nextState } : e))
-        );
-        this.showToast(
-          nextState ? 'کارمند با موفقیت فعال شد.' : 'کارمند با موفقیت غیرفعال شد.',
-          'success'
-        );
-      },
-      error: (err) => {
-        this.showToast(parseApiError(err).message, 'error');
-      },
-    });
+    this.processingId.set(employee.id);
+    this.processingAction.set('status');
+
+    action$
+      .pipe(
+        finalize(() => {
+          this.processingId.set(null);
+          this.processingAction.set(null);
+        })
+      )
+      .subscribe({
+        next: (updated) => {
+          const nextState =
+            updated && typeof updated.isActive === 'boolean' ? updated.isActive : !employee.isActive;
+          this.employees.update((list) =>
+            list.map((e) => (e.id === employee.id ? { ...e, isActive: nextState } : e))
+          );
+          this.pendingStatus.set(null);
+          this.showToast(
+            nextState ? 'کارمند با موفقیت فعال شد.' : 'کارمند با موفقیت غیرفعال شد.',
+            'success'
+          );
+        },
+        error: (err) => {
+          // Leave the current status in place; only report the failure.
+          this.pendingStatus.set(null);
+          this.showToast(parseApiError(err).message, 'error');
+        },
+      });
   }
 
-  deleteEmployee(employee: EmployeeResponseDto): void {
-    const fullName = this.getFullName(employee);
-    const confirmed = confirm(
-      `آیا از حذف کارمند «${fullName}» با کد پرسنلی «${employee.personnelCode}» مطمئن هستید؟`
-    );
-    if (!confirmed) return;
+  requestDelete(employee: EmployeeResponseDto): void {
+    if (this.processingId()) return;
+    this.pendingDelete.set(employee);
+  }
 
-    this.employeeService.deleteEmployee(employee.id).subscribe({
-      next: () => {
-        this.employees.update((list) => list.filter((e) => e.id !== employee.id));
-        this.showToast('کارمند با موفقیت حذف شد.', 'success');
-      },
-      error: (err) => {
-        this.showToast(parseApiError(err).message, 'error');
-      },
-    });
+  cancelDelete(): void {
+    if (!this.processingId()) {
+      this.pendingDelete.set(null);
+    }
+  }
+
+  /** Deletes only after explicit confirmation; search/filter state is preserved. */
+  confirmDelete(): void {
+    const employee = this.pendingDelete();
+    if (!employee || this.processingId()) return;
+
+    this.processingId.set(employee.id);
+    this.processingAction.set('delete');
+
+    this.employeeService
+      .deleteEmployee(employee.id)
+      .pipe(
+        finalize(() => {
+          this.processingId.set(null);
+          this.processingAction.set(null);
+        })
+      )
+      .subscribe({
+        next: () => {
+          this.employees.update((list) => list.filter((e) => e.id !== employee.id));
+          this.pendingDelete.set(null);
+          this.showToast('کارمند با موفقیت حذف شد.', 'success');
+        },
+        error: (err) => {
+          this.pendingDelete.set(null);
+          this.showToast(parseApiError(err).message, 'error');
+        },
+      });
   }
 
   showToast(msg: string, tone: ToastTone = 'success'): void {

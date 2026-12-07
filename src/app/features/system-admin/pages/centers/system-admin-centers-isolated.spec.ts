@@ -7,10 +7,12 @@ import { SystemAdminCentersComponent } from './system-admin-centers.component';
 import { OrganizationService } from '../../../organizations/services/organization.service';
 import { OrganizationListItemDto } from '../../../organizations/models/organization-list-item.dto';
 import { OrganizationType } from '../../../organizations/models/organization-type.enum';
+import { NotificationService } from '../../../../core/services/notification.service';
 
 describe('SystemAdminCentersComponent (Isolated Tests)', () => {
   let component: SystemAdminCentersComponent;
-  let mockOrgService: { getOrganizations: any };
+  let mockOrgService: { getOrganizations: any; updateOrganizationStatus: any };
+  let mockNotificationService: { showSuccess: any; showError: any; showInfo: any };
 
   const mockOrgs: OrganizationListItemDto[] = [
     {
@@ -40,10 +42,18 @@ describe('SystemAdminCentersComponent (Isolated Tests)', () => {
   beforeEach(() => {
     mockOrgService = {
       getOrganizations: vi.fn().mockReturnValue(of(mockOrgs)),
+      updateOrganizationStatus: vi.fn().mockImplementation((id: string, request: any) =>
+        of({ ...mockOrgs.find((org) => org.id === id), isActive: request.isActive })
+      ),
     };
 
+    mockNotificationService = { showSuccess: vi.fn(), showError: vi.fn(), showInfo: vi.fn() };
+
     const injector = Injector.create({
-      providers: [{ provide: OrganizationService, useValue: mockOrgService }],
+      providers: [
+        { provide: OrganizationService, useValue: mockOrgService },
+        { provide: NotificationService, useValue: mockNotificationService },
+      ],
     });
 
     runInInjectionContext(injector, () => {
@@ -115,6 +125,46 @@ describe('SystemAdminCentersComponent (Isolated Tests)', () => {
     expect(component.loading()).toBe(false);
     expect(component.error()).toBeNull();
     expect(component.organizations().length).toBe(2);
+  });
+
+  it('should toggle a center status from the list only after confirmation', () => {
+    component.ngOnInit();
+    const center = component.organizations()[0];
+
+    component.requestStatusChange(center);
+    expect(component.pendingStatus()?.id).toBe(center.id);
+    expect(mockOrgService.updateOrganizationStatus).not.toHaveBeenCalled();
+
+    component.confirmStatusChange();
+
+    expect(mockOrgService.updateOrganizationStatus).toHaveBeenCalledWith(center.id, {
+      isActive: false,
+      reason: null,
+    });
+    expect(component.pendingStatus()).toBeNull();
+    expect(mockNotificationService.showSuccess).toHaveBeenCalledWith(
+      'مرکز با موفقیت غیرفعال شد.'
+    );
+
+    component.filter.set('inactive');
+    expect(component.filteredOrganizations().some((org) => org.id === center.id)).toBe(true);
+  });
+
+  it('should keep the previous center status when the status API fails', () => {
+    component.ngOnInit();
+    const center = component.organizations()[0];
+    mockOrgService.updateOrganizationStatus.mockReturnValue(
+      throwError(() => ({ status: 403, error: { detail: 'شما دسترسی لازم را ندارید.' } }))
+    );
+
+    component.requestStatusChange(center);
+    component.confirmStatusChange();
+
+    expect(component.organizations()[0].isActive).toBe(true);
+    expect(component.pendingStatus()).toBeNull();
+    expect(mockNotificationService.showError).toHaveBeenCalledWith(
+      'شما دسترسی لازم را ندارید.'
+    );
   });
 
   it('should format type labels, manager names, and phones correctly via helper methods', () => {

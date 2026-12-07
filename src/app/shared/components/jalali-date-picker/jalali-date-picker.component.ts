@@ -85,10 +85,17 @@ const PERSIAN_MONTH_NAMES = [
             [value]="monthSelect()"
             (change)="onSegmentSelect('month', $event)"
             (blur)="onBlur()"
+            aria-label="ماه"
             class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-center text-xs font-medium text-slate-800 transition duration-200 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-400"
           >
             <option value="">انتخاب ماه</option>
-            <option *ngFor="let m of monthOptions" [value]="m.value">
+            <!-- The selected binding keeps the month of an existing record visible
+                 in edit forms, where the value arrives before the options render. -->
+            <option
+              *ngFor="let m of monthOptions"
+              [value]="m.value"
+              [selected]="monthSelect() === m.value.toString()"
+            >
               {{ m.value | persianDigits }} - {{ m.label }}
             </option>
           </select>
