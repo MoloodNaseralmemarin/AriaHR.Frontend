@@ -45,6 +45,11 @@ export class ShiftService {
     return this.http.patch<ShiftDto>(`${this.apiUrl}/${id}/activate`, null);
   }
 
+  /** Deletes a shift definition permanently. */
+  deleteShift(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  }
+
   /** Deactivates a shift definition, requiring a meaningful reason. */
   deactivateShift(id: string, reason?: string): Observable<ShiftDto> {
     const body = reason ? { reason } : null;
