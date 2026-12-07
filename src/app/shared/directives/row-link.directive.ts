@@ -84,7 +84,10 @@ export class RowLinkDirective {
   }
 
   private isNestedInteractive(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) {
+    // `Element` rather than `HTMLElement`: clicking the icon inside a row button
+    // targets an <svg>/<path> (SVGElement), and treating that as a plain cell
+    // click navigated away instead of letting the button's own action run.
+    if (!(target instanceof Element)) {
       return false;
     }
 
