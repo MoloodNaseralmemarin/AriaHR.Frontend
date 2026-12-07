@@ -75,27 +75,51 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
     expect(comp.errorMessage()).toBe('Failed to load');
   });
 
-  it('toggleStatus() should deactivate an active shift', () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('test reason');
+  it('requestStatusChange() should open the dialog without calling the API', () => {
+    const comp = createComponent();
+    comp.shifts.set(dummyShifts);
+
+    comp.requestStatusChange(dummyShifts[0]);
+
+    expect(comp.pendingStatus()).toEqual(dummyShifts[0]);
+    expect(mockShiftService.deactivateShift).not.toHaveBeenCalled();
+  });
+
+  it('confirmStatusChange() should deactivate the shift with the given reason', () => {
     mockShiftService.deactivateShift.mockReturnValue(of({ ...dummyShifts[0], isActive: false }));
     const comp = createComponent();
     comp.shifts.set(dummyShifts);
+    comp.requestStatusChange(dummyShifts[0]);
 
-    comp.toggleStatus(dummyShifts[0]);
+    comp.confirmStatusChange('test reason');
 
     expect(mockShiftService.deactivateShift).toHaveBeenCalledWith('shift-1', 'test reason');
     expect(comp.shifts().find((s) => s.id === 'shift-1')?.isActive).toBe(false);
+    expect(comp.pendingStatus()).toBeNull();
   });
 
-  it('toggleStatus() should activate an inactive shift', () => {
+  it('confirmStatusChange() should activate an inactive shift', () => {
     mockShiftService.activateShift.mockReturnValue(of({ ...dummyShifts[1], isActive: true }));
     const comp = createComponent();
     comp.shifts.set(dummyShifts);
+    comp.requestStatusChange(dummyShifts[1]);
 
-    comp.toggleStatus(dummyShifts[1]);
+    comp.confirmStatusChange();
 
     expect(mockShiftService.activateShift).toHaveBeenCalledWith('shift-2');
     expect(comp.shifts().find((s) => s.id === 'shift-2')?.isActive).toBe(true);
+    expect(comp.pendingStatus()).toBeNull();
+  });
+
+  it('cancelStatusChange() should close the dialog without changing the shift', () => {
+    const comp = createComponent();
+    comp.shifts.set(dummyShifts);
+    comp.requestStatusChange(dummyShifts[0]);
+
+    comp.cancelStatusChange();
+
+    expect(comp.pendingStatus()).toBeNull();
+    expect(mockShiftService.deactivateShift).not.toHaveBeenCalled();
   });
 
   it('onAddShift() should navigate to /center-manager/shifts/create', () => {

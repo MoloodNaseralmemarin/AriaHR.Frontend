@@ -55,6 +55,35 @@ export type ConfirmationTone = 'danger' | 'warning' | 'primary';
           </div>
         </div>
 
+        @if (reasonLabel) {
+          <div class="space-y-1.5">
+            <label for="confirmation-dialog-reason" class="block text-xs font-semibold text-slate-700">
+              {{ reasonLabel }}
+            </label>
+            <textarea
+              #reasonField
+              id="confirmation-dialog-reason"
+              rows="3"
+              [value]="reason"
+              [placeholder]="reasonPlaceholder"
+              [disabled]="busy"
+              [attr.aria-required]="reasonRequired"
+              [attr.aria-invalid]="reasonError ? 'true' : null"
+              [attr.aria-describedby]="reasonError ? 'confirmation-dialog-reason-error' : null"
+              (input)="onReasonInput($event)"
+              class="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+              [class.border-rose-300]="!!reasonError"
+            ></textarea>
+            @if (reasonError) {
+              <p id="confirmation-dialog-reason-error" class="text-xs text-rose-600" role="alert">
+                {{ reasonError }}
+              </p>
+            } @else if (reasonHint) {
+              <p class="text-xs text-slate-500">{{ reasonHint }}</p>
+            }
+          </div>
+        }
+
         <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
           <button
             #cancelButton
@@ -67,7 +96,7 @@ export type ConfirmationTone = 'danger' | 'warning' | 'primary';
           </button>
           <button
             type="button"
-            (click)="confirm.emit()"
+            (click)="onConfirm()"
             [disabled]="busy"
             [class]="confirmClass"
           >
@@ -91,11 +120,40 @@ export class DeleteConfirmationComponent implements AfterViewInit {
   @Input() cancelText = 'انصراف';
   @Input() tone: ConfirmationTone = 'danger';
   @Input() busy = false;
+  /** When set, the dialog also collects a reason and emits it with confirm. */
+  @Input() reasonLabel = '';
+  @Input() reasonPlaceholder = '';
+  @Input() reasonRequired = false;
+  @Input() reasonHint = '';
 
-  @Output() confirm = new EventEmitter<void>();
+  @Output() confirm = new EventEmitter<string | undefined>();
   @Output() cancel = new EventEmitter<void>();
 
   @ViewChild('cancelButton') private cancelButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('reasonField') private reasonField?: ElementRef<HTMLTextAreaElement>;
+
+  reason = '';
+  reasonError = '';
+
+  onReasonInput(event: Event): void {
+    this.reason = (event.target as HTMLTextAreaElement).value;
+    this.reasonError = '';
+  }
+
+  onConfirm(): void {
+    if (this.busy) {
+      return;
+    }
+
+    const trimmed = this.reason.trim();
+    if (this.reasonLabel && this.reasonRequired && !trimmed) {
+      this.reasonError = 'وارد کردن دلیل این عملیات الزامی است.';
+      this.reasonField?.nativeElement.focus();
+      return;
+    }
+
+    this.confirm.emit(this.reasonLabel ? trimmed || undefined : undefined);
+  }
 
   get iconClass(): string {
     const base = 'flex h-10 w-10 flex-none items-center justify-center rounded-xl';
@@ -113,8 +171,10 @@ export class DeleteConfirmationComponent implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    // Cancel is the safe default, so focus it rather than the destructive action.
-    this.cancelButton?.nativeElement.focus();
+    // Cancel is the safe default, so focus it rather than the destructive action,
+    // unless the dialog asks for a reason, in which case the field gets the focus.
+    const target = this.reasonLabel ? this.reasonField : this.cancelButton;
+    target?.nativeElement.focus();
   }
 
   @HostListener('document:keydown.escape')

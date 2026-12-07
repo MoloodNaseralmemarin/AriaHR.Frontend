@@ -1,7 +1,8 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 
+import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -17,6 +18,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
   imports: [
     CommonModule,
     RouterLink,
+    DeleteConfirmationComponent,
     PageHeaderComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
@@ -32,7 +34,13 @@ export class ShiftsComponent implements OnInit {
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly togglingId = signal<string | null>(null);
+  readonly pendingStatus = signal<ShiftDto | null>(null);
+  readonly actionError = signal<string | null>(null);
   readonly toastMessage = signal<string | null>(null);
+
+  readonly isConfirmBusy = computed(
+    () => !!this.togglingId() && this.togglingId() === this.pendingStatus()?.id
+  );
 
   ngOnInit(): void {
     this.loadShifts();
@@ -56,44 +64,54 @@ export class ShiftsComponent implements OnInit {
     });
   }
 
-  toggleStatus(shift: ShiftDto): void {
+  /** Opens the confirmation dialog; the API call only runs after confirmation. */
+  requestStatusChange(shift: ShiftDto): void {
     if (this.togglingId()) return;
 
-    let reason: string | undefined;
-    if (shift.isActive) {
-      const entered = window.prompt('دلیل غیرفعال‌سازی شیفت را وارد کنید:');
-      if (!entered || !entered.trim()) {
-        return;
-      }
-      reason = entered.trim();
-    }
+    this.actionError.set(null);
+    this.pendingStatus.set(shift);
+  }
 
+  confirmStatusChange(reason?: string): void {
+    const shift = this.pendingStatus();
+    if (!shift || this.togglingId()) return;
+
+    const nextIsActive = !shift.isActive;
     this.togglingId.set(shift.id);
-    const action$ = shift.isActive
-      ? this.shiftService.deactivateShift(shift.id, reason)
-      : this.shiftService.activateShift(shift.id);
+
+    const action$ = nextIsActive
+      ? this.shiftService.activateShift(shift.id)
+      : this.shiftService.deactivateShift(shift.id, reason);
 
     action$.subscribe({
       next: (updatedShift) => {
         this.togglingId.set(null);
+        this.pendingStatus.set(null);
         this.shifts.update((list) =>
           list.map((item) =>
             item.id === shift.id
-              ? { ...item, isActive: updatedShift ? updatedShift.isActive : !shift.isActive }
+              ? { ...item, isActive: updatedShift ? updatedShift.isActive : nextIsActive }
               : item
           )
         );
         this.toastMessage.set(
-          shift.isActive ? 'شیفت با موفقیت غیرفعال شد.' : 'شیفت با موفقیت فعال شد.'
+          nextIsActive ? 'شیفت با موفقیت فعال شد.' : 'شیفت با موفقیت غیرفعال شد.'
         );
       },
       error: (err) => {
         this.togglingId.set(null);
-        this.errorMessage.set(
+        this.pendingStatus.set(null);
+        this.actionError.set(
           err?.error?.message || 'خطا در تغییر وضعیت شیفت. لطفاً مجدداً تلاش نمایید.'
         );
       },
     });
+  }
+
+  cancelStatusChange(): void {
+    if (!this.togglingId()) {
+      this.pendingStatus.set(null);
+    }
   }
 
   onAddShift(): void {
