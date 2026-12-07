@@ -1,4 +1,4 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -7,20 +7,51 @@ import { EmployeeResponseDto } from '../models/employee-response.dto';
 import { CreateEmployeeDto } from '../models/create-employee.dto';
 import { UpdateEmployeeDto } from '../models/update-employee.dto';
 
+/**
+ * Client for the Organization module's employee endpoints.
+ *
+ * All routes live under `api/organizations/employees`; the JWT is attached by
+ * `authInterceptor`, so no call passes a user, role or organization from the
+ * body for authorization.
+ */
 @Injectable({
   providedIn: 'root',
 })
 export class EmployeeService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = `${environment.apiUrl}/api/employees`;
-  private readonly orgEmployeesUrl = `${environment.apiUrl}/api/organizations/employees`;
+  private readonly employeesUrl = `${environment.apiUrl}/api/organizations/employees`;
 
-  getEmployees(): Observable<EmployeeResponseDto[]> {
-    return this.http.get<EmployeeResponseDto[]>(this.orgEmployeesUrl);
+  /**
+   * Turns the relative `profileImageUrl` from the DTO into an absolute URL.
+   * The image itself still requires the Bearer token, so render it from a blob
+   * obtained with `getProfileImage`, not from a bare `<img src>`.
+   */
+  resolveImageUrl(relativePath: string | null | undefined): string | null {
+    if (!relativePath) {
+      return null;
+    }
+    if (/^(https?:)?\/\//i.test(relativePath)) {
+      return relativePath;
+    }
+    const base = environment.apiUrl.replace(/\/+$/, '');
+    return `${base}${relativePath.startsWith('/') ? '' : '/'}${relativePath}`;
+  }
+
+  /**
+   * Lists live employees of one organization, newest first.
+   *
+   * `organizationId` is a `SystemAdmin`-only query parameter; `CenterManager`
+   * calls omit it and the server uses the token claim.
+   */
+  getEmployees(organizationId?: string): Observable<EmployeeResponseDto[]> {
+    const params = organizationId
+      ? new HttpParams().set('organizationId', organizationId)
+      : undefined;
+    return this.http.get<EmployeeResponseDto[]>(this.employeesUrl, params ? { params } : {});
   }
 
   getEmployeeById(id: string): Observable<EmployeeResponseDto> {
-    return this.http.get<EmployeeResponseDto>(`${this.apiUrl}/${id}`);
+    return this.http.get<EmployeeResponseDto>(`${this.employeesUrl}/${id}`);
   }
 
   createEmployee(
@@ -31,18 +62,25 @@ export class EmployeeService {
     formData.append('firstName', request.firstName);
     formData.append('lastName', request.lastName);
     formData.append('phoneNumber', request.phoneNumber);
+    if (request.email) {
+      formData.append('email', request.email);
+    }
     formData.append('personnelCode', request.personnelCode);
     formData.append('nationalCode', request.nationalCode);
     formData.append('birthDate', request.birthDate);
     formData.append('hireDate', request.hireDate);
-    if (request.gender) formData.append('gender', request.gender);
-    formData.append('organizationId', request.organizationId);
+    if (request.gender) {
+      formData.append('gender', request.gender);
+    }
+    if (request.organizationId) {
+      formData.append('organizationId', request.organizationId);
+    }
 
     if (request.profileImage) {
       formData.append('profileImage', request.profileImage);
     }
 
-    return this.http.post<EmployeeResponseDto>(this.orgEmployeesUrl, formData, { context });
+    return this.http.post<EmployeeResponseDto>(this.employeesUrl, formData, { context });
   }
 
   updateEmployee(
@@ -51,13 +89,19 @@ export class EmployeeService {
     context?: HttpContext
   ): Observable<EmployeeResponseDto> {
     const formData = new FormData();
-    formData.append('organizationId', request.organizationId);
     formData.append('personnelCode', request.personnelCode);
     formData.append('nationalCode', request.nationalCode);
     formData.append('birthDate', request.birthDate);
-    if (request.gender) formData.append('gender', request.gender);
     formData.append('hireDate', request.hireDate);
-    formData.append('isActive', String(request.isActive));
+    if (request.gender) {
+      formData.append('gender', request.gender);
+    }
+    if (request.isActive !== undefined) {
+      formData.append('isActive', String(request.isActive));
+    }
+    if (request.organizationId) {
+      formData.append('organizationId', request.organizationId);
+    }
 
     if (request.removeProfileImage !== undefined) {
       formData.append('removeProfileImage', String(request.removeProfileImage));
@@ -67,18 +111,32 @@ export class EmployeeService {
       formData.append('profileImage', request.profileImage);
     }
 
-    return this.http.put<EmployeeResponseDto>(`${this.apiUrl}/${id}`, formData, { context });
+    return this.http.put<EmployeeResponseDto>(`${this.employeesUrl}/${id}`, formData, {
+      context,
+    });
   }
 
   deleteEmployee(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+    return this.http.delete<void>(`${this.employeesUrl}/${id}`);
   }
 
   activateEmployee(id: string): Observable<EmployeeResponseDto> {
-    return this.http.post<EmployeeResponseDto>(`${this.apiUrl}/${id}/activate`, {});
+    return this.http.post<EmployeeResponseDto>(`${this.employeesUrl}/${id}/activate`, {});
   }
 
   deactivateEmployee(id: string): Observable<EmployeeResponseDto> {
-    return this.http.post<EmployeeResponseDto>(`${this.apiUrl}/${id}/deactivate`, {});
+    return this.http.post<EmployeeResponseDto>(`${this.employeesUrl}/${id}/deactivate`, {});
+  }
+
+  /**
+   * Downloads the profile image as a blob.
+   *
+   * A plain `<img src>` cannot send the Authorization header, so callers turn
+   * the response into an object URL.
+   */
+  getProfileImage(employeeId: string): Observable<Blob> {
+    return this.http.get(`${this.employeesUrl}/${employeeId}/profile-image`, {
+      responseType: 'blob',
+    });
   }
 }

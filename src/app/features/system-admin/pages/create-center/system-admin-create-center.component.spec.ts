@@ -448,7 +448,10 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     expect(comp.step()).toBe(1);
     expect(comp.form.get('centerName')?.touched).toBe(true);
     expect(comp.form.get('centerCode')?.touched).toBe(true);
-    expect(comp.form.get('centerName')?.getError('serverError')).toBe('نام مرکز تکراری است.');
+    // The shared parser canonicalizes every duplicate-name phrasing to one sentence.
+    expect(comp.form.get('centerName')?.getError('serverError')).toBe(
+      'مرکزی با این نام قبلاً ثبت شده است.'
+    );
     expect(comp.form.get('centerCode')?.getError('serverError')).toBe('حداکثر ۵۰ کاراکتر مجاز است.');
     expect(comp.errorMessage()).toBeNull();
   });

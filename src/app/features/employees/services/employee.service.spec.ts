@@ -62,7 +62,7 @@ describe('EmployeeService', () => {
       expect(res.personnelCode).toBe('1001');
     });
 
-    const req = httpMock.expectOne(`${environment.apiUrl}/api/employees/emp-1`);
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees/emp-1`);
     expect(req.request.method).toBe('GET');
     req.flush(mockEmployee);
   });
@@ -139,7 +139,7 @@ describe('EmployeeService', () => {
       expect(res.isActive).toBe(true);
     });
 
-    const req = httpMock.expectOne(`${environment.apiUrl}/api/employees/emp-1`);
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees/emp-1`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body instanceof FormData).toBe(true);
 
@@ -167,7 +167,7 @@ describe('EmployeeService', () => {
       expect(res.id).toBe('emp-1');
     });
 
-    const req = httpMock.expectOne(`${environment.apiUrl}/api/employees/emp-1`);
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees/emp-1`);
     expect(req.request.method).toBe('PUT');
 
     const formData = req.request.body as FormData;
@@ -192,7 +192,7 @@ describe('EmployeeService', () => {
       expect(res.id).toBe('emp-1');
     });
 
-    const req = httpMock.expectOne(`${environment.apiUrl}/api/employees/emp-1`);
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees/emp-1`);
     expect(req.request.method).toBe('PUT');
 
     const formData = req.request.body as FormData;
@@ -205,7 +205,7 @@ describe('EmployeeService', () => {
   it('should delete employee', () => {
     service.deleteEmployee('emp-1').subscribe();
 
-    const req = httpMock.expectOne(`${environment.apiUrl}/api/employees/emp-1`);
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees/emp-1`);
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
   });
@@ -215,7 +215,7 @@ describe('EmployeeService', () => {
       expect(res.isActive).toBe(true);
     });
 
-    const req = httpMock.expectOne(`${environment.apiUrl}/api/employees/emp-1/activate`);
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees/emp-1/activate`);
     expect(req.request.method).toBe('POST');
     req.flush({ ...mockEmployee, isActive: true });
   });
@@ -225,7 +225,7 @@ describe('EmployeeService', () => {
       expect(res.isActive).toBe(false);
     });
 
-    const req = httpMock.expectOne(`${environment.apiUrl}/api/employees/emp-1/deactivate`);
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees/emp-1/deactivate`);
     expect(req.request.method).toBe('POST');
     req.flush({ ...mockEmployee, isActive: false });
   });

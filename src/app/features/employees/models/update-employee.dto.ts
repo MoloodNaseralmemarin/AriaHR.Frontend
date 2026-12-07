@@ -1,11 +1,17 @@
+/**
+ * Multipart form fields for `PUT api/organizations/employees/{id}`.
+ *
+ * `isActive` must stay `undefined` unless the user explicitly toggled it, so a
+ * suspended employee is not reactivated by an unrelated edit.
+ */
 export interface UpdateEmployeeDto {
-  organizationId: string;
   personnelCode: string;
   nationalCode: string;
   birthDate: string;
-  gender?: string;
   hireDate: string;
-  isActive: boolean;
-  profileImage?: File | null;
+  gender?: string | null;
+  isActive?: boolean;
   removeProfileImage?: boolean;
+  profileImage?: File | null;
+  organizationId?: string | null;
 }

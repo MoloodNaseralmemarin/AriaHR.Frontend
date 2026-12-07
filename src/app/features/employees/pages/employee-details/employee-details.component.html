@@ -40,9 +40,17 @@
     <!-- Header Section -->
     <div class="border-b border-slate-100 bg-slate-50/60 px-6 py-5 flex items-center justify-between">
       <div class="flex items-center gap-4">
-        <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 font-bold text-base">
-          {{ getFullName(emp).charAt(0) }}
-        </div>
+        <img
+          *ngIf="profileImageUrl(); else initialsAvatar"
+          [src]="profileImageUrl()!"
+          [alt]="'تصویر پروفایل ' + getFullName(emp)"
+          class="h-12 w-12 rounded-2xl border border-slate-200 object-cover"
+        />
+        <ng-template #initialsAvatar>
+          <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 font-bold text-base">
+            {{ getFullName(emp).charAt(0) }}
+          </div>
+        </ng-template>
         <div>
           <h2 class="text-base font-bold text-slate-800">{{ getFullName(emp) }}</h2>
           <p class="text-xs text-slate-500 mt-0.5">کد پرسنلی: {{ emp.personnelCode | persianDigits }}</p>
@@ -87,6 +95,15 @@
       <div class="flex items-center justify-between px-6 py-4">
         <span class="text-slate-500 font-medium">جنسیت</span>
         <span class="text-slate-800">{{ getGenderLabel(emp.gender) }}</span>
+      </div>
+      <div class="flex items-center justify-between px-6 py-4">
+        <span class="text-slate-500 font-medium">وضعیت مرخصی امروز</span>
+        <span class="text-slate-800">
+          {{ getLeaveStatusLabel(emp) }}
+          <span *ngIf="getLeaveTimeRange(emp) as range" class="text-slate-500">
+            ({{ range }})
+          </span>
+        </span>
       </div>
       <div class="flex items-center justify-between px-6 py-4">
         <span class="text-slate-500 font-medium">شناسه کاربر (UserId)</span>

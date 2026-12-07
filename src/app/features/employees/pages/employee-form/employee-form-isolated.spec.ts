@@ -22,6 +22,7 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
       organizationId: 'org-1',
     }),
     getCurrentUser: vi.fn().mockReturnValue(of(null)),
+    getUserRole: vi.fn().mockReturnValue('CenterManager'),
   };
 
   const mockActivatedRoute = {
@@ -185,7 +186,7 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
     expect(comp.selectedProfileImage()).toBeNull();
   });
 
-  it('should set validation error for image larger than 5 MB and block submission', () => {
+  it('should set validation error for image larger than 2 MB and block submission', () => {
     const comp = createComponent();
     comp.ngOnInit();
 
@@ -199,7 +200,7 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
 
     comp.onImageSelected(fileEvent);
 
-    expect(comp.imageError()).toBe('حجم تصویر نباید بیشتر از ۵ مگابایت باشد.');
+    expect(comp.imageError()).toBe('حجم تصویر نباید بیشتر از ۲ مگابایت باشد.');
     expect(comp.selectedProfileImage()).toBeNull();
   });
 

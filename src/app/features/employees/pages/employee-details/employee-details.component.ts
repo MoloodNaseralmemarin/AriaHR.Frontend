@@ -1,9 +1,10 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { EmployeeService } from '../../services/employee.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
+import { parseApiError } from '../../../../core/http/api-error.util';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -28,7 +29,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
   templateUrl: './employee-details.component.html',
   styleUrls: ['./employee-details.component.css'],
 })
-export class EmployeeDetailsComponent implements OnInit {
+export class EmployeeDetailsComponent implements OnInit, OnDestroy {
   private readonly employeeService = inject(EmployeeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -38,6 +39,8 @@ export class EmployeeDetailsComponent implements OnInit {
   readonly employee = signal<EmployeeResponseDto | null>(null);
   readonly isLoading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  /** Object URL for the authenticated profile-image request. */
+  readonly profileImageUrl = signal<string | null>(null);
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -58,12 +61,32 @@ export class EmployeeDetailsComponent implements OnInit {
       next: (employee) => {
         this.employee.set(employee);
         this.isLoading.set(false);
+        this.loadProfileImage(employee);
       },
       error: (err) => {
-        this.errorMessage.set(
-          err?.error?.message || 'خطا در دریافت اطلاعات کارمند.'
-        );
+        this.errorMessage.set(parseApiError(err).message);
         this.isLoading.set(false);
+      },
+    });
+  }
+
+  /** `<img src>` cannot send the Bearer token, so fetch the image and use a blob URL. */
+  private loadProfileImage(employee: EmployeeResponseDto): void {
+    if (!employee.profileImageUrl) {
+      this.clearProfileImage();
+      return;
+    }
+
+    this.employeeService.getProfileImage(employee.id).subscribe({
+      next: (blob) => {
+        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          this.clearProfileImage();
+          this.profileImageUrl.set(URL.createObjectURL(blob));
+        }
+      },
+      error: () => {
+        // 404 means the employee has no image; the initials fallback is fine.
+        this.clearProfileImage();
       },
     });
   }
@@ -78,5 +101,31 @@ export class EmployeeDetailsComponent implements OnInit {
     if (gender === 'Male' || gender === 'مرد') return 'مرد';
     if (gender === 'Female' || gender === 'زن') return 'زن';
     return gender;
+  }
+
+  getLeaveStatusLabel(emp: EmployeeResponseDto): string {
+    if (!emp.isOnApprovedLeave) {
+      return 'در مرخصی نیست';
+    }
+    return emp.currentLeaveType ? `در مرخصی (${emp.currentLeaveType})` : 'در مرخصی';
+  }
+
+  getLeaveTimeRange(emp: EmployeeResponseDto): string | null {
+    if (!emp.isOnApprovedLeave || !emp.leaveStartTime || !emp.leaveEndTime) {
+      return null;
+    }
+    return `${emp.leaveStartTime.slice(0, 5)} تا ${emp.leaveEndTime.slice(0, 5)}`;
+  }
+
+  ngOnDestroy(): void {
+    this.clearProfileImage();
+  }
+
+  private clearProfileImage(): void {
+    const current = this.profileImageUrl();
+    if (current && typeof URL !== 'undefined') {
+      URL.revokeObjectURL(current);
+    }
+    this.profileImageUrl.set(null);
   }
 }

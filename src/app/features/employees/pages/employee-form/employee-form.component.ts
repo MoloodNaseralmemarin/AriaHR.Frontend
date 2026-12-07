@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -36,6 +36,7 @@ export function nationalCodeValidator(control: AbstractControl): ValidationError
 export type EmployeeFormControlName =
   | 'firstName'
   | 'lastName'
+  | 'email'
   | 'phoneNumber'
   | 'personnelCode'
   | 'nationalCode'
@@ -47,7 +48,7 @@ export type EmployeeFormControlName =
 export type StringEmployeeFormControlName = Exclude<EmployeeFormControlName, 'isActive'>;
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB, enforced by the API
 
 @Component({
   selector: 'app-employee-form',
@@ -63,7 +64,7 @@ const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
   templateUrl: './employee-form.component.html',
   styleUrls: ['./employee-form.component.css'],
 })
-export class EmployeeFormComponent implements OnInit {
+export class EmployeeFormComponent implements OnInit, OnDestroy {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly employeeService = inject(EmployeeService);
   private readonly authService = inject(AuthService);
@@ -88,6 +89,8 @@ export class EmployeeFormComponent implements OnInit {
 
   private existingImageUrl: string | null = null;
   private employeeId: string | null = null;
+  /** `isActive` as loaded, so an untouched form omits the field on PUT. */
+  private initialIsActive = true;
 
   readonly genderOptions = [
     { value: 'Male', label: 'مرد' },
@@ -97,6 +100,7 @@ export class EmployeeFormComponent implements OnInit {
   readonly form = this.fb.group({
     firstName: ['', Validators.required],
     lastName: ['', Validators.required],
+    email: ['', [Validators.email]],
     phoneNumber: ['', [Validators.required, iranianMobileValidator]],
     personnelCode: ['', Validators.required],
     nationalCode: ['', [Validators.required, nationalCodeValidator]],
@@ -196,17 +200,10 @@ export class EmployeeFormComponent implements OnInit {
     this.isLoading.set(true);
     this.employeeService.getEmployeeById(id).subscribe({
       next: (employee) => {
-        let firstName = '';
-        let lastName = '';
-        if (employee.firstName) {
-          const parts = employee.firstName.trim().split(' ');
-          firstName = parts[0] || '';
-          lastName = parts.slice(1).join(' ') || '';
-        }
-
         this.form.patchValue({
-          firstName: firstName,
-          lastName: lastName,
+          firstName: employee.firstName ?? '',
+          lastName: employee.lastName ?? '',
+          email: employee.email ?? '',
           phoneNumber: employee.phoneNumber ? toPersianDigits(employee.phoneNumber) : '',
           personnelCode: employee.personnelCode ? toPersianDigits(employee.personnelCode) : '',
           nationalCode: employee.nationalCode ? toPersianDigits(employee.nationalCode) : '',
@@ -216,20 +213,52 @@ export class EmployeeFormComponent implements OnInit {
           isActive: employee.isActive ?? true,
         });
 
-        if (employee.profileImagePath) {
-          this.existingImageUrl = employee.profileImagePath;
-          this.imagePreviewUrl.set(employee.profileImagePath);
+        this.initialIsActive = employee.isActive ?? true;
+
+        if (employee.profileImageUrl) {
+          this.existingImageUrl = employee.profileImageUrl;
+          this.loadExistingImage(employee.id);
         }
 
         this.isLoading.set(false);
       },
       error: (err) => {
-        this.errorMessage.set(
-          err?.error?.message || 'خطا در دریافت اطلاعات کارمند.'
-        );
+        const info = parseApiError(err);
         this.isLoading.set(false);
+
+        // A deleted/missing employee cannot be edited: close the screen.
+        if (info.status === 404) {
+          this.toastTone.set('error');
+          this.toastMessage.set('کارمند مورد نظر یافت نشد.');
+          setTimeout(() => this.router.navigate([this.basePath()]), 1200);
+          return;
+        }
+
+        this.errorMessage.set(info.message);
       },
     });
+  }
+
+  /** The profile image endpoint requires the Bearer header, so preview via a blob URL. */
+  private loadExistingImage(employeeId: string): void {
+    this.employeeService.getProfileImage(employeeId).subscribe({
+      next: (blob) => {
+        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          this.revokeImagePreview();
+          this.imagePreviewUrl.set(URL.createObjectURL(blob));
+        }
+      },
+      error: () => {
+        // A missing image is not a form failure; the placeholder stays.
+      },
+    });
+  }
+
+  private revokeImagePreview(): void {
+    const current = this.imagePreviewUrl();
+    if (current && current.startsWith('blob:') && typeof URL !== 'undefined') {
+      URL.revokeObjectURL(current);
+    }
   }
 
   isControlInvalid(name: EmployeeFormControlName): boolean {
@@ -265,7 +294,7 @@ export class EmployeeFormComponent implements OnInit {
 
     // Validate size
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      this.imageError.set('حجم تصویر نباید بیشتر از ۵ مگابایت باشد.');
+      this.imageError.set('حجم تصویر نباید بیشتر از ۲ مگابایت باشد.');
       input.value = '';
       return;
     }
@@ -284,6 +313,7 @@ export class EmployeeFormComponent implements OnInit {
   }
 
   removeImage(): void {
+    this.revokeImagePreview();
     this.selectedProfileImage.set(null);
     this.imagePreviewUrl.set(null);
     this.imageError.set(null);
@@ -305,13 +335,12 @@ export class EmployeeFormComponent implements OnInit {
       return;
     }
 
-    const orgId = this.authService.userDetails()?.organizationId;
-    if (!orgId) {
-      this.errorMessage.set(
-        'اطلاعات سازمان یافت نشد. لطفاً ابتدا به سیستم وارد شوید.'
-      );
-      return;
-    }
+    // CenterManager requests must not carry organizationId (the org claim wins);
+    // a SystemAdmin may scope the write explicitly.
+    const organizationId =
+      this.authService.getUserRole() === 'SystemAdmin'
+        ? this.authService.userDetails()?.organizationId ?? undefined
+        : undefined;
 
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
@@ -324,13 +353,15 @@ export class EmployeeFormComponent implements OnInit {
 
     if (this.isEditMode() && this.employeeId) {
       const request: UpdateEmployeeDto = {
-        organizationId: orgId,
+        organizationId,
         personnelCode: normalizedPersonnelCode,
         nationalCode: normalizedNationalCode,
         birthDate: raw.birthDate,
         gender: genderVal || undefined,
         hireDate: raw.hireDate,
-        isActive: raw.isActive,
+        // Omit unless the user actually toggled it, so a suspended employee
+        // is not reactivated by an unrelated edit.
+        isActive: raw.isActive === this.initialIsActive ? undefined : raw.isActive,
         profileImage: this.selectedProfileImage(),
         removeProfileImage: this.removeProfileImage(),
       };
@@ -360,8 +391,9 @@ export class EmployeeFormComponent implements OnInit {
         birthDate: raw.birthDate,
         hireDate: raw.hireDate,
         gender: genderVal,
+        email: raw.email.trim() || null,
         profileImage: this.selectedProfileImage(),
-        organizationId: orgId,
+        organizationId,
       };
 
       this.employeeService
@@ -384,5 +416,9 @@ export class EmployeeFormComponent implements OnInit {
 
   cancel(): void {
     this.router.navigate([this.basePath()]);
+  }
+
+  ngOnDestroy(): void {
+    this.revokeImagePreview();
   }
 }

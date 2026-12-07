@@ -42,6 +42,7 @@ describe('EmployeeFormComponent', () => {
       roles: ['CenterManager'],
     }),
     getCurrentUser: vi.fn().mockReturnValue(of(null)),
+    getUserRole: vi.fn().mockReturnValue('CenterManager'),
   };
 
   beforeEach(async () => {
@@ -105,7 +106,8 @@ describe('EmployeeFormComponent', () => {
       firstName: 'رضا',
       lastName: 'رضایی',
       phoneNumber: '09123456789',
-      organizationId: 'org-1',
+      organizationId: undefined,
+      email: null,
       personnelCode: '1002',
       nationalCode: '0012345678',
       birthDate: '1995-05-05',

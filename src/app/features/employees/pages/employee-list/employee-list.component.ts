@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { EmployeeService } from '../../services/employee.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { parseApiError } from '../../../../core/http/api-error.util';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -114,9 +115,7 @@ export class EmployeeListComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: (err) => {
-        this.errorMessage.set(
-          err?.error?.message || 'خطا در دریافت لیست کارمندان. لطفاً دوباره تلاش کنید.'
-        );
+        this.errorMessage.set(parseApiError(err).message);
         this.isLoading.set(false);
       },
     });
@@ -158,28 +157,8 @@ export class EmployeeListComponent implements OnInit {
           'success'
         );
       },
-      error: () => {
-        const fallbackDto = {
-          organizationId: employee.organizationId,
-          personnelCode: employee.personnelCode,
-          nationalCode: employee.nationalCode,
-          birthDate: employee.birthDate,
-          gender: employee.gender || undefined,
-          hireDate: employee.hireDate,
-          isActive: !employee.isActive,
-          profileImagePath: employee.profileImagePath || undefined,
-        };
-        this.employeeService.updateEmployee(employee.id, fallbackDto).subscribe({
-          next: () => {
-            this.employees.update((list) =>
-              list.map((e) => (e.id === employee.id ? { ...e, isActive: !e.isActive } : e))
-            );
-            this.showToast('وضعیت کارمند بروزرسانی شد.', 'success');
-          },
-          error: () => {
-            this.showToast('خطا در تغییر وضعیت کارمند.', 'error');
-          },
-        });
+      error: (err) => {
+        this.showToast(parseApiError(err).message, 'error');
       },
     });
   }
@@ -196,8 +175,8 @@ export class EmployeeListComponent implements OnInit {
         this.employees.update((list) => list.filter((e) => e.id !== employee.id));
         this.showToast('کارمند با موفقیت حذف شد.', 'success');
       },
-      error: () => {
-        this.showToast('خطا در حذف کارمند.', 'error');
+      error: (err) => {
+        this.showToast(parseApiError(err).message, 'error');
       },
     });
   }
