@@ -24,6 +24,23 @@
     />
   }
 
+  @if (pendingDelete(); as target) {
+    <app-delete-confirmation
+      title="حذف شیفت"
+      [description]="
+        'با حذف «' +
+        target.name +
+        '»، این شیفت به‌طور کامل از فهرست شیفت‌های مرکز برداشته می‌شود و قابل بازگردانی نیست. آیا ادامه می‌دهید؟'
+      "
+      confirmText="حذف شیفت"
+      cancelText="انصراف"
+      tone="danger"
+      [busy]="isDeleteBusy()"
+      (confirm)="confirmDelete()"
+      (cancel)="cancelDelete()"
+    />
+  }
+
   <app-page-header title="شیفت‌ها" subtitle="مدیریت و مشاهده برنامه شیفت‌های مرکز">
     <a
       actions
@@ -144,6 +161,18 @@
         >
           <span *ngIf="togglingId() === shift.id" class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
           {{ shift.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="requestDelete(shift)"
+          [disabled]="!!deletingId()"
+          [attr.aria-label]="'حذف ' + shift.name"
+          title="حذف"
+          class="inline-flex items-center justify-center rounded-xl px-2.5 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50"
+        >
+          <span *ngIf="deletingId() === shift.id" class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+          <svg *ngIf="deletingId() !== shift.id" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
         </button>
       </div>
     </div>

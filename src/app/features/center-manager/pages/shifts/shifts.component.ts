@@ -35,11 +35,17 @@ export class ShiftsComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly togglingId = signal<string | null>(null);
   readonly pendingStatus = signal<ShiftDto | null>(null);
+  readonly pendingDelete = signal<ShiftDto | null>(null);
+  readonly deletingId = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
   readonly toastMessage = signal<string | null>(null);
 
   readonly isConfirmBusy = computed(
     () => !!this.togglingId() && this.togglingId() === this.pendingStatus()?.id
+  );
+
+  readonly isDeleteBusy = computed(
+    () => !!this.deletingId() && this.deletingId() === this.pendingDelete()?.id
   );
 
   ngOnInit(): void {
@@ -111,6 +117,43 @@ export class ShiftsComponent implements OnInit {
   cancelStatusChange(): void {
     if (!this.togglingId()) {
       this.pendingStatus.set(null);
+    }
+  }
+
+  /** Opens the delete dialog; nothing is removed from the API until the user confirms. */
+  requestDelete(shift: ShiftDto): void {
+    if (this.deletingId()) return;
+
+    this.actionError.set(null);
+    this.pendingDelete.set(shift);
+  }
+
+  confirmDelete(): void {
+    const shift = this.pendingDelete();
+    if (!shift || this.deletingId()) return;
+
+    this.deletingId.set(shift.id);
+
+    this.shiftService.deleteShift(shift.id).subscribe({
+      next: () => {
+        this.deletingId.set(null);
+        this.pendingDelete.set(null);
+        this.shifts.update((list) => list.filter((item) => item.id !== shift.id));
+        this.toastMessage.set('شیفت با موفقیت حذف شد.');
+      },
+      error: (err) => {
+        this.deletingId.set(null);
+        this.pendingDelete.set(null);
+        this.actionError.set(
+          err?.error?.message || 'خطا در حذف شیفت. لطفاً مجدداً تلاش نمایید.'
+        );
+      },
+    });
+  }
+
+  cancelDelete(): void {
+    if (!this.deletingId()) {
+      this.pendingDelete.set(null);
     }
   }
 
