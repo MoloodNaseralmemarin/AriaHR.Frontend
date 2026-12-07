@@ -64,6 +64,21 @@ describe('RowLinkDirective', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('does not navigate when the icon inside an inner action is clicked', () => {
+    const button = document.createElement('button');
+    button.innerHTML =
+      '<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14"></path></svg>';
+    hostRow.querySelector('#cell')?.append(button);
+
+    const path = button.querySelector('path') as SVGPathElement;
+    const polyline = button.querySelector('polyline') as SVGPolylineElement;
+
+    directive.onClick({ target: path } as unknown as MouseEvent);
+    directive.onClick({ target: polyline } as unknown as MouseEvent);
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('ignores other keys and disabled rows', () => {
     directive.onKeydown({
       key: 'Tab',
