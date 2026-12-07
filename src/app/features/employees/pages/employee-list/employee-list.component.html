@@ -20,8 +20,12 @@
       [confirmText]="target.isActive ? 'غیرفعال کن' : 'فعال کن'"
       cancelText="انصراف"
       [tone]="target.isActive ? 'warning' : 'primary'"
-      [busy]="processingAction() === 'status'"
-      (confirm)="confirmToggleActive()"
+      [busy]="isConfirmBusy()"
+      [reasonLabel]="target.isActive ? 'دلیل غیرفعال‌سازی' : ''"
+      reasonPlaceholder="مثلاً: مرخصی طولانی‌مدت"
+      [reasonRequired]="target.isActive"
+      reasonHint="این دلیل همراه با تغییر وضعیت کارمند ثبت می‌شود."
+      (confirm)="confirmToggleActive($event)"
       (cancel)="cancelToggleActive()"
     />
   }
@@ -40,7 +44,7 @@
       confirmText="حذف کارمند"
       cancelText="انصراف"
       tone="danger"
-      [busy]="processingAction() === 'delete'"
+      [busy]="isDeleteBusy()"
       (confirm)="confirmDelete()"
       (cancel)="cancelDelete()"
     />
@@ -94,6 +98,17 @@
       </button>
     </div>
   </div>
+
+  <!-- Action Error -->
+  @if (actionError(); as message) {
+    <div class="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" role="alert">
+      <svg class="mt-0.5 h-4 w-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 8v5M12 16h.01"></path>
+      </svg>
+      <span>{{ message }}</span>
+    </div>
+  }
 
   <!-- Error Presentation -->
   <div *ngIf="errorMessage()" class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-rose-700">

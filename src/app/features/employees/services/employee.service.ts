@@ -124,8 +124,9 @@ export class EmployeeService {
     return this.http.post<EmployeeResponseDto>(`${this.employeesUrl}/${id}/activate`, {});
   }
 
-  deactivateEmployee(id: string): Observable<EmployeeResponseDto> {
-    return this.http.post<EmployeeResponseDto>(`${this.employeesUrl}/${id}/deactivate`, {});
+  deactivateEmployee(id: string, reason?: string): Observable<EmployeeResponseDto> {
+    const body = reason ? { reason } : {};
+    return this.http.post<EmployeeResponseDto>(`${this.employeesUrl}/${id}/deactivate`, body);
   }
 
   /**
