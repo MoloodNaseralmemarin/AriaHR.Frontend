@@ -2,17 +2,17 @@
   <!-- Status confirmation (shared dialog, same language as the logout dialog) -->
   @if (pendingStatus(); as target) {
     <app-delete-confirmation
-      [title]="target.isActive ? 'غيرفعال کردن مرکز' : 'فعال کردن مرکز'"
+      [title]="target.isActive ? 'غیرفعال کردن مرکز' : 'فعال کردن مرکز'"
       [description]="
         target.isActive
-          ? 'با غيرفعال شدن «' +
+          ? 'با غیرفعال شدن «' +
             (target.name || 'این مرکز') +
             '»، دسترسی مدیر و کارکنان آن به سامانه محدود می‌شود. آیا ادامه می‌دهید؟'
           : 'با فعال شدن «' +
             (target.name || 'این مرکز') +
             '»، دسترسی مدیر و کارکنان آن به سامانه بازگردانده می‌شود. آیا ادامه می‌دهید؟'
       "
-      [confirmText]="target.isActive ? 'غيرفعال کن' : 'فعال کن'"
+      [confirmText]="target.isActive ? 'غیرفعال کن' : 'فعال کن'"
       cancelText="انصراف"
       [tone]="target.isActive ? 'warning' : 'primary'"
       [busy]="updatingId() === target.id"
@@ -135,13 +135,13 @@
                         : 'text-emerald-700 hover:bg-emerald-50'
                     "
                     [attr.aria-label]="
-                      (center.isActive ? 'غيرفعال کردن ' : 'فعال کردن ') + (center.name || 'مرکز')
+                      (center.isActive ? 'غیرفعال کردن ' : 'فعال کردن ') + (center.name || 'مرکز')
                     "
                   >
                     @if (updatingId() === center.id) {
                       <span class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
                     }
-                    {{ center.isActive ? 'غيرفعال کردن' : 'فعال کردن' }}
+                    {{ center.isActive ? 'غیرفعال کردن' : 'فعال کردن' }}
                   </button>
                 </td>
               </tr>
@@ -215,7 +215,7 @@
               @if (updatingId() === center.id) {
                 <span class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
               }
-              {{ center.isActive ? 'غيرفعال کردن' : 'فعال کردن' }}
+              {{ center.isActive ? 'غیرفعال کردن' : 'فعال کردن' }}
             </button>
           </div>
         </div>
