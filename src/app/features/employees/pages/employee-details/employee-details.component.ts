@@ -1,10 +1,11 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { EmployeeService } from '../../services/employee.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
 import { parseApiError } from '../../../../core/http/api-error.util';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -33,6 +34,7 @@ export class EmployeeDetailsComponent implements OnInit, OnDestroy {
   private readonly employeeService = inject(EmployeeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
 
   readonly basePath = signal<string>('/center-manager/employees');
 
@@ -41,6 +43,23 @@ export class EmployeeDetailsComponent implements OnInit, OnDestroy {
   readonly errorMessage = signal<string | null>(null);
   /** Object URL for the authenticated profile-image request. */
   readonly profileImageUrl = signal<string | null>(null);
+
+  /** Human-readable organization name from the signed-in session (never the raw id). */
+  readonly organizationName = computed<string | null>(() => {
+    const details = this.authService.userDetails();
+    const employeeOrganizationId = this.employee()?.organizationId;
+    if (!details || !details.organizationName?.trim()) {
+      return null;
+    }
+    if (
+      employeeOrganizationId &&
+      details.organizationId &&
+      employeeOrganizationId !== details.organizationId
+    ) {
+      return null;
+    }
+    return details.organizationName.trim();
+  });
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');

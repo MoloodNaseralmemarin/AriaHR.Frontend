@@ -287,9 +287,9 @@
           <dd class="mt-0.5 select-all truncate font-mono text-slate-700"><bdi>{{ c.id }}</bdi></dd>
         </div>
         <div class="min-w-0">
-          <dt class="text-slate-400">شناسه سازمان</dt>
-          <dd class="mt-0.5 select-all truncate font-mono text-slate-700">
-            <bdi>{{ c.organizationId || 'ثبت نشده' }}</bdi>
+          <dt class="text-slate-400">نام سازمان</dt>
+          <dd class="mt-0.5 truncate font-semibold text-slate-700">
+            {{ c.name || 'ثبت نشده' }}
           </dd>
         </div>
       </dl>

@@ -6,6 +6,7 @@ import { describe, beforeEach, it, expect, vi } from 'vitest';
 import { EmployeeDetailsComponent } from './employee-details.component';
 import { EmployeeService } from '../../services/employee.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 describe('EmployeeDetailsComponent', () => {
   let component: EmployeeDetailsComponent;
@@ -29,6 +30,17 @@ describe('EmployeeDetailsComponent', () => {
     getEmployeeById: vi.fn().mockReturnValue(of(mockEmployee)),
   };
 
+  const mockAuthService = {
+    userDetails: vi.fn().mockReturnValue({
+      id: 'usr-1',
+      firstName: 'مدیر',
+      lastName: 'مرکز',
+      organizationId: 'org-1',
+      organizationName: 'کلینیک پارس',
+      roles: ['CenterManager'],
+    }),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
 
@@ -37,6 +49,7 @@ describe('EmployeeDetailsComponent', () => {
       providers: [
         provideRouter([]),
         { provide: EmployeeService, useValue: mockEmployeeService },
+        { provide: AuthService, useValue: mockAuthService },
         {
           provide: ActivatedRoute,
           useValue: {

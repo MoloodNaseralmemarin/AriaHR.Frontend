@@ -81,10 +81,59 @@ describe('EmployeeListComponent', () => {
     expect(component.filteredEmployees().length).toBe(0);
   });
 
-  it('should toggle active status of employee', () => {
+  it('should ask for confirmation and only then toggle the employee status', () => {
     fixture.detectChanges();
-    component.toggleActive(mockEmployee);
+
+    component.requestToggleActive(mockEmployee);
+    expect(component.pendingStatus()?.id).toBe('emp-1');
+    expect(mockEmployeeService.deactivateEmployee).not.toHaveBeenCalled();
+
+    component.confirmToggleActive();
     expect(mockEmployeeService.deactivateEmployee).toHaveBeenCalledWith('emp-1');
+    expect(component.employees()[0].isActive).toBe(false);
+    expect(component.pendingStatus()).toBeNull();
+  });
+
+  it('should keep the current status when the toggle API fails', () => {
+    fixture.detectChanges();
+    mockEmployeeService.deactivateEmployee.mockReturnValueOnce(
+      throwError(() => ({ status: 403, error: { detail: 'شما دسترسی لازم را ندارید.' } }))
+    );
+
+    component.requestToggleActive(mockEmployee);
+    component.confirmToggleActive();
+
+    expect(component.employees()[0].isActive).toBe(true);
+    expect(component.pendingStatus()).toBeNull();
+    expect(component.toastTone()).toBe('error');
+    expect(component.toastMessage()).toBe('شما دسترسی لازم را ندارید.');
+  });
+
+  it('should delete an employee only after confirmation and keep the search state', () => {
+    fixture.detectChanges();
+    component.onSearchInput('علی');
+
+    component.requestDelete(mockEmployee);
+    expect(component.pendingDelete()?.id).toBe('emp-1');
+    expect(mockEmployeeService.deleteEmployee).not.toHaveBeenCalled();
+
+    component.confirmDelete();
+
+    expect(mockEmployeeService.deleteEmployee).toHaveBeenCalledWith('emp-1');
+    expect(component.employees().length).toBe(0);
+    expect(component.pendingDelete()).toBeNull();
+    expect(component.searchTerm()).toBe('علی');
+  });
+
+  it('should not delete when the confirmation is cancelled', () => {
+    fixture.detectChanges();
+
+    component.requestDelete(mockEmployee);
+    component.cancelDelete();
+
+    expect(component.pendingDelete()).toBeNull();
+    expect(mockEmployeeService.deleteEmployee).not.toHaveBeenCalled();
+    expect(component.employees().length).toBe(1);
   });
 
   it('should handle error when loading employees fails', () => {

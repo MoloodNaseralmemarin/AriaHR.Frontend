@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 
 import { EmployeeDetailsComponent } from './employee-details.component';
 import { EmployeeService } from '../../services/employee.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 describe('EmployeeDetailsComponent (Isolated Unit Tests)', () => {
   const mockEmployeeService = {
@@ -28,6 +29,7 @@ describe('EmployeeDetailsComponent (Isolated Unit Tests)', () => {
     const customInjector = Injector.create({
       providers: [
         { provide: EmployeeService, useValue: mockEmployeeService },
+        { provide: AuthService, useValue: { userDetails: () => null } },
         { provide: ActivatedRoute, useValue: mockActivatedRoute },
         { provide: Router, useValue: { url: '/center-manager/employees/emp-1' } },
       ],

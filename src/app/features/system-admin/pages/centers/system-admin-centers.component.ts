@@ -6,6 +6,8 @@ import { finalize } from 'rxjs';
 
 import { OrganizationService } from '../../../organizations/services/organization.service';
 import { OrganizationListItemDto } from '../../../organizations/models/organization-list-item.dto';
+import { NotificationService } from '../../../../core/services/notification.service';
+import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
 import { getOrganizationTypeLabel } from '../../../organizations/models/organization-type.enum';
 import { parseApiError } from '../../../../core/http/api-error.util';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
@@ -26,6 +28,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
     EmptyStateComponent,
     SkeletonLoaderComponent,
     StatusBadgeComponent,
+    DeleteConfirmationComponent,
     RowLinkDirective,
     PersianDigitsPipe
   ],
@@ -35,6 +38,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
 })
 export class SystemAdminCentersComponent implements OnInit {
   private readonly organizationService = inject(OrganizationService);
+  private readonly notificationService = inject(NotificationService);
 
   readonly query = signal('');
   readonly filter = signal<'all' | 'active' | 'inactive'>('all');
@@ -42,6 +46,11 @@ export class SystemAdminCentersComponent implements OnInit {
   readonly error = signal<string | null>(null);
 
   readonly organizations = signal<OrganizationListItemDto[]>([]);
+
+  /** Center awaiting status confirmation; its badge never changes before the API responds. */
+  readonly pendingStatus = signal<OrganizationListItemDto | null>(null);
+  /** Id of the center whose status request is in flight. */
+  readonly updatingId = signal<string | null>(null);
 
   readonly filteredOrganizations = computed(() => {
     const text = this.query().trim().toLowerCase();
@@ -101,5 +110,48 @@ export class SystemAdminCentersComponent implements OnInit {
 
   rowLinkLabel(org: OrganizationListItemDto): string {
     return `مشاهده جزئیات ${org.name?.trim() || 'مرکز'}`;
+  }
+
+  /** Opens the confirmation dialog instead of navigating away from the list. */
+  requestStatusChange(org: OrganizationListItemDto): void {
+    if (this.updatingId()) return;
+    this.pendingStatus.set(org);
+  }
+
+  cancelStatusChange(): void {
+    if (!this.updatingId()) {
+      this.pendingStatus.set(null);
+    }
+  }
+
+  /** Activates/deactivates in place, then updates only that row and its filter results. */
+  confirmStatusChange(): void {
+    const org = this.pendingStatus();
+    if (!org || this.updatingId()) return;
+
+    const nextActive = !org.isActive;
+    this.updatingId.set(org.id);
+
+    this.organizationService
+      .updateOrganizationStatus(org.id, { isActive: nextActive, reason: null })
+      .pipe(finalize(() => this.updatingId.set(null)))
+      .subscribe({
+        next: (updated) => {
+          const isActive =
+            updated && typeof updated.isActive === 'boolean' ? updated.isActive : nextActive;
+          this.organizations.update((list) =>
+            list.map((item) => (item.id === org.id ? { ...item, isActive } : item))
+          );
+          this.pendingStatus.set(null);
+          this.notificationService.showSuccess(
+            isActive ? 'مرکز با موفقیت فعال شد.' : 'مرکز با موفقیت غیرفعال شد.'
+          );
+        },
+        error: (error) => {
+          // Keep the previous status; only report the failure.
+          this.pendingStatus.set(null);
+          this.notificationService.showError(parseApiError(error).message);
+        },
+      });
   }
 }
