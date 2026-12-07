@@ -57,6 +57,7 @@ export class EmployeeListComponent implements OnInit {
 
   readonly toastMessage = signal<string | null>(null);
   readonly toastTone = signal<ToastTone>('success');
+  readonly actionError = signal<string | null>(null);
 
   /** Employee awaiting status confirmation; never changed until the API succeeds. */
   readonly pendingStatus = signal<EmployeeResponseDto | null>(null);
@@ -66,6 +67,14 @@ export class EmployeeListComponent implements OnInit {
   /** Id of the employee whose status/delete request is in flight. */
   readonly processingId = signal<string | null>(null);
   readonly processingAction = signal<'status' | 'delete' | null>(null);
+
+  readonly isConfirmBusy = computed(
+    () => this.processingAction() === 'status' && this.processingId() === this.pendingStatus()?.id
+  );
+
+  readonly isDeleteBusy = computed(
+    () => this.processingAction() === 'delete' && this.processingId() === this.pendingDelete()?.id
+  );
 
   readonly filters: { value: EmployeeFilter; label: string }[] = [
     { value: 'all', label: 'همه' },
@@ -156,6 +165,7 @@ export class EmployeeListComponent implements OnInit {
   /** Opens the confirmation dialog; the employee status is untouched until confirmed. */
   requestToggleActive(employee: EmployeeResponseDto): void {
     if (this.processingId()) return;
+    this.actionError.set(null);
     this.pendingStatus.set(employee);
   }
 
@@ -166,12 +176,12 @@ export class EmployeeListComponent implements OnInit {
   }
 
   /** Runs activate/deactivate from the list without leaving the page or its filters. */
-  confirmToggleActive(): void {
+  confirmToggleActive(reason?: string): void {
     const employee = this.pendingStatus();
     if (!employee || this.processingId()) return;
 
     const action$ = employee.isActive
-      ? this.employeeService.deactivateEmployee(employee.id)
+      ? this.employeeService.deactivateEmployee(employee.id, reason)
       : this.employeeService.activateEmployee(employee.id);
 
     this.processingId.set(employee.id);
@@ -200,13 +210,14 @@ export class EmployeeListComponent implements OnInit {
         error: (err) => {
           // Leave the current status in place; only report the failure.
           this.pendingStatus.set(null);
-          this.showToast(parseApiError(err).message, 'error');
+          this.actionError.set(parseApiError(err).message);
         },
       });
   }
 
   requestDelete(employee: EmployeeResponseDto): void {
     if (this.processingId()) return;
+    this.actionError.set(null);
     this.pendingDelete.set(employee);
   }
 
@@ -240,7 +251,7 @@ export class EmployeeListComponent implements OnInit {
         },
         error: (err) => {
           this.pendingDelete.set(null);
-          this.showToast(parseApiError(err).message, 'error');
+          this.actionError.set(parseApiError(err).message);
         },
       });
   }

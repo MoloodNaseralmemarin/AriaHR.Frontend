@@ -89,7 +89,7 @@ describe('EmployeeListComponent', () => {
     expect(mockEmployeeService.deactivateEmployee).not.toHaveBeenCalled();
 
     component.confirmToggleActive();
-    expect(mockEmployeeService.deactivateEmployee).toHaveBeenCalledWith('emp-1');
+    expect(mockEmployeeService.deactivateEmployee).toHaveBeenCalledWith('emp-1', undefined);
     expect(component.employees()[0].isActive).toBe(false);
     expect(component.pendingStatus()).toBeNull();
   });
@@ -105,8 +105,7 @@ describe('EmployeeListComponent', () => {
 
     expect(component.employees()[0].isActive).toBe(true);
     expect(component.pendingStatus()).toBeNull();
-    expect(component.toastTone()).toBe('error');
-    expect(component.toastMessage()).toBe('شما دسترسی لازم را ندارید.');
+    expect(component.actionError()).toBe('شما دسترسی لازم را ندارید.');
   });
 
   it('should delete an employee only after confirmation and keep the search state', () => {
