@@ -90,6 +90,7 @@
         }
 
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          @if (requiresQrCode()) {
           <button
             type="button"
             (click)="onGenerateQrCode()"
@@ -111,6 +112,9 @@
             }
             ساخت و نمایش کد QR
           </button>
+          } @else {
+            <p class="text-sm text-slate-500">در این روش نیازی به کد QR نیست.</p>
+          }
 
           @if (createdWorkLocationId(); as locationId) {
             <a

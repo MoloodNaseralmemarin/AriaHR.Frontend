@@ -29,6 +29,7 @@ import {
   WORK_LOCATION_ATTENDANCE_METHOD_OPTIONS,
   WorkLocationAttendanceVerificationMethod,
   getWorkLocationAttendanceMethodLabel,
+  workLocationRequiresQrCode,
 } from '../../models/work-location-attendance-method.dto';
 import { WorkLocationQrView } from '../../models/work-location-qr-view.model';
 import { WorkLocationService } from '../../services/work-location.service';
@@ -154,6 +155,13 @@ export class CreateWorkLocationComponent implements OnInit {
   /** Persian label of the currently selected method (used by the saved summary). */
   selectedAttendanceMethodLabel(): string {
     return getWorkLocationAttendanceMethodLabel(
+      this.form.controls.attendanceVerificationMethod.value
+    );
+  }
+
+  /** Whether the selected method needs a QR code (drives QR generation UI). */
+  requiresQrCode(): boolean {
+    return workLocationRequiresQrCode(
       this.form.controls.attendanceVerificationMethod.value
     );
   }

@@ -35,6 +35,7 @@ import {
   WorkLocationAttendanceVerificationMethod,
   getWorkLocationAttendanceMethodLabel,
   toWorkLocationAttendanceVerificationMethod,
+  workLocationRequiresQrCode,
 } from '../../models/work-location-attendance-method.dto';
 import { WorkLocationQrView } from '../../models/work-location-qr-view.model';
 import { WorkLocationResponseDto } from '../../models/work-location-response.dto';
@@ -221,6 +222,13 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
     );
   }
 
+  /** Whether the (possibly unsaved) selected method needs a QR code. */
+  requiresQrCode(): boolean {
+    return workLocationRequiresQrCode(
+      this.form.controls.attendanceVerificationMethod.value
+    );
+  }
+
   nameMessage(): string | null {
     return workLocationNameMessage(this.form.controls.name);
   }
@@ -334,6 +342,10 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
           this.workLocation.set(response);
           this.submitState.set('success');
           this.notificationService.showSuccess('تغییرات محل کار با موفقیت ذخیره شد.');
+          // Refresh QR settings so they reflect the (possibly changed) method.
+          if (this.workLocationId()) {
+            this.loadQrSettings(this.workLocationId()!);
+          }
         },
         error: (error) => {
           this.submitState.set('error');
