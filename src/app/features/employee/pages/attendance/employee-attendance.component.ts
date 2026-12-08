@@ -32,8 +32,7 @@ import {
   toWorkLocationAttendanceVerificationMethod,
   workLocationRequiresQrCode,
 } from '../../../center-manager/models/work-location-attendance-method.dto';
-import { WorkLocationResponseDto } from '../../../center-manager/models/work-location-response.dto';
-import { WorkLocationService } from '../../../center-manager/services/work-location.service';
+import { AttendanceAuthenticationConfigDto } from '../../models/attendance-authentication-config.dto';
 import { AttendanceService } from '../../services/attendance.service';
 import {
   AttendanceRecordDto,
@@ -123,7 +122,6 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
 export class EmployeeAttendanceComponent implements OnInit {
   private readonly attendanceService = inject(AttendanceService);
   private readonly organizationService = inject(OrganizationService);
-  private readonly workLocationService = inject(WorkLocationService);
   private readonly authService = inject(AuthService);
   private readonly persianDateService = inject(PersianDateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -146,11 +144,10 @@ export class EmployeeAttendanceComponent implements OnInit {
   });
 
   /**
-   * Work location assigned to this employee, read from the backend. The UI is
-   * rendered from its persisted `attendanceVerificationMethod`; the client never
-   * derives the method from local configuration.
+   * Attendance authentication configuration of the employee's own center, read
+   * from the backend (the only source of the verification method).
    */
-  readonly assignedWorkLocation = signal<WorkLocationResponseDto | null>(null);
+  readonly authConfig = signal<AttendanceAuthenticationConfigDto | null>(null);
   readonly workLocationState = signal<WorkLocationState>('loading');
   readonly refreshingWorkLocation = signal(false);
 
@@ -171,9 +168,7 @@ export class EmployeeAttendanceComponent implements OnInit {
 
   /** Method persisted on the work location, or `null` when it cannot be resolved. */
   readonly workLocationMethod = computed(() =>
-    toWorkLocationAttendanceVerificationMethod(
-      this.assignedWorkLocation()?.attendanceVerificationMethod,
-    ),
+    toWorkLocationAttendanceVerificationMethod(this.authConfig()?.attendanceVerificationMode),
   );
   readonly workLocationMethodLabel = computed(() => {
     const method = this.workLocationMethod();
@@ -182,14 +177,14 @@ export class EmployeeAttendanceComponent implements OnInit {
   readonly workLocationMethodResolved = computed(() => this.workLocationMethod() !== null);
 
   readonly allowedRadiusLabel = computed(() => {
-    const radius = this.assignedWorkLocation()?.allowedRadiusInMeters;
+    const radius = this.authConfig()?.allowedRadiusInMeters;
     if (typeof radius !== 'number' || !Number.isFinite(radius)) {
       return null;
     }
     return String(Math.round(radius));
   });
 
-  readonly isWorkLocationActive = computed(() => this.assignedWorkLocation()?.isActive !== false);
+  readonly workLocationName = computed(() => this.authConfig()?.workLocationName ?? null);
 
   /** Local GPS validation state (the backend re-validates everything). */
   readonly gpsVerified = signal(false);
@@ -390,42 +385,42 @@ export class EmployeeAttendanceComponent implements OnInit {
     this.loadAttendance();
   }
 
-  /** Reloads the assigned work location and re-applies its persisted method. */
+  /** Reloads the attendance authentication configuration and re-applies its method. */
   loadAssignedWorkLocation(): void {
     this.refreshWorkLocation();
   }
 
   /**
-   * Re-reads the employee's assigned work location. `manual` only controls the
-   * inline spinner; the request itself is identical.
+   * Re-reads the employee's attendance authentication configuration. `manual`
+   * only controls the inline spinner; the request itself is identical.
    */
   refreshWorkLocation(manual = false): void {
     if (manual) {
       this.refreshingWorkLocation.set(true);
     }
-    if (!this.assignedWorkLocation()) {
+    if (!this.authConfig()) {
       this.workLocationState.set('loading');
     }
 
-    this.workLocationService
-      .getMyWorkLocation()
+    this.attendanceService
+      .getAttendanceAuthenticationConfig()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (workLocation) => {
+        next: (config) => {
           this.refreshingWorkLocation.set(false);
-          if (!workLocation) {
+          if (!config) {
             this.markWorkLocationMissing();
             return;
           }
-          this.assignedWorkLocation.set(workLocation);
-          this.workLocationState.set('loaded');
+          this.authConfig.set(config);
+          this.workLocationState.set(config.workLocationId ? 'loaded' : 'missing');
           this.applyAuthMethod(
-            toWorkLocationAttendanceVerificationMethod(workLocation.attendanceVerificationMethod),
+            toWorkLocationAttendanceVerificationMethod(config.attendanceVerificationMode),
           );
         },
         error: (error: unknown) => {
           this.refreshingWorkLocation.set(false);
-          this.assignedWorkLocation.set(null);
+          this.authConfig.set(null);
           const status = (error as { status?: number } | null)?.status;
           if (status === 404 || status === 204) {
             this.markWorkLocationMissing();
@@ -438,7 +433,7 @@ export class EmployeeAttendanceComponent implements OnInit {
   }
 
   private markWorkLocationMissing(): void {
-    this.assignedWorkLocation.set(null);
+    this.authConfig.set(null);
     this.workLocationState.set('missing');
     // The center-level method is still backend data and keeps the page usable.
     this.loadOrganizationAttendanceMethod();

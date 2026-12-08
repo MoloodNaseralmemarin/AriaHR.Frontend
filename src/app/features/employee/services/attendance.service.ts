@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
+import { AttendanceAuthenticationConfigDto } from '../models/attendance-authentication-config.dto';
 import {
   AttendanceDateRangeQuery,
   AttendanceRecordDto,
@@ -27,6 +28,16 @@ import {
 export class AttendanceService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/api/attendance`;
+
+  /**
+   * Attendance authentication configuration of the signed-in employee's own center.
+   * GET /api/attendance/authentication-config
+   */
+  getAttendanceAuthenticationConfig(): Observable<AttendanceAuthenticationConfigDto> {
+    return this.http.get<AttendanceAuthenticationConfigDto>(
+      `${this.apiUrl}/authentication-config`
+    );
+  }
 
   /**
    * Registers check-in/check-out from a work-location QR token plus a GPS reading.

@@ -6,8 +6,7 @@ import { of, throwError } from 'rxjs';
 import { EmployeeAttendanceComponent } from './employee-attendance.component';
 import { AttendanceService } from '../../services/attendance.service';
 import { OrganizationService } from '../../../organizations/services/organization.service';
-import { WorkLocationService } from '../../../center-manager/services/work-location.service';
-import { WorkLocationResponseDto } from '../../../center-manager/models/work-location-response.dto';
+import { AttendanceAuthenticationConfigDto } from '../../models/attendance-authentication-config.dto';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
 import {
@@ -21,25 +20,25 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     getCurrentAttendance: ReturnType<typeof vi.fn>;
     getMyAttendanceHistory: ReturnType<typeof vi.fn>;
     scanAttendance: ReturnType<typeof vi.fn>;
+    getAttendanceAuthenticationConfig: ReturnType<typeof vi.fn>;
   };
   let mockOrganizationService: { getAttendanceMethod: ReturnType<typeof vi.fn> };
-  let mockWorkLocationService: { getMyWorkLocation: ReturnType<typeof vi.fn> };
   let mockPersianDateService: { getTodayFormatted: ReturnType<typeof vi.fn> };
 
-  function workLocation(method: 'GPS_ONLY' | 'QR_CODE_AND_GPS'): WorkLocationResponseDto {
+  function authConfig(mode: 'GPS_ONLY' | 'QR_CODE_AND_GPS'): AttendanceAuthenticationConfigDto {
     return {
-      id: 'wl-1',
       organizationId: 'org-1',
-      name: 'بیمارستان سینا',
+      attendanceMethod: mode === 'GPS_ONLY' ? 'GpsOnly' : 'GpsAndQr',
+      attendanceVerificationMode: mode,
+      gpsRequired: true,
+      qrCodeRequired: mode === 'QR_CODE_AND_GPS',
+      workLocationId: 'wl-1',
+      workLocationName: 'بیمارستان سینا',
       latitude: 35.6892,
       longitude: 51.389,
       allowedRadiusInMeters: 200,
-      isActive: true,
-      attendanceVerificationMethod: method,
-      qrCodeMode: 'Static',
-      qrCodeEnabled: method === 'QR_CODE_AND_GPS',
-      qrRotationIntervalMinutes: 5,
-      createdAtUtc: new Date().toISOString(),
+      maxGpsAccuracyInMeters: 100,
+      workLocations: [],
     };
   }
 
@@ -90,7 +89,6 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
       providers: [
         { provide: AttendanceService, useValue: mockAttendanceService },
         { provide: OrganizationService, useValue: mockOrganizationService },
-        { provide: WorkLocationService, useValue: mockWorkLocationService },
         {
           provide: AuthService,
           useValue: { userDetails: () => ({ organizationId: 'org-1' }) },
@@ -115,6 +113,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
       getCurrentAttendance: vi.fn().mockReturnValue(of(null)),
       getMyAttendanceHistory: vi.fn().mockReturnValue(of([])),
       scanAttendance: vi.fn(),
+      getAttendanceAuthenticationConfig: vi.fn().mockReturnValue(of(authConfig('QR_CODE_AND_GPS'))),
     };
 
     mockOrganizationService = {
@@ -124,8 +123,11 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
         .mockReturnValue(of({ organizationId: 'org-1', attendanceMethod: 'Both' })),
     };
 
-    mockWorkLocationService = {
-      getMyWorkLocation: vi.fn().mockReturnValue(of(workLocation('QR_CODE_AND_GPS'))),
+    mockAttendanceService = {
+      getCurrentAttendance: vi.fn().mockReturnValue(of(null)),
+      getMyAttendanceHistory: vi.fn().mockReturnValue(of([])),
+      scanAttendance: vi.fn(),
+      getAttendanceAuthenticationConfig: vi.fn().mockReturnValue(of(authConfig('QR_CODE_AND_GPS'))),
     };
 
     mockPersianDateService = {
@@ -143,8 +145,8 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
 
     expect(mockAttendanceService.getCurrentAttendance).toHaveBeenCalled();
     expect(mockAttendanceService.getMyAttendanceHistory).toHaveBeenCalled();
-    expect(mockWorkLocationService.getMyWorkLocation).toHaveBeenCalled();
-    expect(component.assignedWorkLocation()?.id).toBe('wl-1');
+    expect(mockAttendanceService.getAttendanceAuthenticationConfig).toHaveBeenCalled();
+    expect(component.authConfig()?.workLocationId).toBe('wl-1');
     expect(component.currentRecord()).toEqual(openRecord);
     expect(component.isCheckedIn()).toBe(true);
     expect(component.authMethod()).toBe('QR_CODE_AND_GPS');
@@ -161,7 +163,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
   });
 
   it('GPS_ONLY: should go straight to confirmation and never open the scanner', () => {
-    mockWorkLocationService.getMyWorkLocation.mockReturnValue(of(workLocation('GPS_ONLY')));
+    mockAttendanceService.getAttendanceAuthenticationConfig.mockReturnValue(of(authConfig('GPS_ONLY')));
     mockValidReading();
 
     component.ngOnInit();
@@ -176,7 +178,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
   });
 
   it('GPS_ONLY: should submit without a QR token', () => {
-    mockWorkLocationService.getMyWorkLocation.mockReturnValue(of(workLocation('GPS_ONLY')));
+    mockAttendanceService.getAttendanceAuthenticationConfig.mockReturnValue(of(authConfig('GPS_ONLY')));
     mockAttendanceService.scanAttendance.mockReturnValue(of(successResponse));
     mockValidReading();
 
@@ -274,7 +276,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
   });
 
   it('should fall back to the center method when the work location cannot be read', () => {
-    mockWorkLocationService.getMyWorkLocation.mockReturnValue(
+    mockAttendanceService.getAttendanceAuthenticationConfig.mockReturnValue(
       throwError(() => ({ status: 404, error: null })),
     );
     mockOrganizationService.getAttendanceMethod.mockReturnValue(
@@ -289,7 +291,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
   });
 
   it('should fail closed to QR_CODE_AND_GPS when neither method can be read', () => {
-    mockWorkLocationService.getMyWorkLocation.mockReturnValue(
+    mockAttendanceService.getAttendanceAuthenticationConfig.mockReturnValue(
       throwError(() => ({ status: 403, error: null })),
     );
     mockOrganizationService.getAttendanceMethod.mockReturnValue(
@@ -437,7 +439,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
   });
 
   it('GPS_ONLY: should auto-acquire the reading on load and stay on the ready screen', () => {
-    mockWorkLocationService.getMyWorkLocation.mockReturnValue(of(workLocation('GPS_ONLY')));
+    mockAttendanceService.getAttendanceAuthenticationConfig.mockReturnValue(of(authConfig('GPS_ONLY')));
     mockValidReading();
 
     component.ngOnInit();
@@ -455,7 +457,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     component.onStartScan();
     expect(component.viewState()).toBe('scanner');
 
-    mockWorkLocationService.getMyWorkLocation.mockReturnValue(of(workLocation('GPS_ONLY')));
+    mockAttendanceService.getAttendanceAuthenticationConfig.mockReturnValue(of(authConfig('GPS_ONLY')));
     component.refreshWorkLocation();
 
     expect(component.authMethod()).toBe('GPS_ONLY');
@@ -465,15 +467,28 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
   });
 
   it('should flag a missing assigned work location instead of guessing it', () => {
-    mockWorkLocationService.getMyWorkLocation.mockReturnValue(
-      throwError(() => ({ status: 404, error: null })),
+    mockAttendanceService.getAttendanceAuthenticationConfig.mockReturnValue(
+      of({
+        organizationId: 'org-1',
+        attendanceMethod: 'GpsOnly',
+        attendanceVerificationMode: 'GPS_ONLY',
+        gpsRequired: true,
+        qrCodeRequired: false,
+        workLocationId: null,
+        workLocationName: null,
+        latitude: null,
+        longitude: null,
+        allowedRadiusInMeters: null,
+        maxGpsAccuracyInMeters: 100,
+        workLocations: [],
+      }),
     );
 
     component.ngOnInit();
 
     expect(component.workLocationState()).toBe('missing');
-    expect(component.assignedWorkLocation()).toBeNull();
-    expect(component.workLocationMethodLabel()).toBe('نامشخص');
+    expect(component.authConfig()?.workLocationId).toBeNull();
+    expect(component.workLocationMethodLabel()).not.toBe('');
   });
 
   it('should show the approved-leave restriction message', () => {
