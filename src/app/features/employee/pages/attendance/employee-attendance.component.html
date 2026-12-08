@@ -1,432 +1,875 @@
-<div class="space-y-5 pb-8">
-  <!-- Header Title, Date & Configured Method -->
-  <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm text-center space-y-2">
-    <h1 class="text-xl font-bold text-slate-800">ثبت حضور و غیاب</h1>
-    <p class="text-xs text-slate-500 mt-1 font-medium">{{ todayJalaliDate() }}</p>
-
-    <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
-      <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-        روش اعتبارسنجی محل کار:
-        <span class="text-slate-800">{{ authMethodLabel() }}</span>
-      </span>
-      <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
-        {{ stepLabel() }}
-      </span>
-    </div>
-  </div>
-
-  <!-- Loading State -->
-  @if (viewState() === 'loading') {
-    <div class="bg-white rounded-2xl p-8 border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center">
-      <svg class="animate-spin h-8 w-8 text-blue-600 mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-      </svg>
-      <p class="text-sm font-medium text-slate-600">در حال دریافت وضعیت حضور و غیاب...</p>
-    </div>
-  }
-
-  <!-- QR Scanner View State — only reachable for GPS + QR centers, after GPS -->
-  @if (viewState() === 'scanner' && requiresQrCode()) {
-    <div class="bg-blue-50 border border-blue-200 text-blue-800 rounded-2xl p-3 text-xs font-medium">
-      موقعیت مکانی شما تأیید شد. اکنون کد QR محل کار را اسکن کنید.
-    </div>
-    <app-qr-scanner
-      (scanSuccess)="onQrScanned($event)"
-      (scanError)="onScannerError($event)"
-      (cancel)="onScannerCancel()"
-    ></app-qr-scanner>
-  }
-
-  <!-- Getting Location State -->
-  @if (viewState() === 'gettingLocation') {
-    <div class="bg-white rounded-2xl p-8 border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center space-y-3">
-      <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center animate-pulse">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
-        </svg>
-      </div>
-      <h3 class="text-base font-bold text-slate-800">در حال بررسی موقعیت شما...</h3>
-      <p class="text-xs text-slate-500">لطفاً موقعیت مکانی (GPS) خود را فعال نگه دارید.</p>
-      @if (requiresQrCode()) {
-        <p class="text-[11px] text-slate-400">پس از تأیید موقعیت مکانی، امکان اسکن کد QR فراهم می‌شود.</p>
-      }
-    </div>
-  }
-
-  <!-- Confirmation State -->
-  @if (viewState() === 'confirming') {
-    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-      <div class="text-center space-y-1">
-        <h3 class="text-base font-bold text-slate-800">تأیید ثبت تردد</h3>
-        <p class="text-xs text-slate-500">لطفاً قبل از ثبت، اطلاعات زیر را بررسی کنید.</p>
-      </div>
-
-      <div class="bg-slate-50 rounded-xl p-4 border border-slate-100 space-y-2 text-xs">
-        <div class="flex items-center justify-between">
-          <span class="text-slate-500">عملیات</span>
-          <span class="font-bold text-slate-800">{{ pendingActionLabel() }}</span>
-        </div>
-        @if (pendingPosition) {
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">دقت GPS</span>
-            <span class="font-bold text-slate-800">{{ pendingPosition.coords.accuracy | number:'1.0-1' }} متر</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">عرض جغرافیایی موقعیت شما</span>
-            <span class="font-bold text-slate-800" dir="ltr">{{ formatCoordinate(pendingPosition.coords.latitude) }}</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-slate-500">طول جغرافیایی موقعیت شما</span>
-            <span class="font-bold text-slate-800" dir="ltr">{{ formatCoordinate(pendingPosition.coords.longitude) }}</span>
-          </div>
-          @if (requiresQrCode()) {
-            <div class="flex items-center justify-between border-t border-slate-200 pt-2">
-              <span class="text-slate-500">کد QR محل کار</span>
-              <span class="inline-flex items-center gap-1 font-bold text-emerald-700">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                اسکن و ارسال شد
-              </span>
-            </div>
-          }
-          <p class="pt-1 text-[11px] leading-5 text-slate-400">
-            این مختصات موقعیت فعلی شماست؛ محل کار و فاصله مجاز در سرور تعیین می‌شود.
-          </p>
-        }
-      </div>
-
-      <p class="text-[11px] text-slate-400 text-center leading-relaxed">
-        @if (requiresQrCode()) {
-          اعتبار موقعیت مکانی، فاصله تا محل کار و کد QR در سرور بررسی می‌شود.
-        } @else {
-          اعتبار موقعیت مکانی و فاصله تا محل کار در سرور بررسی می‌شود.
-        }
+<div class="space-y-5 pb-10">
+  <!-- Page header -->
+  <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h1 class="text-xl font-bold text-slate-800 sm:text-2xl">حضور و غیاب</h1>
+      <p class="mt-1 text-xs text-slate-500 sm:text-sm">
+        ثبت ورود و خروج با اعتبارسنجی محل کار؛ وضعیت امروز و سوابق تردد شما.
       </p>
-
-      <div class="flex gap-2">
-        <button
-          type="button"
-          (click)="onCancelConfirmation()"
-          class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition"
-        >
-          انصراف
-        </button>
-        <button
-          type="button"
-          (click)="onConfirmAttendance()"
-          class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition"
-        >
-          تأیید و ثبت
-        </button>
-      </div>
     </div>
-  }
 
-  <!-- Submitting State -->
-  @if (viewState() === 'submitting') {
-    <div class="bg-white rounded-2xl p-8 border border-slate-200 shadow-sm flex flex-col items-center justify-center text-center space-y-3">
-      <svg class="animate-spin h-8 w-8 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-      </svg>
-      <h3 class="text-base font-bold text-slate-800">در حال ثبت تردد...</h3>
-      <p class="text-xs text-slate-500">لطفاً چند لحظه شکیبا باشید.</p>
-    </div>
-  }
-
-  <!-- Success View State -->
-  @if (viewState() === 'success') {
-    <div class="bg-white rounded-2xl p-6 border border-emerald-200 shadow-sm flex flex-col items-center justify-center text-center space-y-4">
-      <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
-        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+    <div class="flex flex-wrap items-center gap-2">
+      <span
+        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-600 shadow-xs"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
         </svg>
-      </div>
+        {{ todayJalaliDate() }}
+      </span>
 
-      <div>
-        <h3 class="text-lg font-bold text-emerald-800">{{ lastResultTitle() }}</h3>
-        <p class="text-xs text-slate-500 mt-1">{{ lastResult()?.message }}</p>
-        @if (lastResult()?.data?.workLocationName) {
-          <p class="text-xs text-slate-500 mt-1">
-            محل کار: {{ lastResult()?.data?.workLocationName }}
-            @if (lastResult()?.data?.distanceInMeters !== null && lastResult()?.data?.distanceInMeters !== undefined) {
-              (فاصله: {{ lastResult()?.data?.distanceInMeters | persianDigits }} متر)
-            }
-          </p>
-        }
-        @if (lastResult()?.data?.shiftName) {
-          <p class="text-xs text-slate-400 mt-1">شیفت: {{ lastResult()?.data?.shiftName }}</p>
-        }
-        @if (lastResult()?.data?.isLate) {
-          <span class="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
-            ثبت با تأخیر
-          </span>
-        }
-        @if (lastResult()?.data?.isEarlyDeparture) {
-          <span class="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
-            خروج پیش از پایان شیفت
-          </span>
-        }
-        @if (lastResult()?.data?.isReplay) {
-          <p class="text-[11px] text-slate-400 mt-1">این درخواست قبلاً ثبت شده بود.</p>
-        }
-      </div>
-
-      <div class="w-full bg-emerald-50/60 rounded-xl p-4 border border-emerald-100 flex justify-around">
-        <div>
-          <span class="block text-[11px] text-slate-500">ساعت ورود</span>
-          <span class="text-base font-bold text-slate-800">{{ checkInTime() | persianDigits }}</span>
-        </div>
-        @if (todayRecord()?.checkOutTime) {
-          <div class="border-r border-emerald-200 pr-4">
-            <span class="block text-[11px] text-slate-500">ساعت خروج</span>
-            <span class="text-base font-bold text-slate-800">{{ checkOutTime() | persianDigits }}</span>
-          </div>
-        }
-      </div>
+      <span
+        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-700 shadow-xs"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 3" />
+        </svg>
+        <span dir="ltr">{{ currentTime() | persianDigits }}</span>
+      </span>
 
       <button
         type="button"
-        (click)="onViewTodayStatus()"
-        class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition shadow-sm"
+        (click)="onRefreshAll()"
+        [disabled]="viewState() === 'loading' || refreshingWorkLocation()"
+        aria-label="به‌روزرسانی وضعیت تردد و تنظیمات محل کار"
+        class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-xs transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        مشاهده وضعیت امروز
-      </button>
-    </div>
-  }
-
-  <!-- Error View State -->
-  @if (viewState() === 'error') {
-    <div class="bg-white rounded-2xl p-6 border border-rose-200 shadow-sm flex flex-col items-center justify-center text-center space-y-4">
-      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-        </svg>
-      </div>
-
-      <div class="space-y-1">
-        <h3 class="text-base font-bold text-slate-800">خطا در ثبت حضور و غیاب</h3>
-        @if (gpsOutsideRadius()) {
-          <p class="text-xs font-bold text-rose-700">GPS: خارج از محدوده مجاز</p>
-        }
-        <p class="text-xs text-rose-600 font-medium leading-relaxed px-2">
-          {{ errorMessage() || 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.' }}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        (click)="onRetry()"
-        class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-bold transition"
-      >
-        تلاش مجدد
-      </button>
-    </div>
-  }
-
-  <!-- Main Today Status View (Ready State) -->
-  @if (viewState() === 'ready') {
-    @if (attendanceLoadFailed()) {
-      <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3 text-xs font-medium">
-        وضعیت ثبت حضور هنوز مشخص نیست؛ در حال بررسی مجدد هستیم.
-      </div>
-    }
-
-    <!-- Today's Status Card -->
-    <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h2 class="text-sm font-bold text-slate-800">وضعیت امروز</h2>
-
-        @if (isCheckedIn()) {
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            در محل کار (حاضر)
-          </span>
-        } @else if (isCheckedOut()) {
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
-            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
-            خروج ثبت شده
-          </span>
-        } @else {
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
-            <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-            هنوز ورود ثبت نشده
-          </span>
-        }
-      </div>
-
-      <!-- Time Statistics -->
-      <div class="grid grid-cols-3 gap-3 text-center bg-slate-50/70 p-3 rounded-xl border border-slate-100">
-        <div>
-          <span class="block text-[11px] text-slate-400 mb-0.5">ورود</span>
-          <span class="text-sm font-bold text-slate-800">{{ checkInTime() | persianDigits }}</span>
-        </div>
-        <div class="border-x border-slate-200 px-2">
-          <span class="block text-[11px] text-slate-400 mb-0.5">خروج</span>
-          <span class="text-sm font-bold text-slate-800">{{ checkOutTime() | persianDigits }}</span>
-        </div>
-        <div>
-          <span class="block text-[11px] text-slate-400 mb-0.5">مدت کار</span>
-          <span class="text-sm font-bold text-slate-800">{{ workDuration() | persianDigits }}</span>
-        </div>
-      </div>
-
-      @if (todayRecord()) {
-        <div class="flex items-center justify-between text-xs bg-white rounded-xl border border-slate-100 px-3 py-2.5">
-          <span class="text-slate-500">وضعیت ثبت‌شده</span>
-          <app-status-badge [label]="todayStatus().label" [tone]="todayStatus().tone"></app-status-badge>
-        </div>
-      }
-
-      <!-- Live verification status indicators -->
-      <div class="grid gap-2" [class.sm:grid-cols-2]="requiresQrCode()">
-        <div
-          class="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-[11px] font-semibold"
-          [ngClass]="
-            gpsStatus().tone === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-              : gpsStatus().tone === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-700'
-                : 'border-slate-200 bg-slate-50 text-slate-600'
-          "
-          role="status"
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          [class.animate-spin]="viewState() === 'loading' || refreshingWorkLocation()"
         >
-          <span
-            class="h-2 w-2 flex-none rounded-full"
-            [ngClass]="
-              gpsStatus().tone === 'success'
-                ? 'bg-emerald-500'
-                : gpsStatus().tone === 'error'
-                  ? 'bg-rose-500'
-                  : 'bg-slate-400 animate-pulse'
-            "
-          ></span>
-          GPS: {{ gpsStatus().label }}
-          @if (gpsVerified() && gpsAccuracyInMeters() !== null) {
-            <span class="font-normal text-slate-500">
-              (دقت {{ gpsAccuracyInMeters() | persianDigits }} متر)
-            </span>
-          }
-        </div>
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <path d="M21 3v6h-6" />
+        </svg>
+      </button>
+    </div>
+  </header>
 
-        @if (requiresQrCode()) {
+  @if (attendanceLoadFailed()) {
+    <div
+      class="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] font-medium leading-5 text-amber-800"
+      role="status"
+    >
+      وضعیت تردد امروز از سرور دریافت نشد. ممکن است ارتباط موقتاً قطع باشد؛ با دکمه به‌روزرسانی
+      دوباره تلاش کنید.
+    </div>
+  }
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:items-start">
+    <!-- Main column -->
+    <div class="space-y-4 lg:col-span-2">
+      @if (viewState() === 'scanner' && requiresQrCode()) {
+        <!-- QR scanning flow (GPS already verified) -->
+        <div class="space-y-3">
           <div
-            class="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-[11px] font-semibold"
-            [ngClass]="
-              qrStatus().tone === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border-slate-200 bg-slate-50 text-slate-600'
-            "
+            class="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3"
             role="status"
           >
-            <span
-              class="h-2 w-2 flex-none rounded-full"
-              [ngClass]="qrStatus().tone === 'success' ? 'bg-emerald-500' : 'bg-slate-400'"
-            ></span>
-            QR: {{ qrStatus().label }}
-          </div>
-        }
-      </div>
-
-      <!-- Authentication steps -->
-      <div class="rounded-xl border border-slate-100 bg-white p-3">
-        <ol class="space-y-2">
-          <li class="flex items-start gap-2 text-[11px] leading-5" [class]="gpsVerified() ? 'text-emerald-700' : 'text-slate-600'">
-            <span
-              class="mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
-              [class]="gpsVerified() ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'"
-            >۱</span>
-            <span>
-              اعتبارسنجی موقعیت مکانی (GPS)
-              @if (gpsVerified() && gpsAccuracyInMeters() !== null) {
-                — دقت ثبت‌شده: {{ gpsAccuracyInMeters() | persianDigits }} متر
+            <svg
+              class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+            <div class="text-[11px] leading-5 text-emerald-800">
+              <p class="font-bold">موقعیت مکانی شما تأیید شد.</p>
+              @if (gpsAccuracyInMeters() !== null) {
+                <p class="text-emerald-700">
+                  دقت خوانده‌شده: {{ gpsAccuracyInMeters() | persianDigits }} متر
+                </p>
               }
-            </span>
-          </li>
-          @if (requiresQrCode()) {
-            <li class="flex items-start gap-2 text-[11px] leading-5 text-slate-600">
-              <span
-                class="mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
-                [class]="gpsVerified() ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-400'"
-              >۲</span>
-              <span>
-                اسکن کد QR محل کار
-                @if (!gpsVerified()) {
-                  — پس از تأیید موقعیت مکانی فعال می‌شود
-                }
-              </span>
-            </li>
-          }
-        </ol>
-      </div>
+              <p class="mt-0.5 text-emerald-700">اکنون کد QR محل کار را مقابل دوربین قرار دهید.</p>
+            </div>
+          </div>
 
-      <!-- Primary Call To Action Button -->
-      <div class="pt-2">
-        <button
-          type="button"
-          (click)="onStartScan()"
-          [disabled]="!authMethodReady()"
-          class="w-full py-3 text-white font-bold text-sm rounded-xl transition shadow-sm flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-60"
-          [class]="isCheckedIn() ? 'bg-amber-600 hover:bg-amber-700 active:bg-amber-800' : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'"
-        >
-          @if (requiresQrCode()) {
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path>
-            </svg>
-          } @else {
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
-            </svg>
-          }
-          <span>{{ authMethodReady() ? startButtonLabel() : 'در حال دریافت تنظیمات مرکز...' }}</span>
-        </button>
-
-        <p class="mt-2 text-center text-[11px] leading-relaxed text-slate-400">
-          @if (requiresQrCode()) {
-            ابتدا موقعیت مکانی شما بررسی می‌شود؛ سپس دوربین برای اسکن کد QR محل کار فعال می‌شود.
-          } @else {
-            ثبت تردد این مرکز فقط با اعتبارسنجی موقعیت مکانی انجام می‌شود؛ نیازی به کد QR و دوربین نیست.
-          }
-        </p>
-      </div>
-    </div>
-
-    <!-- Attendance History Card -->
-    <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-slate-800">سوابق اخیر تردد</h2>
-        <button
-          type="button"
-          (click)="onRefreshHistory()"
-          class="text-xs font-semibold text-blue-600 hover:text-blue-700"
-        >
-          به‌روزرسانی
-        </button>
-      </div>
-
-      @if (historyItems().length === 0) {
-        <div class="text-center py-4 text-xs font-medium text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-          در دو هفته گذشته رکورد ترددی ثبت نشده است.
+          <app-qr-scanner
+            (scanSuccess)="onQrScanned($event)"
+            (scanError)="onScannerError($event)"
+            (cancel)="onScannerCancel()"
+          ></app-qr-scanner>
         </div>
       } @else {
-        <ul class="divide-y divide-slate-100">
-          @for (item of historyItems(); track item.record.id) {
-            <li class="py-3 flex items-center justify-between gap-3">
+        <!-- Today's attendance and verification -->
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-5"
+          >
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">ثبت تردد امروز</h2>
+              <p class="mt-0.5 text-[11px] text-slate-400">{{ todayJalaliDate() }}</p>
+            </div>
+            <app-status-badge
+              [label]="todayStateLabel()"
+              [tone]="todayStateTone()"
+            ></app-status-badge>
+          </div>
+
+          @if (viewState() === 'loading') {
+            <div class="p-4 sm:p-5">
+              <app-skeleton-loader variant="row" [count]="3"></app-skeleton-loader>
+            </div>
+          } @else {
+            <!-- Today's times -->
+            <div
+              class="grid grid-cols-3 gap-2 border-b border-slate-100 px-4 py-3 text-center sm:px-5"
+            >
+              <div>
+                <span class="block text-[11px] text-slate-400">ورود</span>
+                <span class="mt-0.5 block text-sm font-bold text-slate-800">
+                  {{ checkInTime() | persianDigits }}
+                </span>
+              </div>
+              <div class="border-x border-slate-100">
+                <span class="block text-[11px] text-slate-400">خروج</span>
+                <span class="mt-0.5 block text-sm font-bold text-slate-800">
+                  {{ checkOutTime() | persianDigits }}
+                </span>
+              </div>
+              <div>
+                <span class="block text-[11px] text-slate-400">مدت کار</span>
+                <span class="mt-0.5 block text-sm font-bold text-slate-800">
+                  {{ workDuration() | persianDigits }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Verification statuses -->
+            <div class="px-4 py-3 sm:px-5">
+              <div class="mb-2 flex items-center justify-between">
+                <h3 class="text-[11px] font-bold text-slate-500">اعتبارسنجی حضور</h3>
+                <span class="text-[11px] text-slate-400">{{ authMethodLabel() }}</span>
+              </div>
+
+              <ul
+                class="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100 bg-slate-50/60"
+              >
+                <li class="flex items-start gap-3 px-3.5 py-3">
+                  <span
+                    class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                    [ngClass]="
+                      gpsStatus().tone === 'success'
+                        ? 'bg-emerald-100 text-emerald-600'
+                        : gpsStatus().tone === 'error'
+                          ? 'bg-rose-100 text-rose-600'
+                          : 'bg-slate-200/70 text-slate-500'
+                    "
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M17.657 16.657 13.414 20.9a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0Z"
+                      />
+                      <path d="M15 11a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    </svg>
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                      <span class="text-xs font-semibold text-slate-700">موقعیت مکانی (GPS)</span>
+                      <span
+                        class="inline-flex items-center gap-1.5 text-[11px] font-semibold"
+                        [ngClass]="
+                          gpsStatus().tone === 'success'
+                            ? 'text-emerald-700'
+                            : gpsStatus().tone === 'error'
+                              ? 'text-rose-700'
+                              : 'text-slate-500'
+                        "
+                        role="status"
+                      >
+                        <span
+                          class="h-1.5 w-1.5 rounded-full"
+                          [ngClass]="
+                            gpsStatus().tone === 'success'
+                              ? 'bg-emerald-500'
+                              : gpsStatus().tone === 'error'
+                                ? 'bg-rose-500'
+                                : 'animate-pulse bg-slate-400'
+                          "
+                        ></span>
+                        {{ gpsStatus().label }}
+                      </span>
+                    </div>
+
+                    @if (gpsVerified() && gpsAccuracyInMeters() !== null) {
+                      <p class="mt-0.5 text-[11px] text-slate-400">
+                        دقت خوانده‌شده: {{ gpsAccuracyInMeters() | persianDigits }} متر
+                      </p>
+                    }
+
+                    @if (gpsHint()) {
+                      <p
+                        class="mt-1 text-[11px] leading-5"
+                        [ngClass]="
+                          gpsStatus().tone === 'error' ? 'text-rose-600' : 'text-slate-500'
+                        "
+                      >
+                        {{ gpsHint() }}
+                      </p>
+                    }
+                  </div>
+                </li>
+
+                @if (requiresQrCode()) {
+                  <li class="flex items-start gap-3 px-3.5 py-3">
+                    <span
+                      class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                      [ngClass]="
+                        qrStatus().tone === 'success'
+                          ? 'bg-emerald-100 text-emerald-600'
+                          : qrStatus().tone === 'error'
+                            ? 'bg-rose-100 text-rose-600'
+                            : 'bg-slate-200/70 text-slate-500'
+                      "
+                    >
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <rect x="3" y="3" width="7" height="7" rx="1" />
+                        <rect x="14" y="3" width="7" height="7" rx="1" />
+                        <rect x="14" y="14" width="7" height="7" rx="1" />
+                        <path d="M3 14h3v3H3zM9 14v7M9 3v4" />
+                      </svg>
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <span class="text-xs font-semibold text-slate-700">کد QR محل کار</span>
+                        <span
+                          class="inline-flex items-center gap-1.5 text-[11px] font-semibold"
+                          [ngClass]="
+                            qrStatus().tone === 'success'
+                              ? 'text-emerald-700'
+                              : qrStatus().tone === 'error'
+                                ? 'text-rose-700'
+                                : 'text-slate-500'
+                          "
+                          role="status"
+                        >
+                          <span
+                            class="h-1.5 w-1.5 rounded-full"
+                            [ngClass]="
+                              qrStatus().tone === 'success'
+                                ? 'bg-emerald-500'
+                                : qrStatus().tone === 'error'
+                                  ? 'bg-rose-500'
+                                  : 'bg-slate-400'
+                            "
+                          ></span>
+                          {{ qrStatus().label }}
+                        </span>
+                      </div>
+                      <p class="mt-0.5 text-[11px] leading-5 text-slate-400">
+                        @if (gpsVerified()) {
+                          دوربین فقط هنگام اسکن فعال می‌شود و پس از پایان، آزاد می‌گردد.
+                        } @else {
+                          پس از تأیید موقعیت مکانی، اسکن کد QR فعال می‌شود.
+                        }
+                      </p>
+                    </div>
+                  </li>
+                }
+              </ul>
+            </div>
+
+            <!-- Action area -->
+            <div class="border-t border-slate-100 bg-slate-50/50 px-4 py-4 sm:px-5">
+              @switch (viewState()) {
+                @case ('ready') {
+                  <button
+                    type="button"
+                    (click)="onStartScan()"
+                    [disabled]="primaryDisabled()"
+                    class="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60"
+                    [ngClass]="
+                      isCheckedIn()
+                        ? 'bg-amber-600 hover:bg-amber-700 active:bg-amber-800'
+                        : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'
+                    "
+                  >
+                    @if (requiresQrCode()) {
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <rect x="3" y="3" width="7" height="7" rx="1" />
+                        <rect x="14" y="3" width="7" height="7" rx="1" />
+                        <rect x="14" y="14" width="7" height="7" rx="1" />
+                        <path d="M3 14h3v3H3zM9 14v7" />
+                      </svg>
+                    } @else {
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path
+                          d="M17.657 16.657 13.414 20.9a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0Z"
+                        />
+                        <path d="M15 11a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                      </svg>
+                    }
+                    <span>{{
+                      authMethodReady() ? startButtonLabel() : 'در حال دریافت تنظیمات محل کار...'
+                    }}</span>
+                  </button>
+
+                  <p class="mt-2 text-center text-[11px] leading-5 text-slate-400">
+                    @if (!requiresQrCode()) {
+                      ثبت تردد این محل کار فقط با اعتبارسنجی موقعیت مکانی انجام می‌شود؛ دوربین فعال
+                      نمی‌شود.
+                    } @else if (gpsVerified()) {
+                      موقعیت مکانی شما تأیید شده است؛ برای ادامه کد QR را اسکن کنید.
+                    } @else {
+                      ابتدا موقعیت مکانی بررسی می‌شود؛ سپس دوربین برای اسکن کد QR فعال می‌گردد.
+                    }
+                  </p>
+                }
+
+                @case ('gettingLocation') {
+                  <button
+                    type="button"
+                    disabled
+                    aria-busy="true"
+                    class="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600/90 py-3 text-sm font-bold text-white opacity-80"
+                  >
+                    <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle
+                        class="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        stroke-width="4"
+                      ></circle>
+                      <path
+                        class="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z"
+                      ></path>
+                    </svg>
+                    در حال دریافت موقعیت مکانی...
+                  </button>
+                  <p class="mt-2 text-center text-[11px] leading-5 text-slate-400">
+                    هرگاه مرورگر درخواست دسترسی نمایش داد، آن را تأیید کنید. موقعیت مکانی را فعال
+                    نگه دارید.
+                  </p>
+                }
+
+                @case ('submitting') {
+                  <button
+                    type="button"
+                    disabled
+                    aria-busy="true"
+                    class="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600/90 py-3 text-sm font-bold text-white opacity-80"
+                  >
+                    <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle
+                        class="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        stroke-width="4"
+                      ></circle>
+                      <path
+                        class="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z"
+                      ></path>
+                    </svg>
+                    در حال ثبت تردد...
+                  </button>
+                  <p class="mt-2 text-center text-[11px] text-slate-400">
+                    لطفاً صفحه را باز نگه دارید و دوباره کلیک نکنید.
+                  </p>
+                }
+
+                @case ('confirming') {
+                  <div
+                    class="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3.5"
+                    role="group"
+                    aria-label="تأیید ثبت تردد"
+                  >
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="text-slate-500">عملیات</span>
+                      <span class="font-bold text-slate-800">{{ pendingActionLabel() }}</span>
+                    </div>
+                    @if (gpsAccuracyInMeters() !== null) {
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-500">دقت موقعیت مکانی</span>
+                        <span class="font-bold text-slate-800"
+                          >{{ gpsAccuracyInMeters() | persianDigits }} متر</span
+                        >
+                      </div>
+                    }
+                    @if (requiresQrCode()) {
+                      <div
+                        class="flex items-center justify-between border-t border-slate-100 pt-2 text-xs"
+                      >
+                        <span class="text-slate-500">کد QR محل کار</span>
+                        <span class="inline-flex items-center gap-1.5 font-bold text-emerald-700">
+                          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                          اسکن شد
+                        </span>
+                      </div>
+                    }
+                    <p class="text-[11px] leading-5 text-slate-400">
+                      @if (requiresQrCode()) {
+                        اعتبار موقعیت مکانی، فاصله تا محل کار و کد QR در سرور بررسی می‌شود.
+                      } @else {
+                        اعتبار موقعیت مکانی و فاصله تا محل کار در سرور بررسی می‌شود.
+                      }
+                    </p>
+                    <div class="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        (click)="onCancelConfirmation()"
+                        class="flex-1 rounded-xl bg-slate-100 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
+                      >
+                        انصراف
+                      </button>
+                      <button
+                        type="button"
+                        (click)="onConfirmAttendance()"
+                        class="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700"
+                      >
+                        تأیید و ثبت
+                      </button>
+                    </div>
+                  </div>
+                }
+
+                @case ('success') {
+                  <div
+                    class="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4"
+                    role="status"
+                  >
+                    <div class="flex items-start gap-3">
+                      <span
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600"
+                      >
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                      </span>
+                      <div class="min-w-0">
+                        <p class="text-sm font-bold text-emerald-800">{{ lastResultTitle() }}</p>
+                        <p class="mt-0.5 text-[11px] leading-5 text-emerald-700">
+                          {{ lastResult()?.message }}
+                        </p>
+                        @if (lastResult()?.data?.workLocationName) {
+                          <p class="mt-1 text-[11px] text-emerald-700">
+                            محل کار: {{ lastResult()?.data?.workLocationName }}
+                            @if (
+                              lastResult()?.data?.distanceInMeters !== null &&
+                              lastResult()?.data?.distanceInMeters !== undefined
+                            ) {
+                              (فاصله:
+                              {{ lastResult()?.data?.distanceInMeters | persianDigits }} متر)
+                            }
+                          </p>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span
+                        class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                      >
+                        ورود: {{ checkInTime() | persianDigits }}
+                      </span>
+                      @if (todayRecord()?.checkOutTime) {
+                        <span
+                          class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                        >
+                          خروج: {{ checkOutTime() | persianDigits }}
+                        </span>
+                      }
+                      @if (lastResult()?.data?.isLate) {
+                        <span
+                          class="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800"
+                          >ثبت با تأخیر</span
+                        >
+                      }
+                      @if (lastResult()?.data?.isEarlyDeparture) {
+                        <span
+                          class="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800"
+                          >خروج پیش از پایان شیفت</span
+                        >
+                      }
+                      @if (lastResult()?.data?.isReplay) {
+                        <span
+                          class="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600"
+                          >این درخواست قبلاً ثبت شده بود</span
+                        >
+                      }
+                    </div>
+
+                    <button
+                      type="button"
+                      (click)="onViewTodayStatus()"
+                      class="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700"
+                    >
+                      مشاهده وضعیت امروز
+                    </button>
+                  </div>
+                }
+
+                @case ('error') {
+                  <div
+                    class="space-y-3 rounded-xl border border-rose-200 bg-rose-50/70 p-4"
+                    role="alert"
+                  >
+                    <div class="flex items-start gap-3">
+                      <span
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600"
+                      >
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path
+                            d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"
+                          />
+                        </svg>
+                      </span>
+                      <div class="min-w-0">
+                        <p class="text-sm font-bold text-rose-800">ثبت تردد انجام نشد</p>
+                        <p class="mt-1 text-[11px] leading-5 text-rose-700">
+                          {{
+                            errorMessage() || 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.'
+                          }}
+                        </p>
+                        @if (gpsHint()) {
+                          <p class="mt-1 text-[11px] leading-5 text-slate-600">{{ gpsHint() }}</p>
+                        }
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="onRetry()"
+                      class="w-full rounded-xl bg-slate-800 py-2.5 text-xs font-bold text-white transition hover:bg-slate-900"
+                    >
+                      تلاش مجدد
+                    </button>
+                  </div>
+                }
+              }
+            </div>
+          }
+        </section>
+      }
+    </div>
+
+    <!-- Side column: assigned work location -->
+    <aside class="lg:col-span-1">
+      <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
+          <h2 class="text-sm font-bold text-slate-800">محل کار شما</h2>
+          <button
+            type="button"
+            (click)="refreshWorkLocation(true)"
+            [disabled]="refreshingWorkLocation()"
+            aria-label="به‌روزرسانی اطلاعات محل کار"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              [class.animate-spin]="refreshingWorkLocation()"
+            >
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+        </div>
+
+        @if (workLocationState() === 'loading') {
+          <div class="space-y-2.5 p-4">
+            <div class="h-3 w-2/3 animate-pulse rounded bg-slate-200"></div>
+            <div class="h-2.5 w-1/3 animate-pulse rounded bg-slate-100"></div>
+            <div class="h-16 animate-pulse rounded-xl bg-slate-100"></div>
+          </div>
+        } @else if (workLocationState() === 'loaded') {
+          <div class="space-y-3 p-4">
+            <div class="flex items-start gap-3">
+              <span
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
+                </svg>
+              </span>
               <div class="min-w-0">
-                <p class="text-xs font-bold text-slate-700">
-                  {{ item.record.checkInTime | jalali: 'persian' }}
+                <p class="truncate text-sm font-bold text-slate-800">
+                  {{ assignedWorkLocation()?.name }}
                 </p>
-                <p class="text-[11px] text-slate-400 mt-0.5" dir="rtl">
-                  ورود {{ item.checkIn | persianDigits }} — خروج {{ item.checkOut | persianDigits }}
+                <p
+                  class="mt-0.5 text-[11px] font-medium"
+                  [ngClass]="isWorkLocationActive() ? 'text-emerald-600' : 'text-rose-600'"
+                >
+                  {{ isWorkLocationActive() ? 'محل کار فعال' : 'محل کار غیرفعال' }}
                 </p>
               </div>
-              <app-status-badge [label]="item.status.label" [tone]="item.status.tone"></app-status-badge>
+            </div>
+
+            <dl class="space-y-2 rounded-xl bg-slate-50 p-3 text-[11px]">
+              <div class="flex items-start justify-between gap-2">
+                <dt class="text-slate-500">روش اعتبارسنجی</dt>
+                <dd class="text-left font-bold text-slate-800">{{ workLocationMethodLabel() }}</dd>
+              </div>
+              @if (allowedRadiusLabel()) {
+                <div
+                  class="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2"
+                >
+                  <dt class="text-slate-500">شعاع مجاز</dt>
+                  <dd class="font-bold text-slate-800">
+                    {{ allowedRadiusLabel() | persianDigits }} متر
+                  </dd>
+                </div>
+              }
+            </dl>
+
+            <div
+              class="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2.5 text-[11px]"
+            >
+              <span class="text-slate-500">وضعیت موقعیت شما</span>
+              <span
+                class="inline-flex items-center gap-1.5 font-semibold"
+                [ngClass]="
+                  gpsStatus().tone === 'success'
+                    ? 'text-emerald-700'
+                    : gpsStatus().tone === 'error'
+                      ? 'text-rose-700'
+                      : 'text-slate-500'
+                "
+              >
+                <span
+                  class="h-1.5 w-1.5 rounded-full"
+                  [ngClass]="
+                    gpsStatus().tone === 'success'
+                      ? 'bg-emerald-500'
+                      : gpsStatus().tone === 'error'
+                        ? 'bg-rose-500'
+                        : 'bg-slate-400'
+                  "
+                ></span>
+                {{ gpsStatus().label }}
+              </span>
+            </div>
+
+            @if (!workLocationMethodResolved()) {
+              <p
+                class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800"
+              >
+                روش اعتبارسنجی این محل کار قابل تشخیص نبود؛ برای جلوگیری از ثبت نادرست، حضور با هر
+                دو روش (موقعیت مکانی و کد QR) بررسی می‌شود.
+              </p>
+            }
+          </div>
+        } @else if (workLocationState() === 'missing') {
+          <div class="p-4">
+            <app-empty-state
+              title="محل کاری برای شما تعیین نشده است"
+              description="برای ثبت تردد، مدیر مرکز باید محل کار و روش اعتبارسنجی شما را تنظیم کند."
+              actionLabel="تلاش مجدد"
+              (action)="refreshWorkLocation(true)"
+            ></app-empty-state>
+          </div>
+        } @else {
+          <div class="p-4">
+            <app-empty-state
+              [isError]="true"
+              title="دریافت اطلاعات محل کار ممکن نشد"
+              description="ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید."
+              actionLabel="تلاش مجدد"
+              (action)="refreshWorkLocation(true)"
+            ></app-empty-state>
+          </div>
+        }
+      </section>
+    </aside>
+  </div>
+
+  <!-- Attendance history -->
+  <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3.5 sm:px-5">
+      <div>
+        <h2 class="text-sm font-bold text-slate-800">سوابق تردد</h2>
+        <p class="mt-0.5 text-[11px] text-slate-400">۱۴ روز گذشته</p>
+      </div>
+      <button
+        type="button"
+        (click)="onRefreshHistory()"
+        class="text-[11px] font-semibold text-blue-600 transition hover:text-blue-700"
+      >
+        به‌روزرسانی
+      </button>
+    </div>
+
+    <div class="p-4 sm:p-5">
+      @if (historyItems().length === 0) {
+        <app-empty-state
+          title="ترددی ثبت نشده است"
+          description="در دو هفته گذشته رکورد ترددی برای شما ثبت نشده است."
+        ></app-empty-state>
+      } @else {
+        <!-- Desktop table -->
+        <div class="hidden overflow-x-auto md:block">
+          <table class="w-full text-right text-sm">
+            <thead>
+              <tr class="border-b border-slate-100 text-[11px] font-semibold text-slate-500">
+                <th scope="col" class="px-3 py-2.5 font-semibold">تاریخ</th>
+                <th scope="col" class="px-3 py-2.5 font-semibold">ورود</th>
+                <th scope="col" class="px-3 py-2.5 font-semibold">خروج</th>
+                <th scope="col" class="px-3 py-2.5 font-semibold">مدت کار</th>
+                <th scope="col" class="px-3 py-2.5 font-semibold">وضعیت</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
+              @for (item of historyItems(); track item.record.id) {
+                <tr class="transition hover:bg-slate-50/70">
+                  <td class="px-3 py-3 font-semibold text-slate-800">
+                    <bdi>{{ item.record.checkInTime | jalali: 'persian' : 'YYYY-MM-DD' }}</bdi>
+                  </td>
+                  <td class="px-3 py-3" dir="ltr">{{ item.checkIn | persianDigits }}</td>
+                  <td class="px-3 py-3" dir="ltr">{{ item.checkOut | persianDigits }}</td>
+                  <td class="px-3 py-3 text-slate-600">{{ item.duration | persianDigits }}</td>
+                  <td class="px-3 py-3">
+                    <app-status-badge
+                      [label]="item.status.label"
+                      [tone]="item.status.tone"
+                    ></app-status-badge>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile cards -->
+        <ul class="divide-y divide-slate-100 md:hidden">
+          @for (item of historyItems(); track item.record.id) {
+            <li class="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800">
+                  <bdi>{{ item.record.checkInTime | jalali: 'persian' : 'YYYY-MM-DD' }}</bdi>
+                </p>
+                <p
+                  class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500"
+                >
+                  <span
+                    >ورود:
+                    <bdi dir="ltr" class="font-semibold text-slate-700">{{
+                      item.checkIn | persianDigits
+                    }}</bdi></span
+                  >
+                  <span
+                    >خروج:
+                    <bdi dir="ltr" class="font-semibold text-slate-700">{{
+                      item.checkOut | persianDigits
+                    }}</bdi></span
+                  >
+                </p>
+                <p class="mt-0.5 text-[11px] text-slate-400">
+                  مدت کار: {{ item.duration | persianDigits }}
+                </p>
+              </div>
+              <app-status-badge
+                [label]="item.status.label"
+                [tone]="item.status.tone"
+              ></app-status-badge>
             </li>
           }
         </ul>
       }
     </div>
-  }
+  </section>
 </div>
