@@ -26,9 +26,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
   let mockWorkLocationService: { getMyWorkLocation: ReturnType<typeof vi.fn> };
   let mockPersianDateService: { getTodayFormatted: ReturnType<typeof vi.fn> };
 
-  function workLocation(
-    method: 'GPS_ONLY' | 'QR_CODE_AND_GPS'
-  ): WorkLocationResponseDto {
+  function workLocation(method: 'GPS_ONLY' | 'QR_CODE_AND_GPS'): WorkLocationResponseDto {
     return {
       id: 'wl-1',
       organizationId: 'org-1',
@@ -69,10 +67,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
 
   /** Installs a geolocation implementation on `navigator`. */
   function mockGeolocation(
-    implementation: (
-      success: PositionCallback,
-      error: PositionErrorCallback
-    ) => void
+    implementation: (success: PositionCallback, error: PositionErrorCallback) => void,
   ): void {
     Object.defineProperty(global.navigator, 'geolocation', {
       value: { getCurrentPosition: vi.fn(implementation) },
@@ -124,9 +119,9 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
 
     mockOrganizationService = {
       // `Both` (legacy) = GPS + QR Code center.
-      getAttendanceMethod: vi.fn().mockReturnValue(
-        of({ organizationId: 'org-1', attendanceMethod: 'Both' })
-      ),
+      getAttendanceMethod: vi
+        .fn()
+        .mockReturnValue(of({ organizationId: 'org-1', attendanceMethod: 'Both' })),
     };
 
     mockWorkLocationService = {
@@ -280,10 +275,10 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
 
   it('should fall back to the center method when the work location cannot be read', () => {
     mockWorkLocationService.getMyWorkLocation.mockReturnValue(
-      throwError(() => ({ status: 404, error: null }))
+      throwError(() => ({ status: 404, error: null })),
     );
     mockOrganizationService.getAttendanceMethod.mockReturnValue(
-      of({ organizationId: 'org-1', attendanceMethod: 'GpsOnly' })
+      of({ organizationId: 'org-1', attendanceMethod: 'GpsOnly' }),
     );
 
     component.ngOnInit();
@@ -295,10 +290,10 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
 
   it('should fail closed to QR_CODE_AND_GPS when neither method can be read', () => {
     mockWorkLocationService.getMyWorkLocation.mockReturnValue(
-      throwError(() => ({ status: 403, error: null }))
+      throwError(() => ({ status: 403, error: null })),
     );
     mockOrganizationService.getAttendanceMethod.mockReturnValue(
-      throwError(() => ({ status: 403, error: null }))
+      throwError(() => ({ status: 403, error: null })),
     );
     mockValidReading();
 
@@ -381,7 +376,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
           code: 'QR_CODE_EXPIRED',
           message: 'QR token expired',
         },
-      }))
+      })),
     );
     mockValidReading();
 
@@ -392,7 +387,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
 
     expect(component.viewState()).toBe('error');
     expect(component.errorMessage()).toBe(
-      'کد QR منقضی شده است. لطفاً کد جدید محل کار را اسکن کنید.'
+      'کد QR منقضی شده است. لطفاً کد جدید محل کار را اسکن کنید.',
     );
   });
 
@@ -405,7 +400,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
           code: 'OUTSIDE_ALLOWED_RADIUS',
           message: 'outside',
         },
-      }))
+      })),
     );
     mockValidReading();
 
@@ -428,7 +423,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
           code: 'EMPLOYEE_NOT_AUTHORIZED',
           message: 'forbidden',
         },
-      }))
+      })),
     );
     mockValidReading();
 
@@ -438,9 +433,47 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     component.onConfirmAttendance();
 
     expect(component.viewState()).toBe('error');
-    expect(component.errorMessage()).toBe(
-      'شما مجاز به ثبت تردد در این محل کار نیستید.'
+    expect(component.errorMessage()).toBe('شما مجاز به ثبت تردد در این محل کار نیستید.');
+  });
+
+  it('GPS_ONLY: should auto-acquire the reading on load and stay on the ready screen', () => {
+    mockWorkLocationService.getMyWorkLocation.mockReturnValue(of(workLocation('GPS_ONLY')));
+    mockValidReading();
+
+    component.ngOnInit();
+
+    expect(component.requiresQrCode()).toBe(false);
+    expect(component.gpsVerified()).toBe(true);
+    expect(component.viewState()).toBe('ready');
+    expect(component.startButtonLabel()).toBe('ثبت ورود');
+  });
+
+  it('should re-apply the method and clear the attempt when the work location changes', () => {
+    mockValidReading();
+
+    component.ngOnInit();
+    component.onStartScan();
+    expect(component.viewState()).toBe('scanner');
+
+    mockWorkLocationService.getMyWorkLocation.mockReturnValue(of(workLocation('GPS_ONLY')));
+    component.refreshWorkLocation();
+
+    expect(component.authMethod()).toBe('GPS_ONLY');
+    expect(component.requiresQrCode()).toBe(false);
+    expect(component.qrScanned()).toBe(false);
+    expect(component.viewState()).not.toBe('scanner');
+  });
+
+  it('should flag a missing assigned work location instead of guessing it', () => {
+    mockWorkLocationService.getMyWorkLocation.mockReturnValue(
+      throwError(() => ({ status: 404, error: null })),
     );
+
+    component.ngOnInit();
+
+    expect(component.workLocationState()).toBe('missing');
+    expect(component.assignedWorkLocation()).toBeNull();
+    expect(component.workLocationMethodLabel()).toBe('نامشخص');
   });
 
   it('should show the approved-leave restriction message', () => {
@@ -452,7 +485,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
           detail: 'امکان ثبت تردد در بازه مرخصی تأییدشده وجود ندارد.',
           errorCode: 'ATTENDANCE_BLOCKED_BY_APPROVED_LEAVE',
         },
-      }))
+      })),
     );
     mockValidReading();
 
@@ -462,8 +495,6 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     component.onConfirmAttendance();
 
     expect(component.viewState()).toBe('error');
-    expect(component.errorMessage()).toBe(
-      'امکان ثبت تردد در بازه مرخصی تأییدشده وجود ندارد.'
-    );
+    expect(component.errorMessage()).toBe('امکان ثبت تردد در بازه مرخصی تأییدشده وجود ندارد.');
   });
 });
