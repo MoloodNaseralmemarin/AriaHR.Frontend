@@ -30,6 +30,12 @@ import {
 } from '../../components/work-location-map/work-location-map.component';
 import { QrCodeMode, QrCodeSettingsDto } from '../../models/qr-code-settings.dto';
 import { UpdateWorkLocationDto } from '../../models/update-work-location.dto';
+import {
+  WORK_LOCATION_ATTENDANCE_METHOD_OPTIONS,
+  WorkLocationAttendanceVerificationMethod,
+  getWorkLocationAttendanceMethodLabel,
+  toWorkLocationAttendanceVerificationMethod,
+} from '../../models/work-location-attendance-method.dto';
 import { WorkLocationQrView } from '../../models/work-location-qr-view.model';
 import { WorkLocationResponseDto } from '../../models/work-location-response.dto';
 import { WorkLocationService } from '../../services/work-location.service';
@@ -107,6 +113,13 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
   readonly minRadius = WORK_LOCATION_MIN_RADIUS_METERS;
   readonly maxRadius = WORK_LOCATION_MAX_RADIUS_METERS;
   readonly nameMaxLength = WORK_LOCATION_NAME_MAX_LENGTH;
+  readonly attendanceMethodOptions = WORK_LOCATION_ATTENDANCE_METHOD_OPTIONS;
+
+  /**
+   * Set when the API returned a method this client cannot interpret. The form
+   * then stays empty (required) instead of silently showing a wrong default.
+   */
+  readonly unsupportedAttendanceMethod = signal<string | null>(null);
 
   readonly form = this.fb.group({
     name: [
@@ -121,6 +134,10 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
         Validators.max(WORK_LOCATION_MAX_RADIUS_METERS),
       ],
     ],
+    attendanceVerificationMethod: this.fb.control<WorkLocationAttendanceVerificationMethod | null>(
+      null,
+      Validators.required
+    ),
     isActive: [true],
   });
 
@@ -186,9 +203,22 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
     this.errorMessage.set(null);
   }
 
-  isControlInvalid(name: 'name' | 'radiusInMeters'): boolean {
+  isControlInvalid(
+    name: 'name' | 'radiusInMeters' | 'attendanceVerificationMethod'
+  ): boolean {
     const control = this.form.controls[name];
     return control.invalid && (control.touched || control.dirty);
+  }
+
+  attendanceMethodMessage(): string | null {
+    const control = this.form.controls.attendanceVerificationMethod;
+    return control.invalid ? 'انتخاب روش اعتبارسنجی حضور و غیاب الزامی است.' : null;
+  }
+
+  selectedAttendanceMethodLabel(): string {
+    return getWorkLocationAttendanceMethodLabel(
+      this.form.controls.attendanceVerificationMethod.value
+    );
   }
 
   nameMessage(): string | null {
@@ -271,12 +301,20 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
     }
 
     const value = this.form.getRawValue();
+    const method = value.attendanceVerificationMethod;
+    if (!method) {
+      this.errorMessage.set('انتخاب روش اعتبارسنجی حضور و غیاب الزامی است.');
+      this.form.markAllAsTouched();
+      return;
+    }
+
     const request: UpdateWorkLocationDto = {
       name: value.name.trim(),
       latitude: location.lat,
       longitude: location.lng,
       allowedRadiusInMeters: Number(value.radiusInMeters),
       isActive: value.isActive,
+      attendanceVerificationMethod: method,
     };
 
     this.errorMessage.set(null);
@@ -489,10 +527,20 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
             lat: Number(response.latitude),
             lng: Number(response.longitude),
           });
+          const savedMethod = toWorkLocationAttendanceVerificationMethod(
+            response.attendanceVerificationMethod
+          );
+          this.unsupportedAttendanceMethod.set(
+            savedMethod === null
+              ? String(response.attendanceVerificationMethod ?? '—')
+              : null
+          );
+
           this.form.patchValue(
             {
               name: response.name,
               radiusInMeters: Number(response.allowedRadiusInMeters),
+              attendanceVerificationMethod: savedMethod,
               isActive: response.isActive,
             },
             { emitEvent: false }
@@ -565,6 +613,7 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
     this.loadError.set(null);
     this.selectedLocation.set(null);
     this.workLocation.set(null);
+    this.unsupportedAttendanceMethod.set(null);
     this.qrSettings.set(null);
     this.qrSettingsError.set(null);
     this.qrActionError.set(null);
@@ -577,6 +626,7 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
       {
         name: '',
         radiusInMeters: WORK_LOCATION_DEFAULT_RADIUS_METERS,
+        attendanceVerificationMethod: null,
         isActive: true,
       },
       { emitEvent: false }

@@ -73,6 +73,7 @@ describe('CreateWorkLocationComponent (Isolated Unit Tests)', () => {
 
   function fillValidForm(comp: CreateWorkLocationComponent): void {
     comp.form.controls.name.setValue('دفتر مرکزی');
+    comp.form.controls.attendanceVerificationMethod.setValue('GPS_ONLY');
     comp.onLocationSelected({ lat: 35.7, lng: 51.3 });
   }
 
@@ -87,6 +88,7 @@ describe('CreateWorkLocationComponent (Isolated Unit Tests)', () => {
       longitude: 51.3,
       allowedRadiusInMeters: 200,
       isActive: true,
+      attendanceVerificationMethod: 'GPS_ONLY',
     });
     expect(comp.createdWorkLocationId()).toBe('wl-123');
     expect(comp.submitState()).toBe('success');
@@ -171,6 +173,19 @@ describe('CreateWorkLocationComponent (Isolated Unit Tests)', () => {
 
     radius.setValue(250);
     expect(comp.radiusMessage()).toBeNull();
+  });
+
+  it('should refuse to submit without an attendance verification method', () => {
+    const comp = createComponent();
+    comp.form.controls.name.setValue('دفتر مرکزی');
+    comp.onLocationSelected({ lat: 35.7, lng: 51.3 });
+
+    comp.onSubmit();
+
+    expect(mockWorkLocationService.createWorkLocation).not.toHaveBeenCalled();
+    expect(comp.attendanceMethodMessage()).toBe(
+      'انتخاب روش اعتبارسنجی حضور و غیاب الزامی است.'
+    );
   });
 
   it('should reject whitespace-only names in Persian', () => {

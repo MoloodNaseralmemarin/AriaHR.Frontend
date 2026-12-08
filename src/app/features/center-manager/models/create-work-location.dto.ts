@@ -1,3 +1,5 @@
+import { WorkLocationAttendanceVerificationMethod } from './work-location-attendance-method.dto';
+
 /**
  * `CreateWorkLocationRequest` — body of `POST /api/WorkLocations/work-locations`.
  *
@@ -5,13 +7,13 @@
  * never be sent from the client (a SystemAdmin supplies it separately through
  * the API, not through this screen).
  *
- * `name` and `allowedRadiusInMeters` (1..1000 by default) are required;
- * `latitude` and `longitude` are WGS-84 decimal degrees sent as numbers.
+ * `name`, `allowedRadiusInMeters` (1..1000 by default) and
+ * `attendanceVerificationMethod` are required; `latitude` and `longitude` are
+ * WGS-84 decimal degrees sent as numbers.
  *
- * QR configuration is not part of this contract: the backend creates a static,
- * enabled QR code by default, and the mode/rotation are configured afterwards
- * through the `/qrcode/settings` endpoints. Adding unknown members to this body
- * is rejected by the API.
+ * QR configuration (mode/rotation/enabled) is not part of this contract: it is
+ * configured afterwards through the `/qrcode/settings` endpoints. Adding
+ * unknown members to this body is rejected by the API.
  */
 export interface CreateWorkLocationDto {
   name: string;
@@ -19,4 +21,5 @@ export interface CreateWorkLocationDto {
   longitude: number;
   allowedRadiusInMeters: number;
   isActive: boolean;
+  attendanceVerificationMethod: WorkLocationAttendanceVerificationMethod;
 }

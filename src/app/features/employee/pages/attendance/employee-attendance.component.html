@@ -6,7 +6,7 @@
 
     <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
       <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-        روش اعتبارسنجی مرکز:
+        روش اعتبارسنجی محل کار:
         <span class="text-slate-800">{{ authMethodLabel() }}</span>
       </span>
       <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
@@ -207,6 +207,9 @@
 
       <div class="space-y-1">
         <h3 class="text-base font-bold text-slate-800">خطا در ثبت حضور و غیاب</h3>
+        @if (gpsOutsideRadius()) {
+          <p class="text-xs font-bold text-rose-700">GPS: خارج از محدوده مجاز</p>
+        }
         <p class="text-xs text-rose-600 font-medium leading-relaxed px-2">
           {{ errorMessage() || 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.' }}
         </p>
@@ -275,6 +278,56 @@
           <app-status-badge [label]="todayStatus().label" [tone]="todayStatus().tone"></app-status-badge>
         </div>
       }
+
+      <!-- Live verification status indicators -->
+      <div class="grid gap-2" [class.sm:grid-cols-2]="requiresQrCode()">
+        <div
+          class="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-[11px] font-semibold"
+          [ngClass]="
+            gpsStatus().tone === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+              : gpsStatus().tone === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-700'
+                : 'border-slate-200 bg-slate-50 text-slate-600'
+          "
+          role="status"
+        >
+          <span
+            class="h-2 w-2 flex-none rounded-full"
+            [ngClass]="
+              gpsStatus().tone === 'success'
+                ? 'bg-emerald-500'
+                : gpsStatus().tone === 'error'
+                  ? 'bg-rose-500'
+                  : 'bg-slate-400 animate-pulse'
+            "
+          ></span>
+          GPS: {{ gpsStatus().label }}
+          @if (gpsVerified() && gpsAccuracyInMeters() !== null) {
+            <span class="font-normal text-slate-500">
+              (دقت {{ gpsAccuracyInMeters() | persianDigits }} متر)
+            </span>
+          }
+        </div>
+
+        @if (requiresQrCode()) {
+          <div
+            class="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-[11px] font-semibold"
+            [ngClass]="
+              qrStatus().tone === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-slate-200 bg-slate-50 text-slate-600'
+            "
+            role="status"
+          >
+            <span
+              class="h-2 w-2 flex-none rounded-full"
+              [ngClass]="qrStatus().tone === 'success' ? 'bg-emerald-500' : 'bg-slate-400'"
+            ></span>
+            QR: {{ qrStatus().label }}
+          </div>
+        }
+      </div>
 
       <!-- Authentication steps -->
       <div class="rounded-xl border border-slate-100 bg-white p-3">

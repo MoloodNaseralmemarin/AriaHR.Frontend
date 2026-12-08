@@ -1,10 +1,16 @@
 import { QrCodeMode } from './qr-code-settings.dto';
+import { WorkLocationAttendanceVerificationMethod } from './work-location-attendance-method.dto';
 
 /**
  * `WorkLocationDto` — response of the `/api/WorkLocations/work-locations` endpoints.
  *
  * Coordinates are stored as `decimal(9,6)` and the radius as `decimal(8,1)`;
  * `qrCodeMode` is serialized as a string (`Static` | `Dynamic`).
+ *
+ * `attendanceVerificationMethod` is the persisted `GPS_ONLY` |
+ * `QR_CODE_AND_GPS` enum. It is typed permissively on purpose: an older API may
+ * still serialize it as a number or a legacy name, and callers must normalize it
+ * with `toWorkLocationAttendanceVerificationMethod` instead of inventing a value.
  */
 export interface WorkLocationResponseDto {
   id: string;
@@ -14,6 +20,11 @@ export interface WorkLocationResponseDto {
   longitude: number;
   allowedRadiusInMeters: number;
   isActive: boolean;
+  attendanceVerificationMethod?:
+    | WorkLocationAttendanceVerificationMethod
+    | string
+    | number
+    | null;
   qrCodeMode: QrCodeMode;
   qrCodeEnabled: boolean;
   qrRotationIntervalMinutes: number;

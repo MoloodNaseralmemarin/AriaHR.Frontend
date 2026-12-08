@@ -82,7 +82,20 @@ describe('CreateWorkLocationComponent', () => {
     expect(component).toBeTruthy();
     expect(component.form.controls.radiusInMeters.value).toBe(200);
     expect(component.form.controls.isActive.value).toBe(true);
+    expect(component.form.controls.attendanceVerificationMethod.value).toBeNull();
     expect(component.selectedLocation()).toBeNull();
+  });
+
+  it('should require an attendance verification method before submitting', () => {
+    component.form.controls.name.setValue('دفتر مرکزی');
+    component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
+
+    component.onSubmit();
+
+    expect(mockWorkLocationService.createWorkLocation).not.toHaveBeenCalled();
+    expect(component.attendanceMethodMessage()).toBe(
+      'انتخاب روش اعتبارسنجی حضور و غیاب الزامی است.'
+    );
   });
 
   it('should validate name and radius controls correctly', () => {
@@ -123,6 +136,7 @@ describe('CreateWorkLocationComponent', () => {
   it('should submit the backend CreateWorkLocationRequest without an organizationId', () => {
     component.form.controls.name.setValue('  دفتر مرکزی  ');
     component.form.controls.radiusInMeters.setValue(200);
+    component.form.controls.attendanceVerificationMethod.setValue('GPS_ONLY');
     component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
     component.onSubmit();
 
@@ -132,6 +146,7 @@ describe('CreateWorkLocationComponent', () => {
       longitude: 51.3347,
       allowedRadiusInMeters: 200,
       isActive: true,
+      attendanceVerificationMethod: 'GPS_ONLY',
     });
     expect(component.submitState()).toBe('success');
     expect(component.createdWorkLocationId()).toBe('wl-1');
@@ -141,6 +156,7 @@ describe('CreateWorkLocationComponent', () => {
 
   it('should not post twice while a submission is in flight or after success', () => {
     component.form.controls.name.setValue('دفتر مرکزی');
+    component.form.controls.attendanceVerificationMethod.setValue('QR_CODE_AND_GPS');
     component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
 
     component.onSubmit();
@@ -167,6 +183,7 @@ describe('CreateWorkLocationComponent', () => {
     );
 
     component.form.controls.name.setValue('دفتر مرکزی');
+    component.form.controls.attendanceVerificationMethod.setValue('GPS_ONLY');
     component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
     component.onSubmit();
 
@@ -213,6 +230,7 @@ describe('CreateWorkLocationComponent', () => {
     );
 
     component.form.controls.name.setValue('دفتر مرکزی');
+    component.form.controls.attendanceVerificationMethod.setValue('GPS_ONLY');
     component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
     component.onSubmit();
 
