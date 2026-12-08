@@ -13,13 +13,17 @@ import {
   getAttendanceStatusMeta,
   toApiDate,
 } from '../../../../shared/utils/attendance-status.util';
-import {
-  CenterAttendanceMethod,
-  DEFAULT_CENTER_ATTENDANCE_METHOD,
-  getCenterAttendanceMethodLabel,
-  toCenterAttendanceMethod,
-} from '../../../organizations/models/attendance-method.dto';
+import { toCenterAttendanceMethod } from '../../../organizations/models/attendance-method.dto';
 import { OrganizationService } from '../../../organizations/services/organization.service';
+import {
+  DEFAULT_WORK_LOCATION_ATTENDANCE_METHOD,
+  WorkLocationAttendanceVerificationMethod,
+  getWorkLocationAttendanceMethodLabel,
+  toWorkLocationAttendanceVerificationMethod,
+  workLocationRequiresQrCode,
+} from '../../../center-manager/models/work-location-attendance-method.dto';
+import { WorkLocationResponseDto } from '../../../center-manager/models/work-location-response.dto';
+import { WorkLocationService } from '../../../center-manager/services/work-location.service';
 import { AttendanceService } from '../../services/attendance.service';
 import {
   AttendanceRecordDto,
@@ -27,7 +31,10 @@ import {
   ScanAttendanceRequestDto,
 } from '../../models/employee-attendance.models';
 import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
-import { resolveAttendanceErrorMessage } from '../../utils/attendance-error.util';
+import {
+  getAttendanceErrorCode,
+  resolveAttendanceErrorMessage,
+} from '../../utils/attendance-error.util';
 import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
 
 export type AttendanceViewState =
@@ -75,6 +82,7 @@ const HISTORY_DAYS = 14;
 export class EmployeeAttendanceComponent implements OnInit {
   private readonly attendanceService = inject(AttendanceService);
   private readonly organizationService = inject(OrganizationService);
+  private readonly workLocationService = inject(WorkLocationService);
   private readonly authService = inject(AuthService);
   private readonly persianDateService = inject(PersianDateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -90,19 +98,55 @@ export class EmployeeAttendanceComponent implements OnInit {
   readonly todayJalaliDate = signal<string>(this.persianDateService.getTodayFormatted());
 
   /**
-   * Center-level authentication method. Until the server answers it stays at the
-   * fail-closed default (`GPS_AND_QR`), so a slow/failed read can never let an
-   * employee skip the QR step.
+   * Work location assigned to this employee, read from the backend. The UI is
+   * rendered from its persisted `attendanceVerificationMethod`; the client never
+   * derives the method from local configuration.
    */
-  readonly authMethod = signal<CenterAttendanceMethod>(DEFAULT_CENTER_ATTENDANCE_METHOD);
+  readonly assignedWorkLocation = signal<WorkLocationResponseDto | null>(null);
+
+  /**
+   * Attendance verification method. Until the server answers it stays at the
+   * fail-closed default (`QR_CODE_AND_GPS`), so a slow/failed read can never let
+   * an employee skip the QR step.
+   */
+  readonly authMethod = signal<WorkLocationAttendanceVerificationMethod>(
+    DEFAULT_WORK_LOCATION_ATTENDANCE_METHOD
+  );
   readonly authMethodReady = signal(false);
 
-  readonly requiresQrCode = computed(() => this.authMethod() === 'GPS_AND_QR');
-  readonly authMethodLabel = computed(() => getCenterAttendanceMethodLabel(this.authMethod()));
+  readonly requiresQrCode = computed(() => workLocationRequiresQrCode(this.authMethod()));
+  readonly authMethodLabel = computed(() =>
+    getWorkLocationAttendanceMethodLabel(this.authMethod())
+  );
 
   /** Local GPS validation state (the backend re-validates everything). */
   readonly gpsVerified = signal(false);
   readonly gpsAccuracyInMeters = signal<number | null>(null);
+  /** Set only when the backend rejected the reading for being outside the geofence. */
+  readonly gpsOutsideRadius = signal(false);
+  /** Whether the QR token was decoded in this attempt. */
+  readonly qrScanned = signal(false);
+
+  /** Clear status chips shown to the employee. */
+  readonly gpsStatus = computed<{ label: string; tone: 'pending' | 'success' | 'error' }>(() => {
+    if (this.gpsOutsideRadius()) {
+      return { label: 'خارج از محدوده مجاز', tone: 'error' };
+    }
+    if (this.gpsVerified()) {
+      return { label: 'موقعیت مکانی تأیید شد', tone: 'success' };
+    }
+    if (this.viewState() === 'gettingLocation') {
+      return { label: 'در حال دریافت موقعیت مکانی...', tone: 'pending' };
+    }
+    return { label: 'در انتظار دریافت موقعیت مکانی', tone: 'pending' };
+  });
+
+  readonly qrStatus = computed<{ label: string; tone: 'pending' | 'success' | 'error' }>(() => {
+    if (this.qrScanned()) {
+      return { label: 'کد QR با موفقیت تأیید شد', tone: 'success' };
+    }
+    return { label: 'در انتظار اسکن کد QR', tone: 'pending' };
+  });
 
   /** Today's record (open or completed) used for the status card. */
   readonly todayRecord = computed<AttendanceRecordDto | null>(() => {
@@ -170,20 +214,45 @@ export class EmployeeAttendanceComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadAttendance(true);
-    this.loadAttendanceMethod();
+    this.loadAssignedWorkLocation();
   }
 
   /**
-   * Reads the attendance method of the employee's assigned center from the
-   * server. A failed read keeps the fail-closed default (`GPS_AND_QR`).
+   * Reads the employee's assigned work location from the backend and applies its
+   * persisted attendance verification method. If the work location cannot be
+   * resolved, the center-level setting is used as a server-provided fallback;
+   * when neither answers, the fail-closed default (QR + GPS) is kept.
    */
-  loadAttendanceMethod(): void {
+  loadAssignedWorkLocation(): void {
+    this.workLocationService
+      .getMyWorkLocation()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (workLocation) => {
+          this.assignedWorkLocation.set(workLocation ?? null);
+          const method = toWorkLocationAttendanceVerificationMethod(
+            workLocation?.attendanceVerificationMethod
+          );
+          this.applyAuthMethod(method);
+        },
+        error: () => {
+          this.assignedWorkLocation.set(null);
+          this.loadOrganizationAttendanceMethod();
+        },
+      });
+  }
+
+  /**
+   * Fallback used only when the assigned work location is unavailable: the
+   * center-level method is still backend data, never a frontend default.
+   */
+  private loadOrganizationAttendanceMethod(): void {
     const organizationId = this.authService.userDetails()?.organizationId;
 
     if (!organizationId) {
       // No center resolved: keep the strict default rather than allowing a
       // GPS-only submission.
-      this.authMethodReady.set(true);
+      this.applyAuthMethod(null);
       return;
     }
 
@@ -192,15 +261,32 @@ export class EmployeeAttendanceComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
-          const method = toCenterAttendanceMethod(response?.attendanceMethod);
-          this.authMethod.set(method ?? DEFAULT_CENTER_ATTENDANCE_METHOD);
-          this.authMethodReady.set(true);
+          const centerMethod = toCenterAttendanceMethod(response?.attendanceMethod);
+          this.applyAuthMethod(
+            centerMethod === 'GPS_ONLY' ? 'GPS_ONLY' : centerMethod ? 'QR_CODE_AND_GPS' : null
+          );
         },
-        error: () => {
-          this.authMethod.set(DEFAULT_CENTER_ATTENDANCE_METHOD);
-          this.authMethodReady.set(true);
-        },
+        error: () => this.applyAuthMethod(null),
       });
+  }
+
+  private applyAuthMethod(method: WorkLocationAttendanceVerificationMethod | null): void {
+    this.authMethod.set(method ?? DEFAULT_WORK_LOCATION_ATTENDANCE_METHOD);
+    this.authMethodReady.set(true);
+    this.maybeAutoAcquireLocation();
+  }
+
+  /**
+   * `GPS_ONLY` requires the reading up front, so the page requests it once the
+   * method is known (never in QR mode, where the GPS step is triggered by the
+   * employee's start action). A geolocation watcher is not used, so there is
+   * nothing to clean up beyond the single one-shot request.
+   */
+  private maybeAutoAcquireLocation(): void {
+    if (!this.authMethodReady() || this.requiresQrCode()) return;
+    if (this.viewState() !== 'ready' || this.gpsVerified() || this.pendingPosition) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    this.acquireLocation();
   }
 
   /** Reloads the open record and the recent history from the API. */
@@ -236,12 +322,14 @@ export class EmployeeAttendanceComponent implements OnInit {
           this.history.set(records ?? []);
           if (showLoading) {
             this.viewState.set('ready');
+            this.maybeAutoAcquireLocation();
           }
         },
         error: () => {
           this.history.set([]);
           if (showLoading) {
             this.viewState.set('ready');
+            this.maybeAutoAcquireLocation();
           }
         },
       });
@@ -263,11 +351,19 @@ export class EmployeeAttendanceComponent implements OnInit {
     if (this.requiresQrCode() && this.gpsVerified() && this.pendingPosition) {
       // GPS already validated in this session: go straight to the QR step.
       this.scannedQrToken = null;
+      this.qrScanned.set(false);
       this.viewState.set('scanner');
       return;
     }
 
+    if (!this.requiresQrCode() && this.gpsVerified() && this.pendingPosition) {
+      // GPS_ONLY with a reading already acquired: no second GPS request.
+      this.viewState.set('confirming');
+      return;
+    }
+
     this.scannedQrToken = null;
+    this.qrScanned.set(false);
     this.acquireLocation();
   }
 
@@ -292,6 +388,7 @@ export class EmployeeAttendanceComponent implements OnInit {
     }
 
     this.scannedQrToken = token;
+    this.qrScanned.set(true);
     this.viewState.set('confirming');
   }
 
@@ -306,6 +403,7 @@ export class EmployeeAttendanceComponent implements OnInit {
   }
 
   onScannerCancel(): void {
+    this.qrScanned.set(false);
     this.viewState.set('ready');
   }
 
@@ -334,6 +432,8 @@ export class EmployeeAttendanceComponent implements OnInit {
     this.currentIdempotencyKey = null;
     this.gpsVerified.set(false);
     this.gpsAccuracyInMeters.set(null);
+    this.gpsOutsideRadius.set(false);
+    this.qrScanned.set(false);
     this.viewState.set('ready');
   }
 
@@ -350,6 +450,7 @@ export class EmployeeAttendanceComponent implements OnInit {
     this.viewState.set('gettingLocation');
     this.gpsVerified.set(false);
     this.gpsAccuracyInMeters.set(null);
+    this.gpsOutsideRadius.set(false);
 
     if (!navigator.geolocation) {
       this.errorMessage.set('قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.');
@@ -423,6 +524,7 @@ export class EmployeeAttendanceComponent implements OnInit {
     }
 
     this.pendingPosition = position;
+    this.gpsOutsideRadius.set(false);
     this.viewState.set('submitting');
 
     // The backend requires both a GPS accuracy value and the reading timestamp,
@@ -468,12 +570,19 @@ export class EmployeeAttendanceComponent implements OnInit {
           this.currentIdempotencyKey = null;
           this.gpsVerified.set(false);
           this.gpsAccuracyInMeters.set(null);
+          this.gpsOutsideRadius.set(false);
+          this.qrScanned.set(false);
           this.viewState.set('success');
           this.loadAttendance();
         },
         error: (error) => {
           // Keep the idempotency key and scanned token so a retry reuses them.
           // Refresh the status card without clearing the error message shown to the user.
+          if (getAttendanceErrorCode(error) === 'OUTSIDE_ALLOWED_RADIUS') {
+            // The backend rejected the geofence; the reading is no longer valid.
+            this.gpsVerified.set(false);
+            this.gpsOutsideRadius.set(true);
+          }
           this.loadAttendance();
           this.errorMessage.set(resolveAttendanceErrorMessage(error));
           this.viewState.set('error');
@@ -501,7 +610,7 @@ export class EmployeeAttendanceComponent implements OnInit {
     }
     this.viewState.set('ready');
     this.loadAttendance();
-    this.loadAttendanceMethod();
+    this.loadAssignedWorkLocation();
   }
 
   onRefreshHistory(): void {

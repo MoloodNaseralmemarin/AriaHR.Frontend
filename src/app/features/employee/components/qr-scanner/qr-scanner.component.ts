@@ -122,6 +122,10 @@ export class QrScannerComponent implements OnInit, OnDestroy {
   }
 
   async startScanner(): Promise<void> {
+    // Guard against duplicate initialisation (e.g. a second start while the
+    // camera stream is already running).
+    if (this.isScanning) return;
+
     this.isLoading.set(true);
     this.errorMessage.set(null);
     this.hasDecoded = false;

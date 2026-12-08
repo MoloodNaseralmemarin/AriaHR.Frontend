@@ -25,6 +25,11 @@ import {
   WorkLocationPoint,
 } from '../../components/work-location-map/work-location-map.component';
 import { CreateWorkLocationDto } from '../../models/create-work-location.dto';
+import {
+  WORK_LOCATION_ATTENDANCE_METHOD_OPTIONS,
+  WorkLocationAttendanceVerificationMethod,
+  getWorkLocationAttendanceMethodLabel,
+} from '../../models/work-location-attendance-method.dto';
 import { WorkLocationQrView } from '../../models/work-location-qr-view.model';
 import { WorkLocationService } from '../../services/work-location.service';
 import {
@@ -91,6 +96,7 @@ export class CreateWorkLocationComponent implements OnInit {
   readonly minRadius = WORK_LOCATION_MIN_RADIUS_METERS;
   readonly maxRadius = WORK_LOCATION_MAX_RADIUS_METERS;
   readonly nameMaxLength = WORK_LOCATION_NAME_MAX_LENGTH;
+  readonly attendanceMethodOptions = WORK_LOCATION_ATTENDANCE_METHOD_OPTIONS;
 
   readonly form = this.fb.group({
     name: [
@@ -105,6 +111,11 @@ export class CreateWorkLocationComponent implements OnInit {
         Validators.max(WORK_LOCATION_MAX_RADIUS_METERS),
       ],
     ],
+    // Required: the manager must choose the method; there is no implicit default.
+    attendanceVerificationMethod: this.fb.control<WorkLocationAttendanceVerificationMethod | null>(
+      null,
+      Validators.required
+    ),
     isActive: [true],
   });
 
@@ -128,9 +139,23 @@ export class CreateWorkLocationComponent implements OnInit {
     this.fieldErrors.set({});
   }
 
-  isControlInvalid(name: 'name' | 'radiusInMeters'): boolean {
+  isControlInvalid(
+    name: 'name' | 'radiusInMeters' | 'attendanceVerificationMethod'
+  ): boolean {
     const control = this.form.controls[name];
     return control.invalid && (control.touched || control.dirty);
+  }
+
+  attendanceMethodMessage(): string | null {
+    const control = this.form.controls.attendanceVerificationMethod;
+    return control.invalid ? 'انتخاب روش اعتبارسنجی حضور و غیاب الزامی است.' : null;
+  }
+
+  /** Persian label of the currently selected method (used by the saved summary). */
+  selectedAttendanceMethodLabel(): string {
+    return getWorkLocationAttendanceMethodLabel(
+      this.form.controls.attendanceVerificationMethod.value
+    );
   }
 
   nameMessage(): string | null {
@@ -178,12 +203,20 @@ export class CreateWorkLocationComponent implements OnInit {
 
     // The organization is derived from the authenticated manager's JWT on the
     // backend, so it is deliberately absent from the payload.
+    const method = value.attendanceVerificationMethod;
+    if (!method) {
+      this.errorMessage.set('انتخاب روش اعتبارسنجی حضور و غیاب الزامی است.');
+      this.form.markAllAsTouched();
+      return;
+    }
+
     const request: CreateWorkLocationDto = {
       name: value.name.trim(),
       latitude: location.lat,
       longitude: location.lng,
       allowedRadiusInMeters: Number(value.radiusInMeters),
       isActive: value.isActive,
+      attendanceVerificationMethod: method,
     };
 
     this.submitState.set('submitting');
@@ -234,6 +267,7 @@ export class CreateWorkLocationComponent implements OnInit {
     this.form.reset({
       name: '',
       radiusInMeters: WORK_LOCATION_DEFAULT_RADIUS_METERS,
+      attendanceVerificationMethod: null,
       isActive: true,
     });
     this.form.markAsPristine();

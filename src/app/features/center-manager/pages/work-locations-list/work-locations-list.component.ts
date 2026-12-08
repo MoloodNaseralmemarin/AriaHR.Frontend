@@ -12,6 +12,10 @@ import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { UpdateWorkLocationDto } from '../../models/update-work-location.dto';
+import {
+  getWorkLocationAttendanceMethodLabel,
+  toWorkLocationAttendanceVerificationMethod,
+} from '../../models/work-location-attendance-method.dto';
 import { WorkLocationResponseDto } from '../../models/work-location-response.dto';
 import { WorkLocationService } from '../../services/work-location.service';
 import { qrModeLabel } from '../../utils/work-location-qr.util';
@@ -119,6 +123,13 @@ export class CenterManagerWorkLocationsListComponent implements OnInit {
     return `QR ${qrModeLabel(item.qrCodeMode)}`;
   }
 
+  /** Persisted attendance verification method, shown in the list. */
+  attendanceMethodLabel(item: WorkLocationResponseDto): string {
+    return getWorkLocationAttendanceMethodLabel(
+      toWorkLocationAttendanceVerificationMethod(item.attendanceVerificationMethod)
+    );
+  }
+
   /** Activation is safe and immediate; deactivation asks for confirmation. */
   requestStatusToggle(item: WorkLocationResponseDto): void {
     if (this.updatingId()) {
@@ -147,12 +158,25 @@ export class CenterManagerWorkLocationsListComponent implements OnInit {
   }
 
   private updateStatus(item: WorkLocationResponseDto, isActive: boolean): void {
+    // Re-send the persisted method so a partial PUT never drops it. If the API
+    // value cannot be resolved, abort instead of overwriting it with a guess.
+    const method = toWorkLocationAttendanceVerificationMethod(
+      item.attendanceVerificationMethod
+    );
+    if (!method) {
+      this.actionError.set(
+        'روش اعتبارسنجی این محل کار در سرور مشخص نیست؛ ابتدا آن را در صفحهٔ ویرایش انتخاب کنید.'
+      );
+      return;
+    }
+
     const request: UpdateWorkLocationDto = {
       name: item.name,
       latitude: Number(item.latitude),
       longitude: Number(item.longitude),
       allowedRadiusInMeters: Number(item.allowedRadiusInMeters),
       isActive,
+      attendanceVerificationMethod: method,
     };
 
     this.actionError.set(null);

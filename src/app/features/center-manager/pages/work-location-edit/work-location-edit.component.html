@@ -209,6 +209,58 @@
           </div>
         </div>
 
+        <fieldset>
+          <legend class="mb-1 block text-sm font-semibold text-slate-700">
+            روش اعتبارسنجی حضور و غیاب <span class="text-rose-500">*</span>
+          </legend>
+          <p class="mb-3 text-xs text-slate-500">
+            روش ذخیره‌شده از سرور بارگذاری می‌شود؛ با ذخیرهٔ تغییرات، روش انتخاب‌شده برای این محل کار جایگزین می‌شود.
+          </p>
+
+          @if (unsupportedAttendanceMethod(); as unsupported) {
+            <div class="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800" role="alert">
+              روش ذخیره‌شده در سرور ({{ unsupported }}) توسط این نسخه قابل نمایش نیست. لطفاً روش صحیح را انتخاب و ذخیره کنید.
+            </div>
+          }
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            @for (option of attendanceMethodOptions; track option.value) {
+              <label class="cursor-pointer">
+                <input
+                  type="radio"
+                  formControlName="attendanceVerificationMethod"
+                  [value]="option.value"
+                  class="peer sr-only"
+                />
+                <span class="flex h-full items-start gap-3 rounded-xl border border-slate-200 p-4 transition hover:bg-slate-50 peer-checked:border-blue-500 peer-checked:bg-blue-50 peer-checked:ring-1 peer-checked:ring-blue-500 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-200">
+                  <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+                    @if (option.value === 'GPS_ONLY') {
+                      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                      </svg>
+                    } @else {
+                      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                      </svg>
+                    }
+                  </span>
+                  <span class="min-w-0">
+                    <span class="block text-sm font-bold text-slate-800">{{ option.label }}</span>
+                    <span class="mt-1 block text-[11px] leading-5 text-slate-500">{{ option.description }}</span>
+                  </span>
+                </span>
+              </label>
+            }
+          </div>
+          @if (isControlInvalid('attendanceVerificationMethod')) {
+            <p class="mt-2 text-xs text-rose-600" role="alert">{{ attendanceMethodMessage() }}</p>
+          }
+        </fieldset>
+
         <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-end">
           <a
             routerLink="/center-manager/work-locations"

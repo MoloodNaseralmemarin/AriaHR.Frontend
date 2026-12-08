@@ -60,6 +60,15 @@ export class WorkLocationService {
   }
 
   /**
+   * Retrieves the work location assigned to the authenticated employee from the
+   * backend (assignment is server-side; the client never supplies an id).
+   * GET /api/WorkLocations/work-locations/my
+   */
+  getMyWorkLocation(): Observable<WorkLocationResponseDto> {
+    return this.http.get<WorkLocationResponseDto>(`${this.apiUrl}/my`);
+  }
+
+  /**
    * Retrieves all work locations of the authenticated organization.
    * A SystemAdmin must pass `organizationId`.
    * GET /api/WorkLocations/work-locations?organizationId=

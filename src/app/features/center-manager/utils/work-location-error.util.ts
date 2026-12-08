@@ -3,7 +3,12 @@ import { getStatusFallbackMessage, parseApiError } from '../../../core/http/api-
 export type WorkLocationSubmitAction = 'create' | 'update';
 
 /** Form fields the work-location API can report validation errors for. */
-export type WorkLocationField = 'name' | 'radiusInMeters' | 'latitude' | 'longitude';
+export type WorkLocationField =
+  | 'name'
+  | 'radiusInMeters'
+  | 'latitude'
+  | 'longitude'
+  | 'attendanceVerificationMethod';
 
 /**
  * Backend validation errors of one submission, keyed by the Angular form field
@@ -80,6 +85,7 @@ const BACKEND_FIELD_ALIASES: Readonly<Record<string, WorkLocationField>> = {
   radiusinmeters: 'radiusInMeters',
   latitude: 'latitude',
   longitude: 'longitude',
+  attendanceverificationmethod: 'attendanceVerificationMethod',
 };
 
 const RANGE_PATTERN = /between\s+(-?\d+(?:\.\d+)?)\s+and\s+(-?\d+(?:\.\d+)?)/i;
@@ -157,6 +163,8 @@ function translateFieldError(field: WorkLocationField, serverMessage: string): s
         : '';
       return `طول جغرافیایی معتبر نیست؛ باید یک عدد${persianRange} باشد.`;
     }
+    case 'attendanceVerificationMethod':
+      return 'روش اعتبارسنجی حضور و غیاب انتخاب‌شده برای سرور معتبر نیست.';
     default:
       return 'مقدار وارد شده معتبر نیست.';
   }

@@ -145,6 +145,9 @@
                   <p class="mt-0.5 font-mono text-[11px] text-slate-400" dir="ltr">
                     {{ item.latitude }}, {{ item.longitude }}
                   </p>
+                  <p class="mt-1 text-[11px] font-medium text-slate-500">
+                    {{ attendanceMethodLabel(item) }}
+                  </p>
                 </td>
                 <td class="px-4 py-4 text-sm font-medium text-slate-700">
                   {{ item.allowedRadiusInMeters | persianDigits }} متر
@@ -224,6 +227,9 @@
             <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
               <span class="rounded-lg bg-slate-100 px-2 py-1">
                 شعاع {{ item.allowedRadiusInMeters | persianDigits }} متر
+              </span>
+              <span class="rounded-lg bg-slate-100 px-2 py-1">
+                {{ attendanceMethodLabel(item) }}
               </span>
               <app-status-badge
                 [label]="qrLabel(item)"
