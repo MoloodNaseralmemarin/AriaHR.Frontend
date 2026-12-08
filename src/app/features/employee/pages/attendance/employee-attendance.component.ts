@@ -44,7 +44,7 @@ import {
   getAttendanceErrorCode,
   resolveAttendanceErrorMessage,
 } from '../../utils/attendance-error.util';
-import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
+import { haversineDistanceMeters, toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
 
 export type AttendanceViewState =
   | 'loading'
@@ -149,6 +149,8 @@ export class EmployeeAttendanceComponent implements OnInit {
    */
   readonly authConfig = signal<AttendanceAuthenticationConfigDto | null>(null);
   readonly workLocationState = signal<WorkLocationState>('loading');
+  /** Resolved QR requirement after a GPS reading is acquired; null until then. */
+  readonly gpsResolvedQrRequired = signal<boolean | null>(null);
   readonly refreshingWorkLocation = signal(false);
 
   /**
@@ -161,7 +163,11 @@ export class EmployeeAttendanceComponent implements OnInit {
   );
   readonly authMethodReady = signal(false);
 
-  readonly requiresQrCode = computed(() => workLocationRequiresQrCode(this.authMethod()));
+  readonly requiresQrCode = computed(() => {
+    const resolved = this.gpsResolvedQrRequired();
+    if (resolved !== null) return resolved;
+    return workLocationRequiresQrCode(this.authMethod());
+  });
   readonly authMethodLabel = computed(() =>
     getWorkLocationAttendanceMethodLabel(this.authMethod()),
   );
@@ -413,6 +419,7 @@ export class EmployeeAttendanceComponent implements OnInit {
             return;
           }
           this.authConfig.set(config);
+          this.gpsResolvedQrRequired.set(null);
           this.workLocationState.set(config.workLocationId ? 'loaded' : 'missing');
           this.applyAuthMethod(
             toWorkLocationAttendanceVerificationMethod(config.attendanceVerificationMode),
@@ -659,6 +666,7 @@ export class EmployeeAttendanceComponent implements OnInit {
 
   /** Clears every per-attempt artifact (GPS reading, QR token, replay key). */
   private resetVerification(): void {
+    this.gpsResolvedQrRequired.set(null);
     this.scannedQrToken = null;
     this.pendingPosition = null;
     this.pendingAction = null;
@@ -674,6 +682,44 @@ export class EmployeeAttendanceComponent implements OnInit {
     if (state === 'scanner' || state === 'confirming' || state === 'gettingLocation') {
       this.viewState.set('ready');
     }
+  }
+
+  /**
+   * Determines whether a QR scan is required based on the work location the
+   * employee is actually standing in. The backend remains the final authority;
+   * this only drives which UI step is shown.
+   */
+  private resolveQrRequirementFromGps(position: GeolocationPosition): boolean {
+    const config = this.authConfig();
+    const locations = config?.workLocations ?? [];
+    if (locations.length === 0) {
+      return workLocationRequiresQrCode(this.authMethod());
+    }
+
+    const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+    const gpsOnlyInside = locations.some((location) => {
+      if (location.attendanceVerificationMode !== 'GPS_ONLY') return false;
+      const distance = haversineDistanceMeters(point, {
+        latitude: location.latitude,
+        longitude: location.longitude,
+      });
+      return distance !== null && distance <= location.allowedRadiusInMeters;
+    });
+
+    if (gpsOnlyInside) return false;
+
+    const qrInside = locations.some((location) => {
+      if (location.attendanceVerificationMode !== 'QR_CODE_AND_GPS') return false;
+      const distance = haversineDistanceMeters(point, {
+        latitude: location.latitude,
+        longitude: location.longitude,
+      });
+      return distance !== null && distance <= location.allowedRadiusInMeters;
+    });
+
+    if (qrInside) return true;
+
+    return workLocationRequiresQrCode(this.authMethod());
   }
 
   /**
@@ -710,6 +756,10 @@ export class EmployeeAttendanceComponent implements OnInit {
         this.gpsVerified.set(true);
         this.gpsPhase.set('verified');
         this.gpsAccuracyInMeters.set(Math.round(position.coords.accuracy * 10) / 10);
+
+        // Resolve the QR requirement from the actual work location the employee
+        // is standing in (backend is the final authority; this only drives the UI).
+        this.gpsResolvedQrRequired.set(this.resolveQrRequirementFromGps(position));
 
         if (this.requiresQrCode()) {
           // GPS validated: only now is the camera allowed to start.
