@@ -132,7 +132,7 @@ export class CreateWorkLocationComponent implements OnInit {
    * never sent, so a GPS-only location can never enable QR by accident.
    */
   readonly qrForm = this.fb.group({
-    qrCodeMode: this.fb.control<QrCodeMode>('Static'),
+    qrCodeMode: this.fb.control<QrCodeMode>('Static', Validators.required),
     qrRotationIntervalMinutes: this.fb.control(QR_ROTATION_DEFAULT_INTERVAL_MINUTES, [
       Validators.required,
       Validators.min(QR_ROTATION_MIN_INTERVAL_MINUTES),
