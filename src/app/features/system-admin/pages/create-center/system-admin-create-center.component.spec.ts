@@ -153,7 +153,6 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
       managerLastName: 'رضایی',
       managerMobile: '09123456789',
       managerEmail: 'ali@example.com',
-      attendanceMethod: 'GPS_AND_QR',
     });
   });
 
@@ -211,7 +210,6 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
       managerMobile: '09129876543',
       managerEmail: 'hosseini@example.com',
       isActive: true,
-      attendanceMethod: 2,
     }, expect.anything());
 
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/system-admin/centers']);

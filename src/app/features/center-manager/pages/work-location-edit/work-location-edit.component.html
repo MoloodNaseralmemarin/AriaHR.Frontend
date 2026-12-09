@@ -228,7 +228,7 @@
               <label class="cursor-pointer">
                 <input
                   type="radio"
-                  formControlName="attendanceVerificationMethod"
+                  formControlName="attendanceVerificationMode"
                   [value]="option.value"
                   class="peer sr-only"
                 />
@@ -256,7 +256,7 @@
               </label>
             }
           </div>
-          @if (isControlInvalid('attendanceVerificationMethod')) {
+          @if (isControlInvalid('attendanceVerificationMode')) {
             <p class="mt-2 text-xs text-rose-600" role="alert">{{ attendanceMethodMessage() }}</p>
           }
         </fieldset>

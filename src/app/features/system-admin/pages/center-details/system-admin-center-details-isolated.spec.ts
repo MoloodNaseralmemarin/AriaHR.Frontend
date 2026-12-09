@@ -16,8 +16,6 @@ describe('SystemAdminCenterDetailsComponent (Isolated Tests)', () => {
   let mockOrgService: {
     getOrganization: any;
     updateOrganizationStatus: any;
-    getAttendanceMethod: any;
-    updateAttendanceMethod: any;
   };
   let mockWorkLocationService: { getWorkLocations: any };
   let mockToast: { showSuccess: any; showError: any; showInfo: any };
@@ -47,12 +45,6 @@ describe('SystemAdminCenterDetailsComponent (Isolated Tests)', () => {
     mockOrgService = {
       getOrganization: vi.fn().mockReturnValue(of(center)),
       updateOrganizationStatus: vi.fn().mockReturnValue(of({ ...center, isActive: false })),
-      getAttendanceMethod: vi
-        .fn()
-        .mockReturnValue(of({ organizationId: 'org-202', attendanceMethod: 'GpsOnly' })),
-      updateAttendanceMethod: vi
-        .fn()
-        .mockReturnValue(of({ organizationId: 'org-202', attendanceMethod: 'Both' })),
     };
 
     mockWorkLocationService = {
@@ -195,53 +187,11 @@ describe('SystemAdminCenterDetailsComponent (Isolated Tests)', () => {
     );
   });
 
-  it('loads the persisted attendance method and saves the new one', () => {
+  it('does not configure the attendance method from the center screen', () => {
     component.loadCenterDetails();
 
-    expect(mockOrgService.getAttendanceMethod).toHaveBeenCalledWith('org-202');
-    expect(component.attendanceMethod()).toBe('GPS_ONLY');
-    expect(component.savedAttendanceMethod()).toBe('GPS_ONLY');
-    expect(component.canSaveMethod()).toBe(false);
-
-    component.onAttendanceMethodChange('GPS_AND_QR');
-    expect(component.methodIsDirty()).toBe(true);
-    expect(component.canSaveMethod()).toBe(true);
-
-    component.saveAttendanceMethod();
-
-    expect(mockOrgService.updateAttendanceMethod).toHaveBeenCalledWith('org-202', 2);
-    expect(component.savedAttendanceMethod()).toBe('GPS_AND_QR');
-    expect(component.canSaveMethod()).toBe(false);
-  });
-
-  it('blocks GPS_AND_QR when no active work location has QR enabled', () => {
-    mockWorkLocationService.getWorkLocations.mockReturnValue(
-      of([{ id: 'wl-1', isActive: true, qrCodeEnabled: false }])
-    );
-
-    component.loadCenterDetails();
-    component.onAttendanceMethodChange('GPS_AND_QR');
-
-    expect(component.qrConfigurationIncomplete()).toBe(true);
-    expect(component.methodRequiresQrConfiguration()).toBe(true);
-    expect(component.canSaveMethod()).toBe(false);
-
-    component.saveAttendanceMethod();
-
-    expect(mockOrgService.updateAttendanceMethod).not.toHaveBeenCalled();
-  });
-
-  it('keeps the saved method unchanged when the update fails', () => {
-    mockOrgService.updateAttendanceMethod.mockReturnValue(
-      throwError(() => ({ status: 403, error: { detail: 'شما دسترسی لازم را ندارید.' } }))
-    );
-
-    component.loadCenterDetails();
-    component.onAttendanceMethodChange('GPS_AND_QR');
-    component.saveAttendanceMethod();
-
-    expect(component.savedAttendanceMethod()).toBe('GPS_ONLY');
-    expect(component.methodError()).toBe('شما دسترسی لازم را ندارید.');
-    expect(component.methodIsDirty()).toBe(true);
+    expect((mockOrgService as any).getAttendanceMethod).toBeUndefined();
+    expect((mockOrgService as any).updateAttendanceMethod).toBeUndefined();
+    expect((component as any).attendanceMethod).toBeUndefined();
   });
 });

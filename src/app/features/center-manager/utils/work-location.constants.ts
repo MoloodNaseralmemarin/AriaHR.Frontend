@@ -24,3 +24,11 @@ export const WORK_LOCATION_MAX_RADIUS_METERS = 1000;
 export const WORK_LOCATION_DEFAULT_RADIUS_METERS = 200;
 
 export const WORK_LOCATION_NAME_MAX_LENGTH = 200;
+
+/**
+ * QR rotation bounds mirror the backend `QrCodeOptions` defaults (1..60 minutes)
+ * so the create form can validate before the first save.
+ */
+export const QR_ROTATION_MIN_INTERVAL_MINUTES = 1;
+export const QR_ROTATION_MAX_INTERVAL_MINUTES = 60;
+export const QR_ROTATION_DEFAULT_INTERVAL_MINUTES = 5;

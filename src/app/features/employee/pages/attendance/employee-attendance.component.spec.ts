@@ -35,7 +35,7 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
       longitude: 51.389,
       allowedRadiusInMeters: 200,
       isActive: true,
-      attendanceVerificationMethod: method,
+      attendanceVerificationMode: method,
       qrCodeMode: 'Static',
       qrCodeEnabled: method === 'QR_CODE_AND_GPS',
       qrRotationIntervalMinutes: 5,

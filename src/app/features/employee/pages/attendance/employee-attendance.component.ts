@@ -147,7 +147,7 @@ export class EmployeeAttendanceComponent implements OnInit {
 
   /**
    * Work location assigned to this employee, read from the backend. The UI is
-   * rendered from its persisted `attendanceVerificationMethod`; the client never
+   * rendered from its persisted `attendanceVerificationMode`; the client never
    * derives the method from local configuration.
    */
   readonly assignedWorkLocation = signal<WorkLocationResponseDto | null>(null);
@@ -172,7 +172,7 @@ export class EmployeeAttendanceComponent implements OnInit {
   /** Method persisted on the work location, or `null` when it cannot be resolved. */
   readonly workLocationMethod = computed(() =>
     toWorkLocationAttendanceVerificationMethod(
-      this.assignedWorkLocation()?.attendanceVerificationMethod,
+      this.assignedWorkLocation()?.attendanceVerificationMode,
     ),
   );
   readonly workLocationMethodLabel = computed(() => {
@@ -420,7 +420,7 @@ export class EmployeeAttendanceComponent implements OnInit {
           this.assignedWorkLocation.set(workLocation);
           this.workLocationState.set('loaded');
           this.applyAuthMethod(
-            toWorkLocationAttendanceVerificationMethod(workLocation.attendanceVerificationMethod),
+            toWorkLocationAttendanceVerificationMethod(workLocation.attendanceVerificationMode),
           );
         },
         error: (error: unknown) => {

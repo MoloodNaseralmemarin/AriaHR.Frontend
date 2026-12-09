@@ -19,7 +19,7 @@ describe('CenterManagerWorkLocationsListComponent (Isolated Unit Tests)', () => 
       longitude: 51.3,
       allowedRadiusInMeters: 200,
       isActive: true,
-      attendanceVerificationMethod: 'GPS_ONLY',
+      attendanceVerificationMode: 'GPS_ONLY',
       qrCodeMode: 'Dynamic',
       qrCodeEnabled: true,
       qrRotationIntervalMinutes: 5,
@@ -33,7 +33,7 @@ describe('CenterManagerWorkLocationsListComponent (Isolated Unit Tests)', () => 
       longitude: 51.4,
       allowedRadiusInMeters: 350,
       isActive: false,
-      attendanceVerificationMethod: 'QR_CODE_AND_GPS',
+      attendanceVerificationMode: 'QR_CODE_AND_GPS',
       qrCodeMode: 'Static',
       qrCodeEnabled: false,
       qrRotationIntervalMinutes: 5,
@@ -114,7 +114,7 @@ describe('CenterManagerWorkLocationsListComponent (Isolated Unit Tests)', () => 
       longitude: 51.3,
       allowedRadiusInMeters: 200,
       isActive: false,
-      attendanceVerificationMethod: 'GPS_ONLY',
+      attendanceVerificationMode: 'GPS_ONLY',
     });
     expect(comp.workLocations()[0].isActive).toBe(false);
     expect(notificationService.showSuccess).toHaveBeenCalled();

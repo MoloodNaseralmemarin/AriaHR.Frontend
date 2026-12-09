@@ -73,7 +73,7 @@ describe('CreateWorkLocationComponent (Isolated Unit Tests)', () => {
 
   function fillValidForm(comp: CreateWorkLocationComponent): void {
     comp.form.controls.name.setValue('دفتر مرکزی');
-    comp.form.controls.attendanceVerificationMethod.setValue('GPS_ONLY');
+    comp.form.controls.attendanceVerificationMode.setValue('GPS_ONLY');
     comp.onLocationSelected({ lat: 35.7, lng: 51.3 });
   }
 
@@ -88,7 +88,7 @@ describe('CreateWorkLocationComponent (Isolated Unit Tests)', () => {
       longitude: 51.3,
       allowedRadiusInMeters: 200,
       isActive: true,
-      attendanceVerificationMethod: 'GPS_ONLY',
+      attendanceVerificationMode: 'GPS_ONLY',
     });
     expect(comp.createdWorkLocationId()).toBe('wl-123');
     expect(comp.submitState()).toBe('success');

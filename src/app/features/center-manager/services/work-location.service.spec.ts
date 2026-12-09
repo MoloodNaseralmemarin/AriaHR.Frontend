@@ -198,7 +198,7 @@ describe('WorkLocationService', () => {
         longitude: 51.3,
         allowedRadiusInMeters: 200,
         isActive: true,
-        attendanceVerificationMethod: 'GPS_ONLY',
+        attendanceVerificationMode: 'GPS_ONLY',
       })
       .subscribe();
 
@@ -210,7 +210,7 @@ describe('WorkLocationService', () => {
       longitude: 51.3,
       allowedRadiusInMeters: 200,
       isActive: true,
-      attendanceVerificationMethod: 'GPS_ONLY',
+      attendanceVerificationMode: 'GPS_ONLY',
     });
     expect(body).not.toHaveProperty('organizationId');
   });
