@@ -6,9 +6,8 @@ import { OrganizationType } from './organization-type.enum';
  * `name`, `code`, both manager names, `managerMobile` and `managerEmail` are
  * required by the backend; `type` is the numeric `OrganizationType`.
  *
- * `attendanceMethod` is optional so callers that do not configure the center
- * attendance authentication method keep the previous body shape; the backend
- * then applies its own default (`GpsOnly` for existing centres).
+ * The attendance method is not part of a center: the center manager configures
+ * it per work location, so the System Admin never selects it here.
  */
 export interface CreateOrganizationDto {
   name: string;
@@ -22,6 +21,4 @@ export interface CreateOrganizationDto {
   managerMobile: string;
   managerEmail: string;
   isActive: boolean;
-  /** Legacy numeric value: 1 = `GPS_ONLY`, 2 = `GPS_AND_QR`. */
-  attendanceMethod?: number;
 }

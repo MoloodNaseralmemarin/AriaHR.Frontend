@@ -82,7 +82,7 @@ describe('CreateWorkLocationComponent', () => {
     expect(component).toBeTruthy();
     expect(component.form.controls.radiusInMeters.value).toBe(200);
     expect(component.form.controls.isActive.value).toBe(true);
-    expect(component.form.controls.attendanceVerificationMethod.value).toBeNull();
+    expect(component.form.controls.attendanceVerificationMode.value).toBeNull();
     expect(component.selectedLocation()).toBeNull();
   });
 
@@ -136,7 +136,7 @@ describe('CreateWorkLocationComponent', () => {
   it('should submit the backend CreateWorkLocationRequest without an organizationId', () => {
     component.form.controls.name.setValue('  دفتر مرکزی  ');
     component.form.controls.radiusInMeters.setValue(200);
-    component.form.controls.attendanceVerificationMethod.setValue('GPS_ONLY');
+    component.form.controls.attendanceVerificationMode.setValue('GPS_ONLY');
     component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
     component.onSubmit();
 
@@ -146,7 +146,7 @@ describe('CreateWorkLocationComponent', () => {
       longitude: 51.3347,
       allowedRadiusInMeters: 200,
       isActive: true,
-      attendanceVerificationMethod: 'GPS_ONLY',
+      attendanceVerificationMode: 'GPS_ONLY',
     });
     expect(component.submitState()).toBe('success');
     expect(component.createdWorkLocationId()).toBe('wl-1');
@@ -154,9 +154,40 @@ describe('CreateWorkLocationComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/center-manager/work-locations']);
   });
 
+  it('should send the QR settings only for GPS + QR', () => {
+    component.form.controls.name.setValue('دفتر مرکزی');
+    component.form.controls.attendanceVerificationMode.setValue('QR_CODE_AND_GPS');
+    component.qrForm.controls.qrCodeMode.setValue('Dynamic');
+    component.qrForm.controls.qrRotationIntervalMinutes.setValue(15);
+    component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
+    component.onSubmit();
+
+    expect(mockWorkLocationService.createWorkLocation).toHaveBeenCalledWith({
+      name: 'دفتر مرکزی',
+      latitude: 35.7219,
+      longitude: 51.3347,
+      allowedRadiusInMeters: 200,
+      isActive: true,
+      attendanceVerificationMode: 'QR_CODE_AND_GPS',
+      qrCodeMode: 'Dynamic',
+      qrRotationIntervalMinutes: 15,
+    });
+  });
+
+  it('should reject an out-of-range QR rotation interval for dynamic codes', () => {
+    component.form.controls.name.setValue('دفتر مرکزی');
+    component.form.controls.attendanceVerificationMode.setValue('QR_CODE_AND_GPS');
+    component.qrForm.controls.qrCodeMode.setValue('Dynamic');
+    component.qrForm.controls.qrRotationIntervalMinutes.setValue(500);
+    component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
+    component.onSubmit();
+
+    expect(mockWorkLocationService.createWorkLocation).not.toHaveBeenCalled();
+  });
+
   it('should not post twice while a submission is in flight or after success', () => {
     component.form.controls.name.setValue('دفتر مرکزی');
-    component.form.controls.attendanceVerificationMethod.setValue('QR_CODE_AND_GPS');
+    component.form.controls.attendanceVerificationMode.setValue('QR_CODE_AND_GPS');
     component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
 
     component.onSubmit();
@@ -183,7 +214,7 @@ describe('CreateWorkLocationComponent', () => {
     );
 
     component.form.controls.name.setValue('دفتر مرکزی');
-    component.form.controls.attendanceVerificationMethod.setValue('GPS_ONLY');
+    component.form.controls.attendanceVerificationMode.setValue('GPS_ONLY');
     component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
     component.onSubmit();
 
@@ -230,7 +261,7 @@ describe('CreateWorkLocationComponent', () => {
     );
 
     component.form.controls.name.setValue('دفتر مرکزی');
-    component.form.controls.attendanceVerificationMethod.setValue('GPS_ONLY');
+    component.form.controls.attendanceVerificationMode.setValue('GPS_ONLY');
     component.onLocationSelected({ lat: 35.7219, lng: 51.3347 });
     component.onSubmit();
 

@@ -135,7 +135,7 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
         Validators.max(WORK_LOCATION_MAX_RADIUS_METERS),
       ],
     ],
-    attendanceVerificationMethod: this.fb.control<WorkLocationAttendanceVerificationMethod | null>(
+    attendanceVerificationMode: this.fb.control<WorkLocationAttendanceVerificationMethod | null>(
       null,
       Validators.required
     ),
@@ -205,27 +205,27 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
   }
 
   isControlInvalid(
-    name: 'name' | 'radiusInMeters' | 'attendanceVerificationMethod'
+    name: 'name' | 'radiusInMeters' | 'attendanceVerificationMode'
   ): boolean {
     const control = this.form.controls[name];
     return control.invalid && (control.touched || control.dirty);
   }
 
   attendanceMethodMessage(): string | null {
-    const control = this.form.controls.attendanceVerificationMethod;
+    const control = this.form.controls.attendanceVerificationMode;
     return control.invalid ? 'انتخاب روش اعتبارسنجی حضور و غیاب الزامی است.' : null;
   }
 
   selectedAttendanceMethodLabel(): string {
     return getWorkLocationAttendanceMethodLabel(
-      this.form.controls.attendanceVerificationMethod.value
+      this.form.controls.attendanceVerificationMode.value
     );
   }
 
   /** Whether the (possibly unsaved) selected method needs a QR code. */
   requiresQrCode(): boolean {
     return workLocationRequiresQrCode(
-      this.form.controls.attendanceVerificationMethod.value
+      this.form.controls.attendanceVerificationMode.value
     );
   }
 
@@ -308,8 +308,13 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
       return;
     }
 
+    if (this.requiresQrCode() && this.qrForm.invalid) {
+      this.qrForm.markAllAsTouched();
+      return;
+    }
+
     const value = this.form.getRawValue();
-    const method = value.attendanceVerificationMethod;
+    const method = value.attendanceVerificationMode;
     if (!method) {
       this.errorMessage.set('انتخاب روش اعتبارسنجی حضور و غیاب الزامی است.');
       this.form.markAllAsTouched();
@@ -322,8 +327,17 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
       longitude: location.lng,
       allowedRadiusInMeters: Number(value.radiusInMeters),
       isActive: value.isActive,
-      attendanceVerificationMethod: method,
+      attendanceVerificationMode: method,
     };
+
+    // The QR configuration is sent with the mode in the same request for GPS + QR,
+    // and is left out completely for a GPS-only location.
+    if (method === 'QR_CODE_AND_GPS' && this.qrSettings()) {
+      const qr = this.qrForm.getRawValue();
+      request.qrCodeMode = normalizeQrMode(qr.qrCodeMode);
+      request.qrRotationIntervalMinutes =
+        request.qrCodeMode === 'Dynamic' ? Number(qr.qrRotationIntervalMinutes) : null;
+    }
 
     this.errorMessage.set(null);
     this.submitState.set('submitting');
@@ -540,11 +554,11 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
             lng: Number(response.longitude),
           });
           const savedMethod = toWorkLocationAttendanceVerificationMethod(
-            response.attendanceVerificationMethod
+            response.attendanceVerificationMode
           );
           this.unsupportedAttendanceMethod.set(
             savedMethod === null
-              ? String(response.attendanceVerificationMethod ?? '—')
+              ? String(response.attendanceVerificationMode ?? '—')
               : null
           );
 
@@ -552,7 +566,7 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
             {
               name: response.name,
               radiusInMeters: Number(response.allowedRadiusInMeters),
-              attendanceVerificationMethod: savedMethod,
+              attendanceVerificationMode: savedMethod,
               isActive: response.isActive,
             },
             { emitEvent: false }
@@ -638,7 +652,7 @@ export class CenterManagerWorkLocationEditComponent implements OnInit {
       {
         name: '',
         radiusInMeters: WORK_LOCATION_DEFAULT_RADIUS_METERS,
-        attendanceVerificationMethod: null,
+        attendanceVerificationMode: null,
         isActive: true,
       },
       { emitEvent: false }

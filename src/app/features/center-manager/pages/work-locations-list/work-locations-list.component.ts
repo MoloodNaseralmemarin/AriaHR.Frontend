@@ -126,7 +126,7 @@ export class CenterManagerWorkLocationsListComponent implements OnInit {
   /** Persisted attendance verification method, shown in the list. */
   attendanceMethodLabel(item: WorkLocationResponseDto): string {
     return getWorkLocationAttendanceMethodLabel(
-      toWorkLocationAttendanceVerificationMethod(item.attendanceVerificationMethod)
+      toWorkLocationAttendanceVerificationMethod(item.attendanceVerificationMode)
     );
   }
 
@@ -161,7 +161,7 @@ export class CenterManagerWorkLocationsListComponent implements OnInit {
     // Re-send the persisted method so a partial PUT never drops it. If the API
     // value cannot be resolved, abort instead of overwriting it with a guess.
     const method = toWorkLocationAttendanceVerificationMethod(
-      item.attendanceVerificationMethod
+      item.attendanceVerificationMode
     );
     if (!method) {
       this.actionError.set(
@@ -176,7 +176,7 @@ export class CenterManagerWorkLocationsListComponent implements OnInit {
       longitude: Number(item.longitude),
       allowedRadiusInMeters: Number(item.allowedRadiusInMeters),
       isActive,
-      attendanceVerificationMethod: method,
+      attendanceVerificationMode: method,
     };
 
     this.actionError.set(null);

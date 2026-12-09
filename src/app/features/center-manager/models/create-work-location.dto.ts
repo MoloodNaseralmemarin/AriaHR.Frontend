@@ -1,3 +1,4 @@
+import { QrCodeMode } from './qr-code-settings.dto';
 import { WorkLocationAttendanceVerificationMethod } from './work-location-attendance-method.dto';
 
 /**
@@ -8,12 +9,11 @@ import { WorkLocationAttendanceVerificationMethod } from './work-location-attend
  * the API, not through this screen).
  *
  * `name`, `allowedRadiusInMeters` (1..1000 by default) and
- * `attendanceVerificationMethod` are required; `latitude` and `longitude` are
+ * `attendanceVerificationMode` are required; `latitude` and `longitude` are
  * WGS-84 decimal degrees sent as numbers.
  *
- * QR configuration (mode/rotation/enabled) is not part of this contract: it is
- * configured afterwards through the `/qrcode/settings` endpoints. Adding
- * unknown members to this body is rejected by the API.
+ * `qrCodeMode` and `qrRotationIntervalMinutes` are only sent for
+ * `QR_CODE_AND_GPS`; the backend ignores them for `GPS_ONLY`.
  */
 export interface CreateWorkLocationDto {
   name: string;
@@ -21,5 +21,7 @@ export interface CreateWorkLocationDto {
   longitude: number;
   allowedRadiusInMeters: number;
   isActive: boolean;
-  attendanceVerificationMethod: WorkLocationAttendanceVerificationMethod;
+  attendanceVerificationMode: WorkLocationAttendanceVerificationMethod;
+  qrCodeMode?: QrCodeMode;
+  qrRotationIntervalMinutes?: number | null;
 }

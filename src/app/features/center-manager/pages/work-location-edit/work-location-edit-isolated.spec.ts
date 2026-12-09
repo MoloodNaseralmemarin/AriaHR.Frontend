@@ -29,7 +29,7 @@ describe('CenterManagerWorkLocationEditComponent (Isolated Unit Tests)', () => {
       longitude: 51.3,
       allowedRadiusInMeters: 200,
       isActive: true,
-      attendanceVerificationMethod: method,
+      attendanceVerificationMode: method,
       qrCodeMode: 'Static',
       qrCodeEnabled: true,
       qrRotationIntervalMinutes: 5,
@@ -84,7 +84,7 @@ describe('CenterManagerWorkLocationEditComponent (Isolated Unit Tests)', () => {
     const comp = createComponent();
 
     expect(workLocationService.getWorkLocationById).toHaveBeenCalledWith('wl-1');
-    expect(comp.form.controls.attendanceVerificationMethod.value).toBe('GPS_ONLY');
+    expect(comp.form.controls.attendanceVerificationMode.value).toBe('GPS_ONLY');
     expect(comp.unsupportedAttendanceMethod()).toBeNull();
   });
 
@@ -93,14 +93,14 @@ describe('CenterManagerWorkLocationEditComponent (Isolated Unit Tests)', () => {
 
     const comp = createComponent();
 
-    expect(comp.form.controls.attendanceVerificationMethod.value).toBe('QR_CODE_AND_GPS');
+    expect(comp.form.controls.attendanceVerificationMode.value).toBe('QR_CODE_AND_GPS');
   });
 
   it('should send the switched method in the update request', () => {
     workLocationService.getWorkLocationById.mockReturnValue(of(workLocation('GPS_ONLY')));
 
     const comp = createComponent();
-    comp.form.controls.attendanceVerificationMethod.setValue('QR_CODE_AND_GPS');
+    comp.form.controls.attendanceVerificationMode.setValue('QR_CODE_AND_GPS');
     comp.onSubmit();
 
     expect(workLocationService.updateWorkLocation).toHaveBeenCalledWith('wl-1', {
@@ -109,8 +109,22 @@ describe('CenterManagerWorkLocationEditComponent (Isolated Unit Tests)', () => {
       longitude: 51.3,
       allowedRadiusInMeters: 200,
       isActive: true,
-      attendanceVerificationMethod: 'QR_CODE_AND_GPS',
+      attendanceVerificationMode: 'QR_CODE_AND_GPS',
+      qrCodeMode: 'Static',
+      qrRotationIntervalMinutes: null,
     });
+  });
+
+  it('should not send QR settings for a GPS-only location', () => {
+    workLocationService.getWorkLocationById.mockReturnValue(of(workLocation('GPS_ONLY')));
+
+    const comp = createComponent();
+    comp.onSubmit();
+
+    const payload = workLocationService.updateWorkLocation.mock.calls[0][1];
+    expect(payload.attendanceVerificationMode).toBe('GPS_ONLY');
+    expect(payload.qrCodeMode).toBeUndefined();
+    expect(payload.qrRotationIntervalMinutes).toBeUndefined();
   });
 
   it('should not guess a method when the API value is unknown', () => {
@@ -118,8 +132,8 @@ describe('CenterManagerWorkLocationEditComponent (Isolated Unit Tests)', () => {
 
     const comp = createComponent();
 
-    expect(comp.form.controls.attendanceVerificationMethod.value).toBeNull();
-    expect(comp.form.controls.attendanceVerificationMethod.invalid).toBe(true);
+    expect(comp.form.controls.attendanceVerificationMode.value).toBeNull();
+    expect(comp.form.controls.attendanceVerificationMode.invalid).toBe(true);
     expect(comp.unsupportedAttendanceMethod()).toBe('SOMETHING_NEW');
 
     comp.onSubmit();
