@@ -10,7 +10,6 @@ import {
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -23,26 +22,19 @@ import {
   getAttendanceStatusMeta,
   toApiDate,
 } from '../../../../shared/utils/attendance-status.util';
-import { toCenterAttendanceMethod } from '../../../organizations/models/attendance-method.dto';
-import { OrganizationService } from '../../../organizations/services/organization.service';
-import {
-  DEFAULT_WORK_LOCATION_ATTENDANCE_METHOD,
-  WorkLocationAttendanceVerificationMethod,
-  getWorkLocationAttendanceMethodLabel,
-  toWorkLocationAttendanceVerificationMethod,
-  workLocationRequiresQrCode,
-} from '../../../center-manager/models/work-location-attendance-method.dto';
-import { WorkLocationResponseDto } from '../../../center-manager/models/work-location-response.dto';
-import { WorkLocationService } from '../../../center-manager/services/work-location.service';
 import { AttendanceService } from '../../services/attendance.service';
 import {
   AttendanceRecordDto,
   AttendanceScanResponseDto,
+  AttendanceWorkLocationDto,
   ScanAttendanceRequestDto,
 } from '../../models/employee-attendance.models';
 import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
 import {
   getAttendanceErrorCode,
+  getAttendanceErrorMessage,
+  isRetryableAttendanceError,
+  reloadsWorkLocationsOnError,
   resolveAttendanceErrorMessage,
 } from '../../utils/attendance-error.util';
 import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
@@ -73,11 +65,11 @@ export type GpsPhase =
   | 'invalid'
   | 'lowAccuracy';
 
-/** QR sub-state; only meaningful when the work location requires a QR code. */
+/** QR sub-state; only meaningful when the selected work location requires a QR code. */
 export type QrPhase = 'idle' | 'scanning' | 'scanned' | 'error';
 
-/** Availability of the employee's assigned work location. */
-export type WorkLocationState = 'loading' | 'loaded' | 'missing' | 'failed';
+/** Availability of the employee's work location list. */
+export type WorkLocationState = 'loading' | 'loaded' | 'empty' | 'failed';
 
 interface VerificationStatus {
   label: string;
@@ -93,16 +85,16 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
 /**
  * Employee attendance page.
  *
- * The verification flow follows the attendance verification method persisted on
- * the employee's assigned work location, which is always read from the server
- * (never trusted from the client):
+ * Verification is decided only by the work location the employee selects:
+ * `GET /api/attendance/work-locations` returns the active locations of the
+ * employee's own center and the employee picks one. The page never selects a
+ * location itself and never falls back to a center-level method.
  *
- * - `GPS_ONLY`: GPS only. The camera is never initialised and no camera
- *   permission is requested.
- * - `QR_CODE_AND_GPS`: GPS first, then the QR scanner; the backend validates both.
+ * - `GPS_ONLY`: GPS only. The camera is never initialised.
+ * - `QR_CODE_AND_GPS`: GPS plus a QR scan of the same location.
  *
- * The backend remains the final authority: this component only prevents
- * pointless steps and explains them, it never relaxes a server rule.
+ * The backend remains the final authority: the component only prevents
+ * pointless steps, it never relaxes a server rule.
  */
 @Component({
   selector: 'app-employee-attendance',
@@ -122,15 +114,14 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
 })
 export class EmployeeAttendanceComponent implements OnInit {
   private readonly attendanceService = inject(AttendanceService);
-  private readonly organizationService = inject(OrganizationService);
-  private readonly workLocationService = inject(WorkLocationService);
-  private readonly authService = inject(AuthService);
   private readonly persianDateService = inject(PersianDateService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly viewState = signal<AttendanceViewState>('loading');
   readonly errorMessage = signal<string | null>(null);
   readonly lastResult = signal<AttendanceScanResponseDto | null>(null);
+  /** Whether the current failure offers a retry button. */
+  readonly canRetry = signal(false);
 
   /** Open attendance record of the current employee (GET /api/attendance/current). */
   readonly currentRecord = signal<AttendanceRecordDto | null>(null);
@@ -145,51 +136,48 @@ export class EmployeeAttendanceComponent implements OnInit {
     return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   });
 
-  /**
-   * Work location assigned to this employee, read from the backend. The UI is
-   * rendered from its persisted `attendanceVerificationMode`; the client never
-   * derives the method from local configuration.
-   */
-  readonly assignedWorkLocation = signal<WorkLocationResponseDto | null>(null);
+  /** Active work locations of the employee's own center, from the server. */
+  readonly workLocations = signal<AttendanceWorkLocationDto[]>([]);
   readonly workLocationState = signal<WorkLocationState>('loading');
-  readonly refreshingWorkLocation = signal(false);
+  readonly refreshingWorkLocations = signal(false);
 
-  /**
-   * Attendance verification method. Until the server answers it stays at the
-   * fail-closed default (`QR_CODE_AND_GPS`), so a slow/failed read can never let
-   * an employee skip the QR step.
-   */
-  readonly authMethod = signal<WorkLocationAttendanceVerificationMethod>(
-    DEFAULT_WORK_LOCATION_ATTENDANCE_METHOD,
-  );
-  readonly authMethodReady = signal(false);
+  /** Location picked by the employee. Never pre-selected, never auto-picked. */
+  readonly selectedWorkLocation = signal<AttendanceWorkLocationDto | null>(null);
 
-  readonly requiresQrCode = computed(() => workLocationRequiresQrCode(this.authMethod()));
-  readonly authMethodLabel = computed(() =>
-    getWorkLocationAttendanceMethodLabel(this.authMethod()),
+  readonly hasWorkLocations = computed(() => this.workLocations().length > 0);
+
+  readonly selectedModeLabel = computed(() =>
+    getVerificationModeLabel(this.selectedWorkLocation()?.attendanceVerificationMode),
   );
 
-  /** Method persisted on the work location, or `null` when it cannot be resolved. */
-  readonly workLocationMethod = computed(() =>
-    toWorkLocationAttendanceVerificationMethod(
-      this.assignedWorkLocation()?.attendanceVerificationMode,
-    ),
-  );
-  readonly workLocationMethodLabel = computed(() => {
-    const method = this.workLocationMethod();
-    return method ? getWorkLocationAttendanceMethodLabel(method) : 'نامشخص';
+  /** `address` may be null; show the coordinates instead. */
+  readonly selectedAddressLabel = computed(() => {
+    const location = this.selectedWorkLocation();
+    if (!location) {
+      return null;
+    }
+    const address = location.address?.trim();
+    if (address) {
+      return address;
+    }
+    return `${location.latitude}, ${location.longitude}`;
   });
-  readonly workLocationMethodResolved = computed(() => this.workLocationMethod() !== null);
 
   readonly allowedRadiusLabel = computed(() => {
-    const radius = this.assignedWorkLocation()?.allowedRadiusInMeters;
+    const radius = this.selectedWorkLocation()?.allowedRadiusInMeters;
     if (typeof radius !== 'number' || !Number.isFinite(radius)) {
       return null;
     }
     return String(Math.round(radius));
   });
 
-  readonly isWorkLocationActive = computed(() => this.assignedWorkLocation()?.isActive !== false);
+  /** QR scanner exists only for a location that requires it. */
+  readonly requiresQrCode = computed(() => this.selectedWorkLocation()?.qrCodeRequired === true);
+
+  /** Location selection stays locked while a request is in flight. */
+  readonly canSelectLocation = computed(
+    () => this.viewState() !== 'submitting' && this.viewState() !== 'gettingLocation',
+  );
 
   /** Local GPS validation state (the backend re-validates everything). */
   readonly gpsVerified = signal(false);
@@ -303,14 +291,21 @@ export class EmployeeAttendanceComponent implements OnInit {
   readonly nextActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
 
   readonly startButtonLabel = computed(() => {
+    if (!this.selectedWorkLocation()) {
+      return this.nextActionLabel();
+    }
     if (!this.requiresQrCode()) {
       return this.nextActionLabel();
     }
     return this.gpsVerified() ? 'اسکن کد QR محل کار' : 'ثبت موقعیت و ادامه';
   });
 
+  /** Check-in and scan need a selected location; an empty list keeps it disabled. */
   readonly primaryDisabled = computed(
-    () => !this.authMethodReady() || this.viewState() !== 'ready',
+    () =>
+      !this.selectedWorkLocation() ||
+      this.viewState() !== 'ready' ||
+      this.workLocationState() === 'loading',
   );
 
   readonly lastResultTitle = computed(() => {
@@ -344,7 +339,7 @@ export class EmployeeAttendanceComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadAttendance(true);
-    this.loadAssignedWorkLocation();
+    this.loadWorkLocations();
     this.startClock();
     this.listenForContextChanges();
   }
@@ -361,9 +356,8 @@ export class EmployeeAttendanceComponent implements OnInit {
   }
 
   /**
-   * Picks up a work-location configuration change (for example the manager
-   * switching GPS-only to QR) when the employee returns to the tab. Throttled so
-   * a blur/focus cycle cannot create request storms.
+   * Reloads the location list and today's record when the employee returns to
+   * the tab. Throttled so a blur/focus cycle cannot create request storms.
    */
   private listenForContextChanges(): void {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -386,119 +380,97 @@ export class EmployeeAttendanceComponent implements OnInit {
       return;
     }
     this.lastContextRefreshAt = now;
-    this.refreshWorkLocation();
+    this.loadWorkLocations();
     this.loadAttendance();
   }
 
-  /** Reloads the assigned work location and re-applies its persisted method. */
-  loadAssignedWorkLocation(): void {
-    this.refreshWorkLocation();
-  }
-
   /**
-   * Re-reads the employee's assigned work location. `manual` only controls the
-   * inline spinner; the request itself is identical.
+   * Reads the active work locations of the employee's own center.
+   * `manual` only controls the inline spinner; the request is identical.
+   * The selection is never made or changed here, except to drop a location that
+   * no longer exists in the fresh list.
    */
-  refreshWorkLocation(manual = false): void {
+  loadWorkLocations(manual = false): void {
     if (manual) {
-      this.refreshingWorkLocation.set(true);
+      this.refreshingWorkLocations.set(true);
     }
-    if (!this.assignedWorkLocation()) {
+    if (!this.hasWorkLocations()) {
       this.workLocationState.set('loading');
     }
 
-    this.workLocationService
-      .getMyWorkLocation()
+    this.attendanceService
+      .getWorkLocations()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (workLocation) => {
-          this.refreshingWorkLocation.set(false);
-          if (!workLocation) {
-            this.markWorkLocationMissing();
-            return;
+        next: (locations) => {
+          this.refreshingWorkLocations.set(false);
+          const list = Array.isArray(locations) ? locations : [];
+          this.workLocations.set(list);
+          this.workLocationState.set(list.length > 0 ? 'loaded' : 'empty');
+
+          const selected = this.selectedWorkLocation();
+          if (selected && !list.some((item) => item.workLocationId === selected.workLocationId)) {
+            this.clearSelection();
           }
-          this.assignedWorkLocation.set(workLocation);
-          this.workLocationState.set('loaded');
-          this.applyAuthMethod(
-            toWorkLocationAttendanceVerificationMethod(workLocation.attendanceVerificationMode),
-          );
         },
-        error: (error: unknown) => {
-          this.refreshingWorkLocation.set(false);
-          this.assignedWorkLocation.set(null);
-          const status = (error as { status?: number } | null)?.status;
-          if (status === 404 || status === 204) {
-            this.markWorkLocationMissing();
-            return;
+        error: () => {
+          this.refreshingWorkLocations.set(false);
+          if (!this.hasWorkLocations()) {
+            this.workLocations.set([]);
+            this.workLocationState.set('failed');
           }
-          this.workLocationState.set('failed');
-          this.loadOrganizationAttendanceMethod();
         },
       });
   }
 
-  private markWorkLocationMissing(): void {
-    this.assignedWorkLocation.set(null);
-    this.workLocationState.set('missing');
-    // The center-level method is still backend data and keeps the page usable.
-    this.loadOrganizationAttendanceMethod();
-  }
-
-  /**
-   * Fallback used only when the assigned work location is unavailable: the
-   * center-level method is still backend data, never a frontend default.
-   */
-  private loadOrganizationAttendanceMethod(): void {
-    const organizationId = this.authService.userDetails()?.organizationId;
-
-    if (!organizationId) {
-      // No center resolved: keep the strict default rather than allowing a
-      // GPS-only submission.
-      this.applyAuthMethod(null);
+  /** Employee picks a location. A different location starts a new attempt. */
+  onWorkLocationSelect(workLocationId: string): void {
+    if (!this.canSelectLocation()) {
       return;
     }
 
-    this.organizationService
-      .getAttendanceMethod(organizationId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (response) => {
-          const centerMethod = toCenterAttendanceMethod(response?.attendanceMethod);
-          this.applyAuthMethod(
-            centerMethod === 'GPS_ONLY' ? 'GPS_ONLY' : centerMethod ? 'QR_CODE_AND_GPS' : null,
-          );
-        },
-        error: () => this.applyAuthMethod(null),
-      });
-  }
-
-  private applyAuthMethod(method: WorkLocationAttendanceVerificationMethod | null): void {
-    const next = method ?? DEFAULT_WORK_LOCATION_ATTENDANCE_METHOD;
-    const changed = next !== this.authMethod();
-
-    this.authMethod.set(next);
-    this.authMethodReady.set(true);
-
-    if (changed) {
-      // A manager may change the method at any time; an attempt started under
-      // the previous method must not be completed under the new one.
-      this.resetVerification();
+    const location = this.workLocations().find((item) => item.workLocationId === workLocationId);
+    if (!location) {
+      return;
     }
 
-    this.maybeAutoAcquireLocation();
+    const changed = this.selectedWorkLocation()?.workLocationId !== location.workLocationId;
+    this.selectedWorkLocation.set(location);
+
+    if (changed) {
+      this.resetVerification();
+      this.errorMessage.set(null);
+      this.lastResult.set(null);
+      if (this.viewState() !== 'ready') {
+        this.viewState.set('ready');
+      }
+    }
   }
 
-  /**
-   * `GPS_ONLY` requires the reading up front, so the page requests it once the
-   * method is known (never in QR mode, where the GPS step is triggered by the
-   * employee's start action). No geolocation watcher is used, so there is
-   * nothing to clean up beyond the single one-shot request.
-   */
-  private maybeAutoAcquireLocation(): void {
-    if (!this.authMethodReady() || this.requiresQrCode()) return;
-    if (this.viewState() !== 'ready' || this.gpsVerified() || this.pendingPosition) return;
-    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
-    this.acquireLocation(true);
+  isSelected(workLocationId: string): boolean {
+    return this.selectedWorkLocation()?.workLocationId === workLocationId;
+  }
+
+  private clearSelection(): void {
+    if (!this.selectedWorkLocation()) {
+      return;
+    }
+    this.selectedWorkLocation.set(null);
+    this.resetVerification();
+  }
+
+  /** Address for a list item: `address`, else the coordinates. */
+  locationAddress(location: AttendanceWorkLocationDto): string {
+    const address = location.address?.trim();
+    if (address) {
+      return address;
+    }
+    return `${location.latitude}, ${location.longitude}`;
+  }
+
+  /** Display label of a location's verification mode. */
+  locationModeLabel(location: AttendanceWorkLocationDto): string {
+    return getVerificationModeLabel(location.attendanceVerificationMode);
   }
 
   /** Reloads the open record and the recent history from the API. */
@@ -546,18 +518,23 @@ export class EmployeeAttendanceComponent implements OnInit {
       return;
     }
     this.viewState.set('ready');
-    this.maybeAutoAcquireLocation();
   }
 
   /**
-   * Starts the next verification step: GPS first for every work location; the
-   * QR scanner only exists for `QR_CODE_AND_GPS` and only after GPS succeeded.
+   * Starts the next verification step: a location must be selected, then GPS
+   * first; the QR scanner only exists for a location that requires it.
    */
   onStartScan(): void {
-    if (!this.authMethodReady()) {
+    if (this.viewState() === 'submitting' || this.viewState() === 'loading') {
       return;
     }
-    if (this.viewState() === 'submitting') {
+    if (!this.selectedWorkLocation()) {
+      this.errorMessage.set(
+        getAttendanceErrorMessage('WORK_LOCATION_REQUIRED') ??
+          'یک محل کار انتخاب کنید و دوباره تلاش کنید.',
+      );
+      this.canRetry.set(false);
+      this.viewState.set('error');
       return;
     }
 
@@ -586,8 +563,8 @@ export class EmployeeAttendanceComponent implements OnInit {
   }
 
   /**
-   * Receives a decoded QR token. A token is accepted only for
-   * `QR_CODE_AND_GPS` and only after a successful GPS validation.
+   * Receives a decoded QR token. A token is accepted only for a location that
+   * requires it and only after a successful GPS validation.
    */
   onQrScanned(qrToken: string): void {
     if (!this.requiresQrCode()) {
@@ -619,6 +596,7 @@ export class EmployeeAttendanceComponent implements OnInit {
   onScannerError(msg: string): void {
     this.qrPhase.set('error');
     this.errorMessage.set(msg);
+    this.canRetry.set(true);
     this.viewState.set('error');
   }
 
@@ -682,11 +660,10 @@ export class EmployeeAttendanceComponent implements OnInit {
   }
 
   /**
-   * Acquires and validates the employee's GPS reading (step 1 for every method).
-   * `auto` keeps the employee on the ready screen instead of jumping into the
-   * confirmation step for a `GPS_ONLY` work location.
+   * Acquires and validates the employee's GPS reading (step 1 for every mode).
+   * A fresh reading is always requested here; a stale one is never reused.
    */
-  private acquireLocation(auto = false): void {
+  private acquireLocation(): void {
     this.viewState.set('gettingLocation');
     this.gpsVerified.set(false);
     this.gpsAccuracyInMeters.set(null);
@@ -695,7 +672,11 @@ export class EmployeeAttendanceComponent implements OnInit {
 
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       this.gpsPhase.set('unavailable');
-      this.errorMessage.set('قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.');
+      this.errorMessage.set(
+        getAttendanceErrorMessage('LOCATION_UNAVAILABLE') ??
+          'قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.',
+      );
+      this.canRetry.set(true);
       this.viewState.set('error');
       return;
     }
@@ -706,6 +687,7 @@ export class EmployeeAttendanceComponent implements OnInit {
         if (!validation.valid) {
           this.gpsPhase.set('invalid');
           this.errorMessage.set(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
+          this.canRetry.set(true);
           this.viewState.set('error');
           return;
         }
@@ -725,7 +707,7 @@ export class EmployeeAttendanceComponent implements OnInit {
         }
 
         this.currentIdempotencyKey = createIdempotencyKey();
-        this.viewState.set(auto ? 'ready' : 'confirming');
+        this.viewState.set('confirming');
       },
       (error) => {
         let msg =
@@ -742,6 +724,7 @@ export class EmployeeAttendanceComponent implements OnInit {
         }
 
         this.errorMessage.set(msg);
+        this.canRetry.set(true);
         this.viewState.set('error');
       },
       {
@@ -752,16 +735,46 @@ export class EmployeeAttendanceComponent implements OnInit {
     );
   }
 
+  /** Work location of the request: the open check-in's location for a check-out. */
+  private workLocationIdForAction(action: 'CheckIn' | 'CheckOut'): string | null {
+    if (action === 'CheckOut') {
+      const openLocationId = this.currentRecord()?.workLocationId;
+      if (openLocationId) {
+        return openLocationId;
+      }
+    }
+    return this.selectedWorkLocation()?.workLocationId ?? null;
+  }
+
   private submitAttendance(position: GeolocationPosition): void {
     if (this.viewState() === 'submitting') {
       return;
     }
 
-    // Every work location requires a valid GPS reading; a `QR_CODE_AND_GPS`
-    // work location also requires a scanned QR token. Failing closed here
-    // avoids a request the backend can only reject.
+    const action: 'CheckIn' | 'CheckOut' =
+      this.pendingAction ?? (this.isCheckedIn() ? 'CheckOut' : 'CheckIn');
+    const workLocationId = this.workLocationIdForAction(action);
+
+    // The backend requires the selected location; sending a request without it
+    // can only fail, so it is stopped here.
+    if (!workLocationId) {
+      this.errorMessage.set(
+        getAttendanceErrorMessage('WORK_LOCATION_REQUIRED') ??
+          'یک محل کار انتخاب کنید و دوباره تلاش کنید.',
+      );
+      this.canRetry.set(false);
+      this.viewState.set('error');
+      return;
+    }
+
+    // Every work location requires a valid GPS reading; a location that requires
+    // a QR code also requires a scanned token. Failing closed here avoids a
+    // request the backend can only reject.
     if (this.requiresQrCode() && !this.scannedQrToken) {
-      this.errorMessage.set('برای این محل کار، اسکن کد QR الزامی است.');
+      this.errorMessage.set(
+        getAttendanceErrorMessage('QR_CODE_REQUIRED') ?? 'برای این محل کار، اسکن کد QR الزامی است.',
+      );
+      this.canRetry.set(false);
       this.viewState.set('error');
       return;
     }
@@ -772,6 +785,7 @@ export class EmployeeAttendanceComponent implements OnInit {
       this.pendingPosition = null;
       this.gpsPhase.set('invalid');
       this.errorMessage.set(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
+      this.canRetry.set(true);
       this.viewState.set('error');
       return;
     }
@@ -788,21 +802,22 @@ export class EmployeeAttendanceComponent implements OnInit {
       this.pendingPosition = null;
       this.gpsPhase.set('invalid');
       this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
+      this.canRetry.set(true);
       this.viewState.set('error');
       return;
     }
 
     const request: ScanAttendanceRequestDto = {
+      workLocationId,
       latitude: position.coords.latitude,
       longitude: position.coords.longitude,
       gpsAccuracyInMeters: Math.round(accuracy * 10) / 10,
       locationTimestampUtc: toUtcIsoTimestamp(position.timestamp),
-      attendanceAction: (this.pendingAction ?? (this.isCheckedIn() ? 'CheckOut' : 'CheckIn')) as
-        'CheckIn' | 'CheckOut',
+      attendanceAction: action,
       idempotencyKey: this.currentIdempotencyKey ?? createIdempotencyKey(),
     };
 
-    // The QR token is part of the request only when the work location requires it.
+    // The QR token is part of the request only when the location requires it.
     if (this.requiresQrCode() && this.scannedQrToken) {
       request.qrCodeToken = this.scannedQrToken;
     }
@@ -816,6 +831,16 @@ export class EmployeeAttendanceComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
+          if (!response?.success) {
+            // Never treat an unsuccessful envelope as a success state.
+            this.handleFailure(
+              response?.code ?? null,
+              response?.message ?? null,
+            );
+            this.loadAttendance();
+            return;
+          }
+
           this.lastResult.set(response);
           this.scannedQrToken = null;
           this.pendingPosition = null;
@@ -827,25 +852,31 @@ export class EmployeeAttendanceComponent implements OnInit {
           this.qrScanned.set(false);
           this.gpsPhase.set('idle');
           this.qrPhase.set('idle');
+          this.canRetry.set(false);
           this.viewState.set('success');
           this.loadAttendance();
         },
         error: (error) => {
           // Keep the idempotency key and scanned token so a retry reuses them.
-          // Refresh the status card without clearing the message shown to the user.
-          this.applySubmissionError(error);
+          this.handleFailure(getAttendanceErrorCode(error), resolveAttendanceErrorMessage(error));
           this.loadAttendance();
-          this.errorMessage.set(resolveAttendanceErrorMessage(error));
-          this.viewState.set('error');
         },
       });
   }
 
-  /** Maps a backend rejection to the matching verification status. */
-  private applySubmissionError(error: unknown): void {
-    switch (getAttendanceErrorCode(error)) {
+  /**
+   * Applies a backend failure: sets the message, the matching verification
+   * status and the follow-up the employee must take.
+   */
+  private handleFailure(code: string | null, fallbackMessage: string | null): void {
+    this.errorMessage.set(
+      getAttendanceErrorMessage(code) ??
+        fallbackMessage ??
+        'ثبت تردد انجام نشد. لطفاً دوباره تلاش کنید.',
+    );
+
+    switch (code) {
       case 'OUTSIDE_ALLOWED_RADIUS':
-        // The backend rejected the geofence; the reading is no longer valid.
         this.gpsVerified.set(false);
         this.gpsOutsideRadius.set(true);
         this.gpsPhase.set('outside');
@@ -864,57 +895,99 @@ export class EmployeeAttendanceComponent implements OnInit {
         this.gpsVerified.set(false);
         this.gpsPhase.set('invalid');
         break;
+      case 'QR_CODE_REQUIRED':
       case 'QR_CODE_INVALID':
       case 'QR_CODE_EXPIRED':
       case 'QR_CODE_DISABLED':
+      case 'QR_LOCATION_MISMATCH':
+      case 'QR_CODE_NOT_ALLOWED':
+        this.scannedQrToken = null;
         this.qrScanned.set(false);
         this.qrPhase.set('error');
+        break;
+      case 'IDEMPOTENCY_KEY_REUSED':
+        // The server already holds this key; the next action needs a new one.
+        this.currentIdempotencyKey = null;
         break;
       default:
         break;
     }
+
+    if (reloadsWorkLocationsOnError(code)) {
+      // The selected location is no longer usable: reload and ask for a new one.
+      this.clearSelection();
+      this.loadWorkLocations();
+    }
+
+    this.canRetry.set(isRetryableAttendanceError(code) || this.isQrFailure(code));
+    this.viewState.set('error');
+  }
+
+  private isQrFailure(code: string | null): boolean {
+    return (
+      code === 'QR_CODE_REQUIRED' ||
+      code === 'QR_CODE_INVALID' ||
+      code === 'QR_CODE_EXPIRED' ||
+      code === 'QR_LOCATION_MISMATCH'
+    );
   }
 
   /** Dismisses the success/error panel and returns to today's status. */
   onViewTodayStatus(): void {
     this.errorMessage.set(null);
     this.lastResult.set(null);
+    this.canRetry.set(false);
     this.viewState.set('ready');
     this.loadAttendance();
   }
 
+  /**
+   * Retries with a fresh GPS reading. The idempotency key of the same user
+   * action is reused, unless the server already reported it as used.
+   */
   onRetry(): void {
     this.errorMessage.set(null);
+    const reusableKey = this.currentIdempotencyKey;
 
-    if (this.scannedQrToken && this.pendingPosition) {
-      this.submitAttendance(this.pendingPosition);
-      return;
-    }
-    if (this.pendingPosition && this.requiresQrCode()) {
+    if (
+      this.pendingPosition &&
+      this.requiresQrCode() &&
+      !this.scannedQrToken &&
+      this.gpsVerified()
+    ) {
       this.qrPhase.set('scanning');
       this.viewState.set('scanner');
       return;
     }
-    if (this.pendingPosition) {
-      this.submitAttendance(this.pendingPosition);
-      return;
-    }
+
     this.resetVerification();
+    this.currentIdempotencyKey = reusableKey;
     this.viewState.set('ready');
     this.loadAttendance();
-    this.refreshWorkLocation();
+    this.onStartScan();
   }
 
   onRefreshHistory(): void {
     this.loadAttendance();
   }
 
-  /** Header refresh: today's record, history and the work-location settings. */
+  /** Header refresh: today's record, history and the location list. */
   onRefreshAll(): void {
     this.now.set(new Date());
     this.loadAttendance();
-    this.refreshWorkLocation(true);
+    this.loadWorkLocations(true);
   }
+}
+
+/** Persian label of a verification mode; an unknown value is shown as unknown. */
+function getVerificationModeLabel(mode: unknown): string {
+  if (mode === 'GPS_ONLY') {
+    return 'فقط موقعیت مکانی (GPS)';
+  }
+  if (mode === 'QR_CODE_AND_GPS') {
+    return 'موقعیت مکانی و اسکن کد QR';
+  }
+  return 'نامشخص';
 }
 
 /** Replay-protection key; falls back for browsers without `crypto.randomUUID`. */

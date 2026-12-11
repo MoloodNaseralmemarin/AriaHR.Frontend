@@ -7,6 +7,7 @@ import {
   AttendanceDateRangeQuery,
   AttendanceRecordDto,
   AttendanceScanResponseDto,
+  AttendanceWorkLocationDto,
   CheckInRequestDto,
   CheckOutRequestDto,
   OrganizationAttendanceQuery,
@@ -29,7 +30,16 @@ export class AttendanceService {
   private readonly apiUrl = `${environment.apiUrl}/api/attendance`;
 
   /**
-   * Registers check-in/check-out from a work-location QR token plus a GPS reading.
+   * Active work locations of the signed-in employee's own center.
+   * GET /api/attendance/work-locations — no organization or center id is sent;
+   * the server scopes the list with the employee token.
+   */
+  getWorkLocations(): Observable<AttendanceWorkLocationDto[]> {
+    return this.http.get<AttendanceWorkLocationDto[]>(`${this.apiUrl}/work-locations`);
+  }
+
+  /**
+   * Registers check-in/check-out for the selected work location plus a fresh GPS reading.
    * POST /api/attendance/scan
    */
   scanAttendance(request: ScanAttendanceRequestDto): Observable<AttendanceScanResponseDto> {

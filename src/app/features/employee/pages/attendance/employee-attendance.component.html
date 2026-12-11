@@ -50,7 +50,7 @@
       <button
         type="button"
         (click)="onRefreshAll()"
-        [disabled]="viewState() === 'loading' || refreshingWorkLocation()"
+        [disabled]="viewState() === 'loading' || refreshingWorkLocations()"
         aria-label="به‌روزرسانی وضعیت تردد و تنظیمات محل کار"
         class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-xs transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
@@ -63,7 +63,7 @@
           stroke-width="2"
           stroke-linecap="round"
           stroke-linejoin="round"
-          [class.animate-spin]="viewState() === 'loading' || refreshingWorkLocation()"
+          [class.animate-spin]="viewState() === 'loading' || refreshingWorkLocations()"
         >
           <path d="M21 12a9 9 0 1 1-2.64-6.36" />
           <path d="M21 3v6h-6" />
@@ -85,6 +85,107 @@
   <div class="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:items-start">
     <!-- Main column -->
     <div class="space-y-4 lg:col-span-2">
+      <!-- Work location selection: the employee must pick one -->
+      <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3.5 sm:px-5">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">انتخاب محل کار</h2>
+            <p class="mt-0.5 text-[11px] text-slate-400">
+              محل کاری که در آن هستید را انتخاب کنید؛ اعتبارسنجی بر اساس همین محل کار انجام می‌شود.
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="loadWorkLocations(true)"
+            [disabled]="refreshingWorkLocations()"
+            aria-label="به‌روزرسانی فهرست محل‌های کار"
+            class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              [class.animate-spin]="refreshingWorkLocations()"
+            >
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+        </div>
+
+        @if (workLocationState() === 'loading') {
+          <div class="space-y-2.5 p-4">
+            <div class="h-3 w-2/3 animate-pulse rounded bg-slate-200"></div>
+            <div class="h-16 animate-pulse rounded-xl bg-slate-100"></div>
+          </div>
+        } @else if (workLocationState() === 'empty') {
+          <div class="p-4">
+            <p
+              class="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] font-medium leading-5 text-amber-800"
+              role="status"
+            >
+              No work location is available — هیچ محل کاری در دسترس نیست. ثبت تردد تا تعیین محل کار
+              توسط مدیر مرکز غیرفعال است.
+            </p>
+          </div>
+        } @else if (workLocationState() === 'failed') {
+          <div class="p-4">
+            <app-empty-state
+              [isError]="true"
+              title="دریافت فهرست محل‌های کار ممکن نشد"
+              description="ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید."
+              actionLabel="تلاش مجدد"
+              (action)="loadWorkLocations(true)"
+            ></app-empty-state>
+          </div>
+        } @else {
+          <ul class="space-y-2 p-4">
+            @for (location of workLocations(); track location.workLocationId) {
+              <li>
+                <button
+                  type="button"
+                  (click)="onWorkLocationSelect(location.workLocationId)"
+                  [disabled]="!canSelectLocation()"
+                  [attr.aria-pressed]="isSelected(location.workLocationId)"
+                  class="w-full rounded-xl border px-3.5 py-3 text-right transition disabled:cursor-not-allowed disabled:opacity-60"
+                  [ngClass]="
+                    isSelected(location.workLocationId)
+                      ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  "
+                >
+                  <span class="flex items-start justify-between gap-2">
+                    <span class="min-w-0">
+                      <span class="block truncate text-sm font-bold text-slate-800">
+                        {{ location.name }}
+                      </span>
+                      <span class="mt-0.5 block truncate text-[11px] text-slate-500">
+                        {{ locationAddress(location) }}
+                      </span>
+                    </span>
+                    <span
+                      class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                      [ngClass]="
+                        location.qrCodeRequired
+                          ? 'bg-indigo-100 text-indigo-700'
+                          : 'bg-emerald-100 text-emerald-700'
+                      "
+                    >
+                      {{ locationModeLabel(location) }}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
       @if (viewState() === 'scanner' && requiresQrCode()) {
         <!-- QR scanning flow (GPS already verified) -->
         <div class="space-y-3">
@@ -169,7 +270,7 @@
             <div class="px-4 py-3 sm:px-5">
               <div class="mb-2 flex items-center justify-between">
                 <h3 class="text-[11px] font-bold text-slate-500">اعتبارسنجی حضور</h3>
-                <span class="text-[11px] text-slate-400">{{ authMethodLabel() }}</span>
+                <span class="text-[11px] text-slate-400">{{ selectedModeLabel() }}</span>
               </div>
 
               <ul
@@ -365,13 +466,13 @@
                         <path d="M15 11a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                       </svg>
                     }
-                    <span>{{
-                      authMethodReady() ? startButtonLabel() : 'در حال دریافت تنظیمات محل کار...'
-                    }}</span>
+                    <span>{{ startButtonLabel() }}</span>
                   </button>
 
                   <p class="mt-2 text-center text-[11px] leading-5 text-slate-400">
-                    @if (!requiresQrCode()) {
+                    @if (!selectedWorkLocation()) {
+                      برای ثبت تردد، ابتدا محل کار خود را از فهرست بالا انتخاب کنید.
+                    } @else if (!requiresQrCode()) {
                       ثبت تردد این محل کار فقط با اعتبارسنجی موقعیت مکانی انجام می‌شود؛ دوربین فعال
                       نمی‌شود.
                     } @else if (gpsVerified()) {
@@ -617,13 +718,15 @@
                         }
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      (click)="onRetry()"
-                      class="w-full rounded-xl bg-slate-800 py-2.5 text-xs font-bold text-white transition hover:bg-slate-900"
-                    >
-                      تلاش مجدد
-                    </button>
+                    @if (canRetry()) {
+                      <button
+                        type="button"
+                        (click)="onRetry()"
+                        class="w-full rounded-xl bg-slate-800 py-2.5 text-xs font-bold text-white transition hover:bg-slate-900"
+                      >
+                        تلاش مجدد
+                      </button>
+                    }
                   </div>
                 }
               }
@@ -633,42 +736,14 @@
       }
     </div>
 
-    <!-- Side column: assigned work location -->
+    <!-- Side column: selected work location -->
     <aside class="lg:col-span-1">
       <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
-          <h2 class="text-sm font-bold text-slate-800">محل کار شما</h2>
-          <button
-            type="button"
-            (click)="refreshWorkLocation(true)"
-            [disabled]="refreshingWorkLocation()"
-            aria-label="به‌روزرسانی اطلاعات محل کار"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              [class.animate-spin]="refreshingWorkLocation()"
-            >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
-          </button>
+        <div class="border-b border-slate-100 px-4 py-3.5">
+          <h2 class="text-sm font-bold text-slate-800">محل کار انتخاب‌شده</h2>
         </div>
 
-        @if (workLocationState() === 'loading') {
-          <div class="space-y-2.5 p-4">
-            <div class="h-3 w-2/3 animate-pulse rounded bg-slate-200"></div>
-            <div class="h-2.5 w-1/3 animate-pulse rounded bg-slate-100"></div>
-            <div class="h-16 animate-pulse rounded-xl bg-slate-100"></div>
-          </div>
-        } @else if (workLocationState() === 'loaded') {
+        @if (selectedWorkLocation(); as location) {
           <div class="space-y-3 p-4">
             <div class="flex items-start gap-3">
               <span
@@ -688,27 +763,18 @@
                 </svg>
               </span>
               <div class="min-w-0">
-                <p class="truncate text-sm font-bold text-slate-800">
-                  {{ assignedWorkLocation()?.name }}
-                </p>
-                <p
-                  class="mt-0.5 text-[11px] font-medium"
-                  [ngClass]="isWorkLocationActive() ? 'text-emerald-600' : 'text-rose-600'"
-                >
-                  {{ isWorkLocationActive() ? 'محل کار فعال' : 'محل کار غیرفعال' }}
-                </p>
+                <p class="truncate text-sm font-bold text-slate-800">{{ location.name }}</p>
+                <p class="mt-0.5 truncate text-[11px] text-slate-500">{{ selectedAddressLabel() }}</p>
               </div>
             </div>
 
             <dl class="space-y-2 rounded-xl bg-slate-50 p-3 text-[11px]">
               <div class="flex items-start justify-between gap-2">
                 <dt class="text-slate-500">روش اعتبارسنجی</dt>
-                <dd class="text-left font-bold text-slate-800">{{ workLocationMethodLabel() }}</dd>
+                <dd class="text-left font-bold text-slate-800">{{ selectedModeLabel() }}</dd>
               </div>
               @if (allowedRadiusLabel()) {
-                <div
-                  class="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2"
-                >
+                <div class="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2">
                   <dt class="text-slate-500">شعاع مجاز</dt>
                   <dd class="font-bold text-slate-800">
                     {{ allowedRadiusLabel() | persianDigits }} متر
@@ -744,33 +810,12 @@
                 {{ gpsStatus().label }}
               </span>
             </div>
-
-            @if (!workLocationMethodResolved()) {
-              <p
-                class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800"
-              >
-                روش اعتبارسنجی این محل کار قابل تشخیص نبود؛ برای جلوگیری از ثبت نادرست، حضور با هر
-                دو روش (موقعیت مکانی و کد QR) بررسی می‌شود.
-              </p>
-            }
-          </div>
-        } @else if (workLocationState() === 'missing') {
-          <div class="p-4">
-            <app-empty-state
-              title="محل کاری برای شما تعیین نشده است"
-              description="برای ثبت تردد، مدیر مرکز باید محل کار و روش اعتبارسنجی شما را تنظیم کند."
-              actionLabel="تلاش مجدد"
-              (action)="refreshWorkLocation(true)"
-            ></app-empty-state>
           </div>
         } @else {
           <div class="p-4">
             <app-empty-state
-              [isError]="true"
-              title="دریافت اطلاعات محل کار ممکن نشد"
-              description="ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید."
-              actionLabel="تلاش مجدد"
-              (action)="refreshWorkLocation(true)"
+              title="محل کاری انتخاب نشده است"
+              description="برای ثبت تردد، محل کار خود را از فهرست انتخاب کنید."
             ></app-empty-state>
           </div>
         }

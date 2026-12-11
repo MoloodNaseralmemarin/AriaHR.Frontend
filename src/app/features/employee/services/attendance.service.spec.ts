@@ -37,6 +37,7 @@ describe('AttendanceService (Isolated Unit Tests)', () => {
 
   it('should POST the scan payload to /api/attendance/scan', () => {
     const payload: ScanAttendanceRequestDto = {
+      workLocationId: '3f2504e0-4f89-11d3-9a0c-0305e82c3301',
       qrCodeToken: 'valid-qr-token',
       latitude: 35.6892,
       longitude: 51.389,
@@ -63,6 +64,17 @@ describe('AttendanceService (Isolated Unit Tests)', () => {
     expect(mockHttpClient.post).toHaveBeenCalledWith(
       `${environment.apiUrl}/api/attendance/scan`,
       payload
+    );
+  });
+
+  it('should request the work location list without any center or organization id', () => {
+    mockHttpClient.get.mockReturnValue(of([]));
+
+    const service = createService();
+    service.getWorkLocations().subscribe();
+
+    expect(mockHttpClient.get).toHaveBeenCalledWith(
+      `${environment.apiUrl}/api/attendance/work-locations`,
     );
   });
 
