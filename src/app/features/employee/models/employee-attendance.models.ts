@@ -45,14 +45,44 @@ export interface AttendanceRecordDto {
 }
 
 /**
+ * Attendance verification mode of a work location.
+ *
+ * The employee selects the location; the server decides the verification from
+ * that location only. There is no center-level method and no fallback.
+ */
+export type AttendanceVerificationMode = 'GPS_ONLY' | 'QR_CODE_AND_GPS';
+
+/**
+ * `AttendanceWorkLocationDto` — item of `GET /api/attendance/work-locations`.
+ *
+ * The endpoint returns the active work locations of the employee's own center;
+ * no organization or center id is sent with the request.
+ */
+export interface AttendanceWorkLocationDto {
+  workLocationId: string;
+  name: string;
+  address?: string | null;
+  latitude: number;
+  longitude: number;
+  allowedRadiusInMeters: number;
+  attendanceVerificationMode: AttendanceVerificationMode | string;
+  gpsRequired: boolean;
+  qrCodeRequired: boolean;
+  qrCodeEnabled: boolean;
+  qrRotationIntervalMinutes: number;
+}
+
+/**
  * Body of `POST /api/attendance/scan` (`ScanAttendanceRequest`).
  *
- * `qrCodeToken` is required only for centers configured as `GPS_AND_QR`: the
- * scan endpoint is the single authenticated attendance path and the server
- * decides from the employee's center whether a QR token must be present.
+ * `workLocationId` selects the location the employee picked; the server
+ * verifies the reading against that location's own attendance method.
+ * `qrCodeToken` is sent only when that location requires a QR code.
  */
 export interface ScanAttendanceRequestDto {
-  /** Work-location QR token — omitted for `GPS_ONLY` centers. */
+  /** Work location the employee selected; always required. */
+  workLocationId: string;
+  /** Work-location QR token — sent only when the location requires it. */
   qrCodeToken?: string;
   latitude: number;
   longitude: number;
@@ -92,21 +122,31 @@ export interface AttendanceScanResponseDto {
   data?: AttendanceScanDataDto | null;
 }
 
-/** Body of `POST /api/attendance/check-in` (`CheckInRequest`). */
+/**
+ * Body of `POST /api/attendance/check-in` (`CheckInRequest`).
+ *
+ * `workLocationId` is always required. No organization or center attendance
+ * method is sent: the server decides from the selected work location.
+ */
 export interface CheckInRequestDto {
-  method: string;
+  workLocationId: string;
   latitude?: number | null;
   longitude?: number | null;
   accuracy?: number | null;
-  workLocationId?: string | null;
   qrCodeToken?: string | null;
   deviceInfo?: string | null;
   ipAddress?: string | null;
   notes?: string | null;
 }
 
-/** Body of `POST /api/attendance/check-out` (`CheckOutRequest`). */
+/**
+ * Body of `POST /api/attendance/check-out` (`CheckOutRequest`).
+ *
+ * `workLocationId` is optional; when sent it must be the location of the open
+ * check-in.
+ */
 export interface CheckOutRequestDto {
+  workLocationId?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   accuracy?: number | null;
