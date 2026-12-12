@@ -1,0 +1,125 @@
+<section class="space-y-5">
+  <a [routerLink]="['/system-admin/centers', centerId() ?? '']" class="back">→ بازگشت به جزئیات مرکز</a>
+
+  <div>
+    <p class="eyebrow">ویرایش مرکز</p>
+    <h1>ویرایش اطلاعات مرکز</h1>
+    <p class="subtitle">فقط نام، کد، نوع، آدرس و شماره تماس مرکز قابل ویرایش است.</p>
+  </div>
+
+  @if (loading()) {
+    <div class="state" role="status">در حال بارگذاری اطلاعات مرکز…</div>
+  } @else if (loadError()) {
+    <div class="state error" role="alert">
+      <p>{{ loadError() }}</p>
+      @if (centerId()) {
+        <button type="button" class="secondary" (click)="loadCenter(centerId()!)">تلاش مجدد</button>
+      }
+    </div>
+  } @else {
+    @if (errorMessage()) {
+      <div class="error-banner" role="alert">{{ errorMessage() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="form-card" novalidate>
+      <label>
+        نام مرکز *
+        <input
+          formControlName="centerName"
+          placeholder="مثلاً کلینیک آریا"
+          [class.invalid]="isControlInvalid('centerName')"
+          [attr.aria-invalid]="isControlInvalid('centerName') ? 'true' : null"
+        />
+        @if (getControlError('centerName')) {
+          <span class="error-msg" role="alert">{{ getControlError('centerName') }}</span>
+        }
+      </label>
+
+      <label>
+        کد مرکز *
+        <input
+          formControlName="centerCode"
+          placeholder="مثلاً C-101"
+          [class.invalid]="isControlInvalid('centerCode')"
+          [attr.aria-invalid]="isControlInvalid('centerCode') ? 'true' : null"
+        />
+        @if (getControlError('centerCode')) {
+          <span class="error-msg" role="alert">{{ getControlError('centerCode') }}</span>
+        }
+      </label>
+
+      <label>
+        نوع مرکز *
+        <select
+          formControlName="centerType"
+          [class.invalid]="isControlInvalid('centerType')"
+          [attr.aria-invalid]="isControlInvalid('centerType') ? 'true' : null"
+        >
+          <option value="">انتخاب کنید</option>
+          @for (opt of organizationTypeOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+        @if (getControlError('centerType')) {
+          <span class="error-msg" role="alert">{{ getControlError('centerType') }}</span>
+        }
+      </label>
+
+      <label>
+        آدرس مرکز
+        <textarea
+          formControlName="address"
+          rows="3"
+          placeholder="آدرس کامل مرکز"
+          [class.invalid]="isControlInvalid('address')"
+        ></textarea>
+        @if (getControlError('address')) {
+          <span class="error-msg" role="alert">{{ getControlError('address') }}</span>
+        }
+      </label>
+
+      <label>
+        شماره تماس
+        <input
+          formControlName="phone"
+          inputmode="tel"
+          placeholder="021-12345678"
+          [class.invalid]="isControlInvalid('phone')"
+        />
+        @if (getControlError('phone')) {
+          <span class="error-msg" role="alert">{{ getControlError('phone') }}</span>
+        }
+      </label>
+
+      <section class="readonly">
+        <h2>مدیر مرکز</h2>
+        <dl>
+          <div>
+            <dt>نام مدیر</dt>
+            <dd>{{ managerFullName() || 'ثبت نشده' }}</dd>
+          </div>
+          <div>
+            <dt>شماره موبایل (شناسه ورود)</dt>
+            <dd>
+              @if (managerMobile()) {
+                <bdi dir="ltr">{{ managerMobile() | persianDigits }}</bdi>
+              } @else {
+                ثبت نشده
+              }
+            </dd>
+          </div>
+        </dl>
+        <p class="hint">
+          اطلاعات مدیر در این صفحه قابل تغییر نیست، زیرا شماره موبایل شناسه ورود او به سامانه است.
+        </p>
+      </section>
+
+      <div class="actions">
+        <a class="secondary" [routerLink]="['/system-admin/centers', centerId() ?? '']">انصراف</a>
+        <button class="submit" type="submit" [disabled]="saving()">
+          {{ saving() ? 'در حال ذخیره…' : 'ذخیره تغییرات' }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

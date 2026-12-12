@@ -12,6 +12,7 @@ import { SystemAdminDashboardComponent } from './features/system-admin/pages/das
 import { SystemAdminCentersComponent } from './features/system-admin/pages/centers/system-admin-centers.component';
 import { SystemAdminCenterDetailsComponent } from './features/system-admin/pages/center-details/system-admin-center-details.component';
 import { SystemAdminCreateCenterComponent } from './features/system-admin/pages/create-center/system-admin-create-center.component';
+import { SystemAdminEditCenterComponent } from './features/system-admin/pages/edit-center/system-admin-edit-center.component';
 import { SystemAdminNotificationsComponent } from './features/system-admin/pages/notifications/system-admin-notifications.component';
 import { SystemAdminSettingsComponent } from './features/system-admin/pages/settings/system-admin-settings.component';
 
@@ -54,6 +55,7 @@ export const routes: Routes = [
       { path: 'dashboard', component: SystemAdminDashboardComponent },
       { path: 'centers', component: SystemAdminCentersComponent },
       { path: 'centers/create', component: SystemAdminCreateCenterComponent },
+      { path: 'centers/:id/edit', component: SystemAdminEditCenterComponent },
       { path: 'centers/:id', component: SystemAdminCenterDetailsComponent },
       { path: 'notifications', component: SystemAdminNotificationsComponent },
       { path: 'settings', component: SystemAdminSettingsComponent },
