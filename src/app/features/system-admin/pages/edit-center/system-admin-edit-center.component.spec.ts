@@ -185,8 +185,7 @@ describe('SystemAdminEditCenterComponent (Isolated Unit Tests)', () => {
     expect(comp.form.get('centerName')?.getError('serverError')).toBe(
       'مرکزی با این نام قبلاً ثبت شده است.'
     );
-    expect(comp.errorMessage()).toBeNull();
-    expect(mockToast.showError).not.toHaveBeenCalled();
+    expect(mockToast.showError).toHaveBeenCalledWith('مرکزی با این نام قبلاً ثبت شده است.');
   });
 
   it('shows a duplicate code reported only in detail under the code field', () => {
@@ -205,7 +204,7 @@ describe('SystemAdminEditCenterComponent (Isolated Unit Tests)', () => {
     comp.onSubmit();
 
     expect(comp.form.get('centerCode')?.getError('serverError')).toBe('کد مرکز قبلاً ثبت شده است.');
-    expect(comp.errorMessage()).toBeNull();
+    expect(mockToast.showError).toHaveBeenCalled();
   });
 
   it('shows a duplicate phone reported only in detail under the phone field', () => {
@@ -226,7 +225,7 @@ describe('SystemAdminEditCenterComponent (Isolated Unit Tests)', () => {
     expect(comp.form.get('phone')?.getError('serverError')).toBe(
       'شماره تماس مرکز قبلاً ثبت شده است.'
     );
-    expect(comp.errorMessage()).toBeNull();
+    expect(mockToast.showError).toHaveBeenCalled();
   });
 
   it('maps backend field errors onto the matching controls', () => {
@@ -252,7 +251,7 @@ describe('SystemAdminEditCenterComponent (Isolated Unit Tests)', () => {
     expect(comp.form.get('centerCode')?.getError('serverError')).toBe(
       'حداکثر ۵۰ کاراکتر مجاز است.'
     );
-    expect(comp.errorMessage()).toBeNull();
+    expect(mockToast.showError).toHaveBeenCalled();
   });
 
   it('shows a message it cannot attach to a control in the general banner only once', () => {
@@ -266,7 +265,7 @@ describe('SystemAdminEditCenterComponent (Isolated Unit Tests)', () => {
     const comp = createLoadedComponent();
     comp.onSubmit();
 
-    expect(comp.errorMessage()).toBe('امکان ویرایش این مرکز وجود ندارد.');
+    expect(mockToast.showError).toHaveBeenCalledWith('امکان ویرایش این مرکز وجود ندارد.');
   });
 
   it('clears the server error of a field as soon as the user edits it', () => {

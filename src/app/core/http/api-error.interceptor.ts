@@ -61,12 +61,13 @@ export const apiErrorInterceptor: HttpInterceptorFn = (req, next) => {
 };
 
 /**
- * 401 already redirects to the login page through the auth interceptor, so the
- * login screen itself does not need an extra "session expired" toast.
+ * 401 is owned by the auth interceptor and `AuthService.expireSession()`, which
+ * clears the session, shows one message and redirects. Reporting it here too
+ * would stack a toast for every parallel request that failed.
  * Form-level 4xx failures reported inline are not repeated as a toast.
  */
 function shouldNotify(status: number, request: { context: HttpContext }, currentUrl: string): boolean {
-  if (status === 401 && currentUrl.startsWith('/login')) {
+  if (status === 401) {
     return false;
   }
   if (request.context.get(INLINE_API_ERRORS) && isHandledInline(status)) {

@@ -32,9 +32,12 @@ export class OrganizationService {
   /**
    * Lists organizations (SystemAdmin only).
    * GET /api/organizations
+   *
+   * Pass an `HttpContext` (for example with `SILENT_API_ERROR`) when the page
+   * already renders the failure itself.
    */
-  getOrganizations(): Observable<OrganizationListItemDto[]> {
-    return this.http.get<OrganizationListItemDto[]>(this.apiUrl);
+  getOrganizations(context?: HttpContext): Observable<OrganizationListItemDto[]> {
+    return this.http.get<OrganizationListItemDto[]>(this.apiUrl, { context });
   }
 
   /**

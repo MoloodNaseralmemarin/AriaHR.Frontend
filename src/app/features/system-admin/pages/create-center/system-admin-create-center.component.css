@@ -30,14 +30,6 @@
 .progress span.done {
   background: #2563eb;
 }
-.error-banner {
-  padding: 12px;
-  border-radius: 12px;
-  background-color: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #dc2626;
-  font-size: 13px;
-}
 .form-card {
   display: flex;
   flex-direction: column;

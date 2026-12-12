@@ -12,12 +12,6 @@
     <span [class.done]="step() >= 2"></span>
   </div>
 
-  @if (errorMessage()) {
-    <div class="error-banner" role="alert">
-      {{ errorMessage() }}
-    </div>
-  }
-
   <form [formGroup]="form" (ngSubmit)="onSubmit()" class="form-card">
     @if (step() === 1) {
       <label>
@@ -74,7 +68,9 @@
         <input
           formControlName="phone"
           inputmode="tel"
-          placeholder="021-12345678"
+          autocomplete="tel"
+          [attr.maxlength]="phoneMaxDigits"
+          (input)="onPhoneInput('phone', $event)"
           [class.invalid]="isControlInvalid('phone')"
         />
         @if (getControlError('phone')) {
@@ -115,7 +111,9 @@
         <input
           formControlName="managerMobile"
           inputmode="tel"
-          placeholder="0912•••••••"
+          autocomplete="tel"
+          [attr.maxlength]="phoneMaxDigits"
+          (input)="onPhoneInput('managerMobile', $event)"
           [class.invalid]="isControlInvalid('managerMobile')"
         />
         @if (getControlError('managerMobile')) {

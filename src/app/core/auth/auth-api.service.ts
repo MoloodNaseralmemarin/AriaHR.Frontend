@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -11,7 +11,9 @@ import {
   VerifyOtpResponseDto,
 } from './auth.models';
 
-@Injectable({ providedIn: 'root' })
+@Injectable({
+  providedIn: 'root',
+})
 export class AuthApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.apiUrl;
@@ -43,11 +45,19 @@ export class AuthApiService {
     );
   }
 
-  /** Logs out the current session on the backend. */
-  logout(): Observable<void> {
+  /**
+   * Revokes the session on the backend.
+   *
+   * `token` is passed explicitly because logout clears client data first: the
+   * shared interceptor can no longer read the stored token at request time.
+   */
+  logout(token?: string | null): Observable<void> {
+    const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : undefined;
+
     return this.http.post<void>(
       `${this.baseUrl}/api/auth/logout`,
-      {}
+      {},
+      { headers }
     );
   }
 }

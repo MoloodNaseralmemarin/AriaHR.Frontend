@@ -17,10 +17,6 @@
       }
     </div>
   } @else {
-    @if (errorMessage()) {
-      <div class="error-banner" role="alert">{{ errorMessage() }}</div>
-    }
-
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="form-card" novalidate>
       <label>
         نام مرکز *
@@ -83,7 +79,9 @@
         <input
           formControlName="phone"
           inputmode="tel"
-          placeholder="021-12345678"
+          autocomplete="tel"
+          [attr.maxlength]="phoneMaxDigits"
+          (input)="onPhoneInput($event)"
           [class.invalid]="isControlInvalid('phone')"
         />
         @if (getControlError('phone')) {

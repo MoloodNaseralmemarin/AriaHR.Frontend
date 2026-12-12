@@ -124,7 +124,9 @@ describe('OrganizationService (Isolated Specs)', () => {
       expect(data).toEqual(mockList);
     });
 
-    expect(mockHttpClient.get).toHaveBeenCalledWith(`${environment.apiUrl}/api/organizations`);
+    expect(mockHttpClient.get).toHaveBeenCalledWith(`${environment.apiUrl}/api/organizations`, {
+      context: undefined,
+    });
   });
 
   it('getOrganizationCount should read the { totalCount } response', () => {

@@ -10,7 +10,10 @@ import { PwaStartupService } from './core/services/pwa-startup.service';
 
 describe('App Startup Integration (Isolated Unit Tests)', () => {
   let app: App;
-  let authServiceMock: { invalidateSessionOnStartup: ReturnType<typeof vi.fn> };
+  let authServiceMock: {
+    invalidateSessionOnStartup: ReturnType<typeof vi.fn>;
+    isAuthenticated: ReturnType<typeof vi.fn>;
+  };
   let pwaStartupServiceMock: {
     isStandalone: ReturnType<typeof vi.fn>;
     dismissSplash: ReturnType<typeof vi.fn>;
@@ -24,6 +27,7 @@ describe('App Startup Integration (Isolated Unit Tests)', () => {
 
     authServiceMock = {
       invalidateSessionOnStartup: vi.fn(),
+      isAuthenticated: vi.fn().mockReturnValue(false),
     };
 
     pwaStartupServiceMock = {
@@ -50,13 +54,25 @@ describe('App Startup Integration (Isolated Unit Tests)', () => {
     app = injector.get(App);
   });
 
-  it('should invalidate session and navigate to /login with replaceUrl in standalone mode on cold start', () => {
+  it('drops an expired session and sends the user to /login with replaceUrl on a standalone cold start', () => {
     pwaStartupServiceMock.isStandalone.mockReturnValue(true);
+    authServiceMock.isAuthenticated.mockReturnValue(false);
 
     app.ngOnInit();
 
     expect(authServiceMock.invalidateSessionOnStartup).toHaveBeenCalledTimes(1);
     expect(routerMock.navigate).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+    expect(pwaStartupServiceMock.dismissSplash).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a valid session open on a standalone cold start', () => {
+    pwaStartupServiceMock.isStandalone.mockReturnValue(true);
+    authServiceMock.isAuthenticated.mockReturnValue(true);
+
+    app.ngOnInit();
+
+    expect(authServiceMock.invalidateSessionOnStartup).toHaveBeenCalledTimes(1);
+    expect(routerMock.navigate).not.toHaveBeenCalled();
     expect(pwaStartupServiceMock.dismissSplash).toHaveBeenCalledTimes(1);
   });
 

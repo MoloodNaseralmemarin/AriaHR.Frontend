@@ -80,6 +80,7 @@
               <th scope="col" class="px-5 py-3.5 whitespace-nowrap">نام مرکز</th>
               <th scope="col" class="px-5 py-3.5 whitespace-nowrap">نوع مرکز</th>
               <th scope="col" class="px-5 py-3.5 whitespace-nowrap">مدیر مرکز</th>
+              <th scope="col" class="px-5 py-3.5 whitespace-nowrap">موبایل مدیر</th>
               <th scope="col" class="px-5 py-3.5 whitespace-nowrap">شماره تماس</th>
               <th scope="col" class="px-5 py-3.5 whitespace-nowrap">وضعیت</th>
               <th scope="col" class="px-5 py-3.5 whitespace-nowrap text-left">عملیات</th>
@@ -109,6 +110,13 @@
                 </td>
                 <td class="px-5 py-4 text-xs font-medium text-slate-700">
                   {{ getManagerFullName(center) }}
+                </td>
+                <td class="px-5 py-4 text-xs font-medium text-slate-700">
+                  @if (getManagerMobile(center) !== '—') {
+                    <bdi dir="ltr" class="font-mono">{{ getManagerMobile(center) | persianDigits }}</bdi>
+                  } @else {
+                    —
+                  }
                 </td>
                 <td class="px-5 py-4 text-xs font-medium text-slate-700">
                   @if (getCenterPhone(center) !== '—') {
@@ -181,7 +189,17 @@
               <dt class="text-slate-400">مدیر مرکز</dt>
               <dd class="mt-0.5 truncate font-medium text-slate-700">{{ getManagerFullName(center) }}</dd>
             </div>
-            <div class="col-span-2 min-w-0">
+            <div class="min-w-0">
+              <dt class="text-slate-400">موبایل مدیر</dt>
+              <dd class="mt-0.5 font-medium text-slate-700">
+                @if (getManagerMobile(center) !== '—') {
+                  <bdi dir="ltr" class="font-mono">{{ getManagerMobile(center) | persianDigits }}</bdi>
+                } @else {
+                  —
+                }
+              </dd>
+            </div>
+            <div class="min-w-0">
               <dt class="text-slate-400">شماره تماس</dt>
               <dd class="mt-0.5 font-medium text-slate-700">
                 @if (getCenterPhone(center) !== '—') {

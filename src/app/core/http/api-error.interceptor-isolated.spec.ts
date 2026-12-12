@@ -118,7 +118,7 @@ describe('apiErrorInterceptor', () => {
     expect(notifications.showError).not.toHaveBeenCalled();
   });
 
-  it('does not duplicate the session-expired toast on the login page', () => {
+  it('does not toast a 401 on the login page', () => {
     const { injector, notifications } = createContext('/login');
     const error = new HttpErrorResponse({ status: 401 });
 
@@ -127,14 +127,15 @@ describe('apiErrorInterceptor', () => {
     expect(notifications.showError).not.toHaveBeenCalled();
   });
 
-  it('reports session expiry away from the login page', () => {
+  // The session-expired message belongs to AuthService.expireSession(), which
+  // runs once per session. A toast here would repeat it for every parallel
+  // request that failed with the same 401.
+  it('leaves the session-expired message to the auth service away from the login page', () => {
     const { injector, notifications } = createContext('/employee/dashboard');
     const error = new HttpErrorResponse({ status: 401 });
 
     run(injector, '/api/leave-requests', error);
 
-    expect(notifications.showError).toHaveBeenCalledWith(
-      'نشست شما منقضی شده است. لطفاً دوباره وارد حساب خود شوید.'
-    );
+    expect(notifications.showError).not.toHaveBeenCalled();
   });
 });

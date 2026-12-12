@@ -17,10 +17,24 @@ import {
   ORGANIZATION_TYPE_OPTIONS,
   OrganizationType,
 } from '../../../organizations/models/organization-type.enum';
-import { parseApiError } from '../../../../core/http/api-error.util';
+import { parseApiError, resolveApiErrorMessage } from '../../../../core/http/api-error.util';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import {
+  IRAN_LANDLINE_PATTERN,
+  MAX_PHONE_DIGITS,
+  sanitizePhoneDigits,
+} from '../../../../shared/utils/mobile-number.util';
 
-const IRAN_LANDLINE_PATTERN = /^0\d{2,3}[-\s]?\d{7,8}$/;
+/** First non-empty message of a list, used to pick the toast text. */
+function firstMessage(messages: ReadonlyArray<string | undefined>): string | null {
+  for (const message of messages) {
+    if (message && message.trim().length > 0) {
+      return message;
+    }
+  }
+
+  return null;
+}
 
 @Component({
   selector: 'app-system-admin-edit-center',
@@ -41,7 +55,8 @@ export class SystemAdminEditCenterComponent implements OnInit {
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly saving = signal(false);
-  readonly errorMessage = signal<string | null>(null);
+  /** Longest value accepted by the phone control. */
+  readonly phoneMaxDigits = MAX_PHONE_DIGITS;
 
   /** Manager data is read-only on this screen; it is not part of the update request. */
   readonly managerFullName = signal('');
@@ -57,7 +72,10 @@ export class SystemAdminEditCenterComponent implements OnInit {
     centerCode: ['', [Validators.required, Validators.maxLength(50)]],
     centerType: ['', [Validators.required]],
     address: ['', [Validators.maxLength(500)]],
-    phone: ['', [Validators.pattern(IRAN_LANDLINE_PATTERN)]],
+    phone: [
+      '',
+      [Validators.pattern(IRAN_LANDLINE_PATTERN), Validators.maxLength(MAX_PHONE_DIGITS)],
+    ],
   });
 
   ngOnInit(): void {
@@ -126,8 +144,9 @@ export class SystemAdminEditCenterComponent implements OnInit {
       return null;
     }
 
+    // A rejected value arrives as a toast; the control only stays highlighted.
     if (control.errors['serverError']) {
-      return control.errors['serverError'] as string;
+      return null;
     }
 
     if (control.errors['required']) {
@@ -154,10 +173,37 @@ export class SystemAdminEditCenterComponent implements OnInit {
     }
 
     if (control.errors['pattern'] && name === 'phone') {
-      return 'فرمت شماره تماس معتبر نیست (مثلاً ۰۲۱۱۲۳۴۵۶۷۸).';
+      return 'شماره تماس مرکز باید ۱۱ رقم و با ۰ شروع شود.';
     }
 
     return null;
+  }
+
+  /**
+   * Keeps the phone control to digits only.
+   *
+   * Persian and Arabic-Indic digits become ASCII digits, symbols and letters are
+   * dropped, and typing or pasting stops at 11 digits.
+   */
+  onPhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    if (!input) {
+      return;
+    }
+
+    const sanitized = sanitizePhoneDigits(input.value, MAX_PHONE_DIGITS);
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+
+    const control = this.form.controls.phone;
+    if (control.value !== sanitized) {
+      control.setValue(sanitized, { emitEvent: false });
+    }
+
+    // The value was set without emitting, so drop a previous server error here.
+    clearServerError(control);
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   onSubmit(): void {
@@ -177,7 +223,6 @@ export class SystemAdminEditCenterComponent implements OnInit {
     }
 
     this.saving.set(true);
-    this.errorMessage.set(null);
     clearServerFieldErrors(this.form);
 
     const formValues = this.form.getRawValue();
@@ -212,9 +257,14 @@ export class SystemAdminEditCenterComponent implements OnInit {
           const { errors, general } = resolveCreateCenterFieldErrors(err);
           const unmatched = applyServerFieldErrors(this.form, errors);
 
-          // Field-level messages are shown once, under their input. The banner
-          // is reserved for errors this form cannot attach to a control.
-          this.errorMessage.set(general ?? unmatched[0] ?? null);
+          // One toast carries the real backend sentence. The affected controls
+          // stay highlighted, so the message is not repeated under each field.
+          this.toast.showError(
+            firstMessage(Object.values(errors)) ??
+              general ??
+              unmatched[0] ??
+              resolveApiErrorMessage(err)
+          );
         },
       });
   }

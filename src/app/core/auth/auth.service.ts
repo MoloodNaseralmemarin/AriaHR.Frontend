@@ -1,9 +1,10 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { catchError, finalize, map } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 
 import { resolveApiErrorMessage } from '../http/api-error.util';
+import { NotificationService } from '../services/notification.service';
 import { AuthApiService } from './auth-api.service';
 import {
   AuthUserDto,
@@ -31,14 +32,31 @@ const USER_KEY = 'aria_hr_user';
 const CURRENT_USER_KEY = 'aria_hr_current_user';
 
 /**
+ * Shown once when the backend rejects the stored token. The same sentence is
+ * the 401 fallback in `api-error.util`, so the user reads one consistent text.
+ */
+export const SESSION_EXPIRED_MESSAGE =
+  'نشست شما منقضی شده است. لطفاً دوباره وارد حساب خود شوید.';
+
+interface JwtPayload {
+  readonly exp?: number;
+}
+
+/**
  * Authentication service managing user state, tokens, role detection, and API communication.
+ *
+ * Session rules:
+ * - The access token is the single source of truth; no session survives without it.
+ * - A rejected token (401) ends the session once: data is cleared, one message is
+ *   shown and the user is sent to /login. Parallel 401 responses do nothing more.
+ * - Logout clears client data first, so it works even when the server is
+ *   unreachable or the token has already expired.
  */
 @Injectable({ providedIn: 'root' })
-export class 
-
-AuthService {
+export class AuthService {
   private readonly authApiService = inject(AuthApiService);
   private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationService);
 
   readonly token = signal<string | null>(this.getStoredToken());
   readonly currentUser = signal<AuthUserDto | null>(this.loadUserFromStorage());
@@ -188,21 +206,61 @@ AuthService {
     }
   }
 
-  /** Clears authentication session client-side and attempts backend POST /api/auth/logout. */
+  /**
+   * True when the stored token is unreadable or past its `exp` claim.
+   *
+   * An unreadable token is treated as valid here; the backend rejects it and the
+   * 401 handler ends the session, so a decoding problem never logs a user out.
+   */
+  isTokenExpired(token: string | null = this.token()): boolean {
+    const payload = decodeJwtPayload(token);
+    if (!payload || typeof payload.exp !== 'number') {
+      return false;
+    }
+
+    return Date.now() >= payload.exp * 1000;
+  }
+
+  /**
+   * Ends the session after the backend rejected the token.
+   *
+   * Safe to call many times: the first call clears the token, so later calls
+   * (for example from parallel 401 responses) do nothing and add no message.
+   */
+  expireSession(): void {
+    const hadSession = this.isAuthenticated();
+    this.clearClientSession();
+
+    if (!hadSession) {
+      return;
+    }
+
+    this.notifications.showError(SESSION_EXPIRED_MESSAGE);
+
+    if (!this.router.url.startsWith('/login')) {
+      void this.router.navigate(['/login'], { replaceUrl: true });
+    }
+  }
+
+  /**
+   * Ends the session for the current user.
+   *
+   * Client data is cleared first, so logout always completes: an expired token
+   * or an offline backend can no longer keep the user inside a dashboard. The
+   * best-effort revoke call sends the token it still holds.
+   */
   logout(): void {
-    this.authApiService
-      .logout()
-      .pipe(
-        finalize(() => {
-          this.clearClientSession();
-          this.router.navigate(['/login'], { replaceUrl: true });
-        })
-      )
-      .subscribe({
-        error: () => {
-          // Failure ignored as finalize handles client cleanup
-        },
-      });
+    const token = this.token();
+
+    this.clearClientSession();
+    void this.router.navigate(['/login'], { replaceUrl: true });
+
+    if (token) {
+      this.authApiService
+        .logout(token)
+        .pipe(catchError(() => of(undefined)))
+        .subscribe();
+    }
   }
 
   /** Synchronously clears all authentication signals and stored token/user items. */
@@ -225,19 +283,15 @@ AuthService {
   }
 
   /**
-   * Performs an immediate, synchronous cleanup of all authentication data on PWA cold restart,
-   * firing a non-blocking best-effort logout request to the backend if an active token was present.
+   * Runs on a PWA cold start.
+   *
+   * An expired token is dropped before any guard runs, so no page can open with
+   * invalid credentials. A still-valid session is kept: opening the app again
+   * must not log the user out.
    */
   invalidateSessionOnStartup(): void {
-    const activeToken = this.token();
-    // Synchronously clear all credentials & signals before any routes or guards run
-    this.clearClientSession();
-
-    if (activeToken) {
-      // Fire non-blocking best-effort logout to invalidate backend token
-      this.authApiService.logout().pipe(
-        catchError(() => of(null))
-      ).subscribe();
+    if (this.isTokenExpired()) {
+      this.clearClientSession();
     }
   }
 
@@ -266,5 +320,29 @@ AuthService {
     } catch {
       return null;
     }
+  }
+}
+
+/** Reads the payload of a JWT without verifying it; `null` when unreadable. */
+function decodeJwtPayload(token: string | null): JwtPayload | null {
+  if (!token) {
+    return null;
+  }
+
+  const parts = token.split('.');
+  if (parts.length < 2) {
+    return null;
+  }
+
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    if (typeof atob !== 'function') {
+      return null;
+    }
+
+    return JSON.parse(atob(padded)) as JwtPayload;
+  } catch {
+    return null;
   }
 }
