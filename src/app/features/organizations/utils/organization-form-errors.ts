@@ -4,7 +4,7 @@ import {
 } from '../../../core/http/api-error.util';
 import { toPersianDigits } from '../../../shared/utils/mobile-number.util';
 
-/** Form controls of the system-admin "create center" wizard. */
+/** Form controls of the system-admin "create/edit center" forms. */
 export type CreateCenterField =
   | 'centerName'
   | 'centerCode'
@@ -24,8 +24,9 @@ export interface CreateCenterFieldErrors {
 }
 
 /**
- * Field names of `CreateOrganizationRequest` mapped to the wizard's controls.
- * Keys are normalized (letters only, lowercase) before lookup.
+ * Field names of `CreateOrganizationRequest` / `UpdateOrganizationRequest`
+ * mapped to the form controls. Keys are normalized (letters only, lowercase)
+ * before lookup.
  */
 const FIELD_ALIASES: Readonly<Record<string, CreateCenterField>> = {
   name: 'centerName',
@@ -62,26 +63,42 @@ const FIELD_LABELS: Readonly<Record<CreateCenterField, string>> = {
 const DUPLICATE_FIELD_MESSAGES: Partial<Record<CreateCenterField, string>> = {
   centerName: DUPLICATE_CENTER_NAME_MESSAGE,
   centerCode: 'کد مرکز قبلاً ثبت شده است.',
+  phone: 'شماره تماس مرکز قبلاً ثبت شده است.',
   managerMobile: 'کاربری با این شماره موبایل قبلاً ثبت شده است.',
   managerEmail: 'کاربری با این ایمیل قبلاً ثبت شده است.',
 };
 
 const DUPLICATE_PATTERN =
-  /already\s+(?:exists|exist|taken|registered|in\s+use)|duplicate|تکراری/i;
+  /already\s+(?:exists|exist|taken|registered|in\s+use)|duplicate|تکراری|قبلاً[^\n]{0,40}?ثبت\s+شده|یکسان/i;
 const REQUIRED_PATTERN = /required|must not be empty|must not be null|الزامی/i;
-const MAX_LENGTH_PATTERN = /maximum length of\s+(\d+)|حداکثر\s+(\d+)/i;
+const MAX_LENGTH_PATTERN = /maximum length of\s+(\d+)|حداکثر\s+(\d+)|بیشتر از\s+(\d+)/i;
 const MIN_LENGTH_PATTERN = /minimum length of\s+(\d+)|حداقل\s+(\d+)/i;
 const EMAIL_PATTERN = /email|ایمیل/i;
 const PHONE_PATTERN = /phone|mobile|موبایل|تلفن|شماره تماس/i;
 const PERSIAN_TEXT_PATTERN = /[\u0600-\u06FF]/;
 
 /**
- * Turns a failed `POST /api/organizations` into field-level Persian messages
- * for the wizard, plus at most one general message for errors it cannot place.
+ * The backend reports a duplicate through `ProblemDetails.detail` (a plain
+ * Persian sentence) with no `errors` dictionary. These rules pick the form
+ * field that sentence belongs to. Order matters: a specific field wins over a
+ * generic one.
+ */
+const DETAIL_DUPLICATE_RULES: ReadonlyArray<{ pattern: RegExp; field: CreateCenterField }> = [
+  { pattern: /ایمیل|email/i, field: 'managerEmail' },
+  { pattern: /موبایل|همراه|mobile/i, field: 'managerMobile' },
+  { pattern: /شماره تماس|تلفن|phone/i, field: 'phone' },
+  { pattern: /کد|code/i, field: 'centerCode' },
+  { pattern: /نام|name/i, field: 'centerName' },
+];
+
+/**
+ * Turns a failed `POST /api/organizations` or `PUT /api/organizations/{id}`
+ * into field-level Persian messages for the form, plus at most one general
+ * message for errors it cannot place.
  *
- * Duplicate-name failures are always mapped onto the name control (even when
- * the backend reports them only in `detail`), so the user sees the message once,
- * directly below the field, and never sees technical parameter names.
+ * Duplicate failures are always mapped onto the affected control (even when
+ * the backend reports them only in `detail`), so the user sees the message
+ * once, directly below the field, and never sees technical parameter names.
  */
 export function resolveCreateCenterFieldErrors(error: unknown): CreateCenterFieldErrors {
   const info = parseApiError(error);
@@ -97,10 +114,15 @@ export function resolveCreateCenterFieldErrors(error: unknown): CreateCenterFiel
     errors[field] = translateCenterFieldError(field, rawMessage);
   }
 
-  // A duplicate name can arrive only as a ProblemDetails detail/title.
+  // A duplicate can arrive only as a ProblemDetails detail/title.
   const mappedCount = Object.keys(errors).length;
   if (mappedCount === 0 && isDuplicateCenterNameError(error)) {
     errors.centerName = DUPLICATE_CENTER_NAME_MESSAGE;
+  } else if (Object.keys(errors).length === 0) {
+    const detailField = resolveDetailDuplicateField(info.message);
+    if (detailField) {
+      errors[detailField] = translateCenterFieldError(detailField, info.message);
+    }
   }
 
   let general: string | null = unmatched.length > 0 ? [...new Set(unmatched)].join('؛ ') : null;
@@ -128,6 +150,21 @@ export function isDuplicateCenterNameError(error: unknown): boolean {
   );
 }
 
+/** Picks the form field a duplicate sentence from `detail` belongs to. */
+function resolveDetailDuplicateField(message: string | null): CreateCenterField | null {
+  if (!message || !DUPLICATE_PATTERN.test(message)) {
+    return null;
+  }
+
+  for (const rule of DETAIL_DUPLICATE_RULES) {
+    if (rule.pattern.test(message)) {
+      return rule.field;
+    }
+  }
+
+  return null;
+}
+
 /** Translates one ASP.NET Core validation message for a center form field. */
 function translateCenterFieldError(field: CreateCenterField, serverMessage: string): string {
   const message = serverMessage.trim();
@@ -145,7 +182,7 @@ function translateCenterFieldError(field: CreateCenterField, serverMessage: stri
   }
 
   const maxLengthMatch = MAX_LENGTH_PATTERN.exec(message);
-  const maxLength = Number(maxLengthMatch?.[1] ?? maxLengthMatch?.[2]);
+  const maxLength = Number(maxLengthMatch?.[1] ?? maxLengthMatch?.[2] ?? maxLengthMatch?.[3]);
   if (maxLength > 0) {
     return `حداکثر ${toPersianDigits(maxLength)} کاراکتر مجاز است.`;
   }
@@ -175,7 +212,7 @@ function translateCenterFieldError(field: CreateCenterField, serverMessage: stri
     return message;
   }
 
-  return 'مقدار وارد شده معتبر نیست.';
+  return 'مقدار وارد شده معتبر است.';
 }
 
 function normalizeFieldKey(rawKey: string): string {

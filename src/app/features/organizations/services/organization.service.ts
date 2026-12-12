@@ -12,6 +12,7 @@ import { OrganizationListItemDto } from '../models/organization-list-item.dto';
 import { OrganizationResponseDto } from '../models/organization-response.dto';
 import { RecentOrganizationDto } from '../models/recent-organization.dto';
 import { UpdateCenterDto } from '../models/update-center.dto';
+import { UpdateOrganizationDto } from '../models/update-organization.dto';
 import { AttendanceMethodResponseDto } from '../models/attendance-method.dto';
 
 /**
@@ -67,6 +68,24 @@ export class OrganizationService {
     context?: HttpContext
   ): Observable<OrganizationResponseDto> {
     return this.http.post<OrganizationResponseDto>(this.apiUrl, request, { context });
+  }
+
+  /**
+   * Updates an existing organization (center). SystemAdmin only.
+   * PUT /api/organizations/{organizationId}
+   *
+   * Pass an `HttpContext` (for example `inlineFormErrors().context`) when the
+   * caller renders the backend's validation errors inline, so the shared
+   * interceptor does not repeat the same message as a toast.
+   */
+  updateOrganization(
+    organizationId: string,
+    request: UpdateOrganizationDto,
+    context?: HttpContext
+  ): Observable<OrganizationResponseDto> {
+    return this.http.put<OrganizationResponseDto>(`${this.apiUrl}/${organizationId}`, request, {
+      context,
+    });
   }
 
   /**
