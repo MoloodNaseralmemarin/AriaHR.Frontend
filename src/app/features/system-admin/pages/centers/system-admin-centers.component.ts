@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpContext } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -10,6 +11,7 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
 import { getOrganizationTypeLabel } from '../../../organizations/models/organization-type.enum';
 import { parseApiError } from '../../../../core/http/api-error.util';
+import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -80,8 +82,11 @@ export class SystemAdminCentersComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
 
+    // The page shows the failure with a retry button, so no extra toast here.
+    const silentContext = new HttpContext().set(SILENT_API_ERROR, true);
+
     this.organizationService
-      .getOrganizations()
+      .getOrganizations(silentContext)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (data) => this.organizations.set(data ?? []),
@@ -102,6 +107,11 @@ export class SystemAdminCentersComponent implements OnInit {
 
   getCenterPhone(org: OrganizationListItemDto): string {
     return org.centerPhone || '—';
+  }
+
+  /** Manager mobile number, shown next to the manager name. */
+  getManagerMobile(org: OrganizationListItemDto): string {
+    return org.managerMobile?.trim() || '—';
   }
 
   getStatusLabel(org: OrganizationListItemDto): string {

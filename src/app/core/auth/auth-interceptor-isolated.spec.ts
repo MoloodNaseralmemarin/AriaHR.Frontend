@@ -12,6 +12,7 @@ describe('authInterceptor', () => {
   const createContext = () => {
     const authService = {
       token: signal<string | null>('jwt-token-123'),
+      expireSession: vi.fn(),
       logout: vi.fn(),
     };
     const router = { url: '/center-manager/work-locations/create', navigate: vi.fn() };
@@ -59,8 +60,8 @@ describe('authInterceptor', () => {
     expect(forwarded!.headers.has('Authorization')).toBe(false);
   });
 
-  it('clears the session on 401 responses', () => {
-    const { injector, authService, router } = createContext();
+  it('ends the session once on a 401 response', () => {
+    const { injector, authService } = createContext();
     const request = new HttpRequest('GET', '/api/WorkLocations/work-locations');
 
     runInInjectionContext(injector, () => {
@@ -69,8 +70,23 @@ describe('authInterceptor', () => {
       });
     });
 
-    expect(authService.logout).toHaveBeenCalledTimes(1);
-    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    expect(authService.expireSession).toHaveBeenCalledTimes(1);
+    // The service owns the redirect, so the interceptor never starts a logout
+    // request that would fail with the same 401 again.
+    expect(authService.logout).not.toHaveBeenCalled();
+  });
+
+  it('does not end the session for a 401 from the logout endpoint', () => {
+    const { injector, authService } = createContext();
+    const request = new HttpRequest('POST', '/api/auth/logout', {});
+
+    runInInjectionContext(injector, () => {
+      authInterceptor(request, () => throwError(() => new HttpErrorResponse({ status: 401 }))).subscribe({
+        error: () => {},
+      });
+    });
+
+    expect(authService.expireSession).not.toHaveBeenCalled();
   });
 
   it('classifies backend versus third-party URLs', () => {

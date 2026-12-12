@@ -91,7 +91,7 @@ describe('Authenticated User Information Flow', () => {
     req.flush(mockUser);
   });
 
-  it('should logout and redirect to /login when /api/auth/me returns 401 Unauthorized', () => {
+  it('should clear the session and redirect to /login when /api/auth/me returns 401', () => {
     authService.saveAuthentication('expired-jwt-token');
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
@@ -102,14 +102,13 @@ describe('Authenticated User Information Flow', () => {
     const req = httpMock.expectOne('https://localhost:7151/api/auth/me');
     req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
 
-    // The 401 handler also asks the backend to end the session; complete that
-    // request so the logout finalizer can clear local state.
-    const logoutReq = httpMock.expectOne('https://localhost:7151/api/auth/logout');
-    logoutReq.flush({});
+    // Ending the session is client-side only: the token is already rejected, so
+    // no second request would succeed.
+    httpMock.expectNone('https://localhost:7151/api/auth/logout');
 
     expect(authService.token()).toBeNull();
     expect(authService.userDetails()).toBeNull();
-    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
   });
 
   it('should display First Name + Last Name and the avatar initial on SystemAdminDashboardComponent', () => {

@@ -4,6 +4,7 @@ import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { Router } from '@angular/router';
 import { of } from 'rxjs';
 
+import { NotificationService } from '../services/notification.service';
 import { AuthService } from './auth.service';
 import { AuthApiService } from './auth-api.service';
 
@@ -44,10 +45,20 @@ class MemoryStorage implements Storage {
   }
 }
 
+/** Builds an unsigned JWT whose `exp` is `offsetSeconds` from now. */
+function makeJwt(offsetSeconds: number): string {
+  const encode = (value: object) =>
+    btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  const payload = { exp: Math.floor(Date.now() / 1000) + offsetSeconds };
+  return `${encode({ alg: 'none', typ: 'JWT' })}.${encode(payload)}.signature`;
+}
+
 describe('AuthService Startup Invalidation (Isolated Unit Tests)', () => {
   let authService: AuthService;
   let authApiMock: { logout: ReturnType<typeof vi.fn>; sendOtp: ReturnType<typeof vi.fn>; verifyOtp: ReturnType<typeof vi.fn>; getCurrentUser: ReturnType<typeof vi.fn> };
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
+  let notificationMock: { showError: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     Object.defineProperty(globalThis, 'localStorage', {
@@ -76,47 +87,61 @@ describe('AuthService Startup Invalidation (Isolated Unit Tests)', () => {
       navigate: vi.fn(),
     };
 
+    notificationMock = {
+      showError: vi.fn(),
+    };
+
     const injector = createEnvironmentInjector([
       { provide: AuthApiService, useValue: authApiMock },
       { provide: Router, useValue: routerMock },
+      { provide: NotificationService, useValue: notificationMock },
       { provide: AuthService, useClass: AuthService },
     ], {} as EnvironmentInjector);
 
     authService = injector.get(AuthService);
   });
 
-  it('should invalidate active session synchronously and trigger best-effort logout', () => {
-    // Seed existing authentication session
-    authService.saveAuthentication('mock-token-xyz', 'mock-refresh-token', {
+  it('keeps a still-valid session on startup without ending it', () => {
+    // A token whose `exp` is one hour in the future.
+    authService.saveAuthentication(makeJwt(3600), 'mock-refresh-token', {
       id: '123',
       mobileNumber: '09123456789',
       roles: ['Employee'],
     });
 
     expect(authService.isAuthenticated()).toBe(true);
-    expect(authService.token()).toBe('mock-token-xyz');
-    expect(localStorage.getItem('aria_hr_access_token')).toBe('mock-token-xyz');
-    expect(localStorage.getItem('aria_hr_refresh_token')).toBe('mock-refresh-token');
 
-    // Perform startup invalidation
     authService.invalidateSessionOnStartup();
 
-    // Verify synchronous clearing of state, signals, and storage
+    expect(authService.isAuthenticated()).toBe(true);
+    expect(authService.token()).not.toBeNull();
+    expect(localStorage.getItem('aria_hr_access_token')).not.toBeNull();
+    expect(authApiMock.logout).not.toHaveBeenCalled();
+  });
+
+  it('clears an expired session synchronously on startup', () => {
+    authService.saveAuthentication(makeJwt(-60), 'mock-refresh-token', {
+      id: '123',
+      mobileNumber: '09123456789',
+      roles: ['Employee'],
+    });
+
+    expect(authService.isTokenExpired()).toBe(true);
+
+    authService.invalidateSessionOnStartup();
+
     expect(authService.isAuthenticated()).toBe(false);
     expect(authService.token()).toBeNull();
     expect(authService.currentUser()).toBeNull();
     expect(authService.userDetails()).toBeNull();
-
     expect(localStorage.getItem('aria_hr_access_token')).toBeNull();
     expect(localStorage.getItem('aria_hr_refresh_token')).toBeNull();
     expect(localStorage.getItem('aria_hr_user')).toBeNull();
     expect(sessionStorage.getItem('aria_hr_access_token')).toBeNull();
-
-    // Verify non-blocking logout was called
-    expect(authApiMock.logout).toHaveBeenCalledTimes(1);
+    expect(authApiMock.logout).not.toHaveBeenCalled();
   });
 
-  it('should clear stored session even if no active token exists without calling backend logout', () => {
+  it('does nothing when no token is stored', () => {
     expect(authService.token()).toBeNull();
 
     authService.invalidateSessionOnStartup();

@@ -340,7 +340,7 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     comp.onSubmit();
 
     expect(comp.saving()).toBe(false);
-    expect(comp.errorMessage()).toBe('عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
+    expect(mockToast.showError).toHaveBeenCalledWith('عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
   });
 
   it('maps a duplicate name reported only in detail onto the name field, without a technical token', () => {
@@ -373,7 +373,7 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
       'مرکزی با این نام قبلاً ثبت شده است.'
     );
     // Field errors are shown once, under the input — never as a duplicate banner.
-    expect(comp.errorMessage()).toBeNull();
+    expect(mockToast.showError).toHaveBeenCalled();
   });
 
   it('maps backend field errors (Name) onto the matching wizard control', () => {
@@ -410,7 +410,7 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     expect(comp.form.get('centerCode')?.getError('serverError')).toBe(
       'حداکثر ۵۰ کاراکتر مجاز است.'
     );
-    expect(comp.errorMessage()).toBeNull();
+    expect(mockToast.showError).toHaveBeenCalled();
   });
 
   it('returns to Step 1 and reveals server validation errors for Step 1 fields', () => {
@@ -451,7 +451,7 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
       'مرکزی با این نام قبلاً ثبت شده است.'
     );
     expect(comp.form.get('centerCode')?.getError('serverError')).toBe('حداکثر ۵۰ کاراکتر مجاز است.');
-    expect(comp.errorMessage()).toBeNull();
+    expect(mockToast.showError).toHaveBeenCalled();
   });
 
   it('shows an unmapped backend failure once in the general error banner', () => {
@@ -479,7 +479,7 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     comp.nextStep();
     comp.onSubmit();
 
-    expect(comp.errorMessage()).toBe('The field is invalid.');
+    expect(mockToast.showError).toHaveBeenCalledWith('The field is invalid.');
   });
 
   it('extracts a general backend message from err.error title', () => {
@@ -502,6 +502,6 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     comp.onSubmit();
 
     expect(comp.saving()).toBe(false);
-    expect(comp.errorMessage()).toBe('امکان ثبت مرکز برای این سازمان وجود ندارد.');
+    expect(mockToast.showError).toHaveBeenCalledWith('امکان ثبت مرکز برای این سازمان وجود ندارد.');
   });
 });

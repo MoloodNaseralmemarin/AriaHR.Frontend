@@ -67,6 +67,56 @@ export function normalizePersianDigits(raw: string): string {
 
 const IRAN_MOBILE_REGEX = /^09\d{9}$/;
 
+/** Iranian landline: trunk `0`, 2-3 digit area code, 7 digit number (11 digits). */
+export const IRAN_LANDLINE_REGEX = /^0\d{9,10}$/;
+
+/** Longest accepted value for both mobile and landline inputs. */
+export const MAX_PHONE_DIGITS = 11;
+
+/** Mobile number format used by the forms and mirrored by the backend. */
+export const IRAN_MOBILE_PATTERN = IRAN_MOBILE_REGEX;
+
+/** Landline format used by the forms and mirrored by the backend. */
+export const IRAN_LANDLINE_PATTERN = IRAN_LANDLINE_REGEX;
+
+/**
+ * Keeps the digits of a phone input, converts Persian/Arabic-Indic digits to
+ * ASCII and stops at `maxDigits`.
+ *
+ * Typed text and pasted text go through the same function, so no extra digit is
+ * accepted after the limit and no letter or symbol reaches the form value.
+ */
+export function sanitizePhoneDigits(raw: string | null | undefined, maxDigits = MAX_PHONE_DIGITS): string {
+  if (!raw) {
+    return '';
+  }
+
+  let result = '';
+  for (const char of raw) {
+    const persianIndex = PERSIAN_DIGITS.indexOf(char);
+    const arabicIndex = ARABIC_DIGITS.indexOf(char);
+    const digit =
+      persianIndex !== -1
+        ? String(persianIndex)
+        : arabicIndex !== -1
+          ? String(arabicIndex)
+          : char >= '0' && char <= '9'
+            ? char
+            : '';
+
+    if (!digit) {
+      continue;
+    }
+
+    result += digit;
+    if (result.length === maxDigits) {
+      break;
+    }
+  }
+
+  return result;
+}
+
 const MASK_CHARACTER = '\u2022';
 
 /**

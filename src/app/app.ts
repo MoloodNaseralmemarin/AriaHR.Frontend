@@ -27,11 +27,14 @@ export class App implements OnInit {
     const isStandalone = this.pwaStartupService.isStandalone();
 
     if (isStandalone) {
-      // 1. Standalone PWA Cold Launch: Invalidate previous session immediately
+      // 1. Standalone PWA cold start: keep a still-valid session and drop only
+      //    an expired token, so reopening the app does not log the user out.
       this.authService.invalidateSessionOnStartup();
 
-      // 2. Ensure initial navigation redirects to /login with replaceUrl so protected pages cannot be accessed via Back
-      this.router.navigate(['/login'], { replaceUrl: true });
+      // 2. Without a session, the login page is the only reachable screen.
+      if (!this.authService.isAuthenticated()) {
+        void this.router.navigate(['/login'], { replaceUrl: true });
+      }
     }
 
     // 3. Keep splash screen visible for smooth experience (~1.6s minimum duration)

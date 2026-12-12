@@ -6,6 +6,7 @@ import { finalize } from 'rxjs';
 import { OrganizationService } from '../../../organizations/services/organization.service';
 import { inlineFormErrors } from '../../../../core/http/api-error.interceptor';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { resolveApiErrorMessage } from '../../../../core/http/api-error.util';
 import { resolveCreateCenterFieldErrors } from '../../../organizations/utils/organization-form-errors';
 import {
   applyServerFieldErrors,
@@ -18,9 +19,26 @@ import {
   OrganizationType,
 } from '../../../organizations/models/organization-type.enum';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import {
+  IRAN_LANDLINE_PATTERN,
+  IRAN_MOBILE_PATTERN,
+  MAX_PHONE_DIGITS,
+  sanitizePhoneDigits,
+} from '../../../../shared/utils/mobile-number.util';
 
-const IRAN_LANDLINE_PATTERN = /^0\d{2,3}[-\s]?\d{7,8}$/;
-const IRAN_MOBILE_PATTERN = /^09\d{9}$/;
+/** Longest value accepted by the two phone controls. */
+const PHONE_MAX_DIGITS = MAX_PHONE_DIGITS;
+
+/** First non-empty message of a list, used to pick the toast text. */
+function firstMessage(messages: ReadonlyArray<string | undefined>): string | null {
+  for (const message of messages) {
+    if (message && message.trim().length > 0) {
+      return message;
+    }
+  }
+
+  return null;
+}
 
 @Component({
   selector: 'app-system-admin-create-center',
@@ -38,7 +56,8 @@ export class SystemAdminCreateCenterComponent implements OnInit {
 
   readonly step = signal<1 | 2>(1);
   readonly saving = signal(false);
-  readonly errorMessage = signal<string | null>(null);
+  /** Longest value accepted by the two phone controls. */
+  readonly phoneMaxDigits = PHONE_MAX_DIGITS;
 
   readonly organizationTypeOptions = ORGANIZATION_TYPE_OPTIONS;
 
@@ -47,10 +66,17 @@ export class SystemAdminCreateCenterComponent implements OnInit {
     centerCode: ['', [Validators.required, Validators.maxLength(50)]],
     centerType: ['', [Validators.required]],
     address: ['', [Validators.maxLength(500)]],
-    phone: ['', [Validators.pattern(IRAN_LANDLINE_PATTERN)]],
+    phone: ['', [Validators.pattern(IRAN_LANDLINE_PATTERN), Validators.maxLength(PHONE_MAX_DIGITS)]],
     managerFirstName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
     managerLastName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
-    managerMobile: ['', [Validators.required, Validators.pattern(IRAN_MOBILE_PATTERN)]],
+    managerMobile: [
+      '',
+      [
+        Validators.required,
+        Validators.pattern(IRAN_MOBILE_PATTERN),
+        Validators.maxLength(PHONE_MAX_DIGITS),
+      ],
+    ],
     managerEmail: ['', [Validators.required, Validators.email]],
   });
 
@@ -83,8 +109,9 @@ export class SystemAdminCreateCenterComponent implements OnInit {
       return null;
     }
 
+    // A rejected value arrives as a toast; the control only stays highlighted.
     if (control.errors['serverError']) {
-      return control.errors['serverError'] as string;
+      return null;
     }
 
     if (control.errors['required']) {
@@ -120,7 +147,7 @@ export class SystemAdminCreateCenterComponent implements OnInit {
 
     if (control.errors['pattern']) {
       if (name === 'phone') {
-        return 'فرمت شماره تماس معتبر نیست (مثلاً ۰۲۱۱۲۳۴۵۶۷۸).';
+        return 'شماره تماس مرکز باید ۱۱ رقم و با ۰ شروع شود.';
       }
       if (name === 'managerMobile') {
         return 'شماره موبایل باید ۱۱ رقم بوده و با ۰۹ شروع شود.';
@@ -132,6 +159,37 @@ export class SystemAdminCreateCenterComponent implements OnInit {
     }
 
     return null;
+  }
+
+  /**
+   * Keeps a phone control to digits only.
+   *
+   * Persian and Arabic-Indic digits become ASCII digits, symbols and letters are
+   * dropped, and typing or pasting stops at 11 digits.
+   */
+  onPhoneInput(controlName: 'phone' | 'managerMobile', event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    if (!input) {
+      return;
+    }
+
+    const sanitized = sanitizePhoneDigits(input.value, PHONE_MAX_DIGITS);
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+
+    const control = this.form.get(controlName);
+    if (!control) {
+      return;
+    }
+
+    if (control.value !== sanitized) {
+      control.setValue(sanitized, { emitEvent: false });
+    }
+
+    // The value was set without emitting, so drop a previous server error here.
+    clearServerError(control);
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   nextStep(): void {
@@ -178,7 +236,6 @@ export class SystemAdminCreateCenterComponent implements OnInit {
     }
 
     this.saving.set(true);
-    this.errorMessage.set(null);
     clearServerFieldErrors(this.form);
 
     const formValues = this.form.getRawValue();
@@ -246,9 +303,14 @@ export class SystemAdminCreateCenterComponent implements OnInit {
             }
           }
 
-          // Field-level messages are shown once, under their input. The banner
-          // is reserved for errors this form cannot attach to a control.
-          this.errorMessage.set(general ?? (unmatched[0] ?? null));
+          // One toast carries the real backend sentence. The affected controls
+          // stay highlighted, so the message is not repeated under each field.
+          this.toast.showError(
+            firstMessage(Object.values(errors)) ??
+              general ??
+              unmatched[0] ??
+              resolveApiErrorMessage(err)
+          );
         },
       });
   }
