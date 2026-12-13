@@ -1,0 +1,57 @@
+<div
+  class="ac"
+  [class.ac--sm]="size === 'sm'"
+  [class.ac--md]="size === 'md'"
+  [class.ac--lg]="size === 'lg'"
+  [class.ac--working]="state === 'working'"
+>
+  <span class="ac__glow" aria-hidden="true"></span>
+  @if (state === 'working' && hasShift) {
+    <span class="ac__arc" [style.--p]="shiftProgress" aria-hidden="true"></span>
+  }
+  @if (sweeping) {
+    <span class="ac__sweep" aria-hidden="true"></span>
+  }
+
+  <button
+    type="button"
+    class="ac__body"
+    [disabled]="state === 'done'"
+    [attr.aria-label]="ariaLabel"
+    (click)="toggle()"
+  >
+    @if (state === 'idle') {
+      <span class="ac__content">
+        <svg class="ac__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm.75 5v5.19l3.53 2.04-.75 1.3L11.25 13V7h1.5z" fill="currentColor" />
+        </svg>
+        <span class="ac__title">ثبت ورود</span>
+        <span class="ac__sub">{{ clock | persianDigits }} · {{ shiftLabel }}</span>
+      </span>
+    }
+
+    @if (state === 'working') {
+      <span class="ac__content">
+        <span class="ac__label">مدت حضور امروز</span>
+        <span class="ac__timer" dir="ltr">{{ elapsed | persianDigits }}</span>
+        <span class="ac__divider"></span>
+        <span class="ac__action">
+          <svg class="ac__icon ac__icon--sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M10 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M17 16l4-4-4-4M21 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          ثبت خروج
+        </span>
+      </span>
+    }
+
+    @if (state === 'done') {
+      <span class="ac__content">
+        <span class="ac__title">ثبت شد</span>
+        <span class="ac__duration" dir="ltr">{{ totalDuration | persianDigits }}</span>
+        <span class="ac__sub">ورود {{ checkInTimeLabel | persianDigits }}</span>
+      </span>
+    }
+  </button>
+
+  <span class="visually-hidden" aria-live="polite">{{ statusText }}</span>
+</div>
