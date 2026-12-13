@@ -98,6 +98,27 @@ export class AttendanceCircleComponent implements OnChanges, OnDestroy {
     return 'ثبت خروج انجام شد';
   }
 
+  get buttonClasses(): string {
+    if (this.state === 'working') {
+      return 'bg-[#160709] shadow-[0_18px_45px_-12px_rgba(185,28,28,0.5),0_0_0_1px_rgba(248,113,113,0.22)] focus-visible:ring-red-500/40';
+    }
+    return 'bg-[#071528] shadow-[0_18px_45px_-12px_rgba(4,3,83,0.55),0_0_0_1px_rgba(143,227,210,0.18)] focus-visible:ring-[#087f75]/40';
+  }
+
+  get glowBackground(): string {
+    if (this.state === 'working') {
+      return 'radial-gradient(circle,rgba(239,68,68,0.28),transparent 70%)';
+    }
+    return 'radial-gradient(circle,rgba(8,127,117,0.22),transparent 70%)';
+  }
+
+  get bodyBackground(): string {
+    if (this.state === 'working') {
+      return 'radial-gradient(120% 120% at 30% 18%, #7f1d1d 0%, #58130f 42%, #2a0908 100%)';
+    }
+    return 'radial-gradient(120% 120% at 30% 18%, #16395f 0%, #0e2440 45%, #061426 100%)';
+  }
+
   get statusText(): string {
     if (this.state === 'idle') {
       return 'ثبت ورود';
