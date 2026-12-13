@@ -7,7 +7,7 @@ import { PersianDateService } from '../../../../core/services/persian-date.servi
 import { AttendanceService } from '../../services/attendance.service';
 import { LeaveRequestService } from '../../services/leave-request.service';
 import { AttendanceRecordDto } from '../../models/employee-attendance.models';
-import { formatAttendanceTime } from '../../../../shared/utils/attendance-status.util';
+import { formatAttendanceTime, formatWorkDuration } from '../../../../shared/utils/attendance-status.util';
 import { LeaveRequestDto, LeaveSummaryDto } from '../../models/leave-request.model';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
@@ -40,6 +40,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   private readonly persianDateService = inject(PersianDateService);
 
   readonly todayFormattedDate = this.persianDateService.getTodayFormatted();
+
+  // Live clock used by the attendance section.
+  readonly now = signal(new Date());
+  private clockInterval: number | null = null;
 
   readonly isLoadingUser = signal<boolean>(!this.authService.userDetails() && !this.authService.currentUser());
 
@@ -141,6 +145,36 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   readonly isCheckedOut = computed(() => !!this.todayAttendance()?.checkOutTime);
 
+  readonly currentTime = computed(() => {
+    const date = this.now();
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  });
+
+  readonly todayWorkDuration = computed(() =>
+    formatWorkDuration(this.todayAttendance()?.checkInTime, this.todayAttendance()?.checkOutTime)
+  );
+
+  readonly isAttendanceActionAllowed = computed(() => {
+    return (
+      !this.isLoadingAttendance() &&
+      !this.attendanceError() &&
+      !this.isCheckedOut() &&
+      !this.isAttendanceBlocked()
+    );
+  });
+
+  readonly attendanceButtonLabel = computed(() => {
+    if (this.isCheckedOut()) return 'ثبت شده';
+    if (this.hasActiveCheckIn()) return 'خروج';
+    return 'ورود';
+  });
+
+  readonly attendanceButtonState = computed<'checkin' | 'checkout' | 'completed'>(() => {
+    if (this.isCheckedOut()) return 'completed';
+    if (this.hasActiveCheckIn()) return 'checkout';
+    return 'checkin';
+  });
+
   readonly todayCheckInTime = computed(() =>
     formatAttendanceTime(this.todayAttendance()?.checkInTime)
   );
@@ -193,12 +227,14 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       error: () => this.isLoadingUser.set(false),
     });
 
+    this.startClock();
     this.loadTodayAttendance();
     this.loadLeaveData();
   }
 
   ngOnDestroy(): void {
     this.stopCountdown();
+    this.stopClock();
   }
 
   loadTodayAttendance(): void {
@@ -260,6 +296,22 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     if (this.countdownInterval) {
       clearInterval(this.countdownInterval);
       this.countdownInterval = null;
+    }
+  }
+
+  private startClock(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const timer = window.setInterval(() => this.now.set(new Date()), 30000);
+    (timer as unknown as { unref?: () => void }).unref?.();
+    this.clockInterval = timer;
+  }
+
+  private stopClock(): void {
+    if (this.clockInterval) {
+      clearInterval(this.clockInterval);
+      this.clockInterval = null;
     }
   }
 

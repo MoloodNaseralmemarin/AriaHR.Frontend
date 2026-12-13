@@ -142,43 +142,137 @@
 
         @if (isLoadingAttendance()) {
           <app-skeleton-loader variant="row" [count]="2"></app-skeleton-loader>
-        } @else if (todayAttendance(); as att) {
-          <div class="rounded-xl border border-slate-100 bg-slate-50/60 p-4 space-y-3">
-            <div class="flex items-center justify-between border-b border-slate-200/60 pb-3">
-              <span class="text-xs font-medium text-slate-500">وضعیت ثبت‌شده</span>
-              <app-status-badge
-                [label]="attendanceStatusLabel()"
-                [tone]="attendanceStatusTone()"
-              ></app-status-badge>
+        } @else {
+          <div class="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <!-- Circular attendance action button -->
+            <div class="flex flex-col items-center gap-2">
+              @if (isAttendanceActionAllowed()) {
+                <a
+                  routerLink="/employee/attendance"
+                  class="relative flex h-24 w-24 items-center justify-center rounded-full text-white shadow-lg transition-transform hover:scale-105 active:scale-95 sm:h-28 sm:w-28"
+                  [ngClass]="
+                    attendanceButtonState() === 'checkout'
+                      ? 'bg-orange-500 shadow-orange-200 hover:bg-orange-600'
+                      : 'bg-emerald-500 shadow-emerald-200 hover:bg-emerald-600'
+                  "
+                  [attr.aria-label]="attendanceButtonLabel()"
+                >
+                  @if (attendanceButtonState() === 'checkin') {
+                    <span class="pointer-events-none absolute inset-0 rounded-full bg-emerald-400 opacity-30 animate-ping"></span>
+                  }
+                  <span class="relative flex flex-col items-center gap-1">
+                    @if (attendanceButtonState() === 'checkout') {
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" y1="12" x2="9" y2="12" />
+                      </svg>
+                    } @else {
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                        <polyline points="10 17 5 12 10 7" />
+                        <line x1="5" y1="12" x2="17" y2="12" />
+                      </svg>
+                    }
+                    <span class="text-sm font-bold leading-none">{{ attendanceButtonLabel() }}</span>
+                  </span>
+                </a>
+              } @else {
+                <button
+                  type="button"
+                  disabled
+                  class="relative flex h-24 w-24 items-center justify-center rounded-full text-white shadow-lg sm:h-28 sm:w-28"
+                  [ngClass]="
+                    attendanceButtonState() === 'completed'
+                      ? 'bg-slate-400'
+                      : attendanceButtonState() === 'checkout'
+                        ? 'bg-orange-300'
+                        : 'bg-emerald-300'
+                  "
+                  [attr.aria-label]="attendanceButtonLabel()"
+                >
+                  <span class="relative flex flex-col items-center gap-1">
+                    @if (attendanceButtonState() === 'completed') {
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    } @else {
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 3" />
+                      </svg>
+                    }
+                    <span class="text-sm font-bold leading-none">{{ attendanceButtonLabel() }}</span>
+                  </span>
+                </button>
+              }
+              <span class="text-[11px] text-slate-400">
+                @if (attendanceButtonState() === 'completed') {
+                  ثبت تردد امروز پایان یافته است
+                } @else if (isAttendanceBlocked()) {
+                  ثبت تردد در مرخصی مجاز نیست
+                } @else {
+                  برای ثبت تردد کلیک کنید
+                }
+              </span>
             </div>
 
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1 text-xs text-slate-600">
-              <div class="flex items-center justify-between rounded-lg bg-white p-2.5 border border-slate-200/60">
-                <span class="text-slate-400">زمان ورود:</span>
-                <span class="font-semibold text-slate-800 dir-ltr font-mono">
-                  {{ todayCheckInTime() | persianDigits }}
+            <!-- Attendance information -->
+            <div class="grid w-full grid-cols-2 gap-2 text-xs text-slate-600 sm:grid-cols-3">
+              <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
+                <span class="block text-[10px] text-slate-400">وضعیت</span>
+                <span class="mt-0.5 block font-semibold text-slate-800">
+                  {{ attendanceStatusLabel() }}
                 </span>
               </div>
-              <div class="flex items-center justify-between rounded-lg bg-white p-2.5 border border-slate-200/60">
-                <span class="text-slate-400">زمان خروج:</span>
-                <span class="font-semibold text-slate-800 dir-ltr font-mono">
-                  {{ att.checkOutTime ? (att.checkOutTime | persianDigits) : 'ثبت نشده' }}
+              <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
+                <span class="block text-[10px] text-slate-400">تاریخ امروز</span>
+                <span class="mt-0.5 block font-semibold text-slate-800">
+                  {{ todayFormattedDate }}
+                </span>
+              </div>
+              <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
+                <span class="block text-[10px] text-slate-400">ساعت فعلی</span>
+                <span class="mt-0.5 block font-semibold text-slate-800 dir-ltr font-mono">
+                  {{ currentTime() | persianDigits }}
+                </span>
+              </div>
+              <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
+                <span class="block text-[10px] text-slate-400">زمان ورود</span>
+                <span class="mt-0.5 block font-semibold text-slate-800 dir-ltr font-mono">
+                  {{ todayAttendance()?.checkInTime ? (todayCheckInTime() | persianDigits) : 'ثبت نشده' }}
+                </span>
+              </div>
+              <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
+                <span class="block text-[10px] text-slate-400">زمان خروج</span>
+                <span class="mt-0.5 block font-semibold text-slate-800 dir-ltr font-mono">
+                  {{ todayAttendance()?.checkOutTime ? (todayCheckOutTime() | persianDigits) : 'ثبت نشده' }}
+                </span>
+              </div>
+              <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
+                <span class="block text-[10px] text-slate-400">مدت تردد</span>
+                <span class="mt-0.5 block font-semibold text-slate-800">
+                  {{ todayWorkDuration() | persianDigits }}
                 </span>
               </div>
             </div>
+          </div>
 
-            <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+          @if (todayAttendance(); as att) {
+            <div class="mt-4 flex items-center justify-between text-xs text-slate-500">
               <span>روش ثبت: {{ att.method }}</span>
               @if (att.checkOutTime) {
                 <span>خروج: {{ todayCheckOutTime() | persianDigits }}</span>
               }
             </div>
-          </div>
-        } @else {
-          <app-empty-state
-            title="اطلاعات ترددی یافت نشد"
-            description="امروز هنوز ورودی برای شما ثبت نشده است."
-          ></app-empty-state>
+          } @else {
+            <div class="mt-4">
+              <app-empty-state
+                title="اطلاعات ترددی یافت نشد"
+                description="امروز هنوز ورودی برای شما ثبت نشده است."
+              ></app-empty-state>
+            </div>
+          }
         }
       </section>
 
