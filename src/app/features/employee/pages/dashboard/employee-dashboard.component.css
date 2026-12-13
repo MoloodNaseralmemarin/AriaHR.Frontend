@@ -12,3 +12,256 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-ping { animation: none; }
 }
+
+/* Premium attendance circle */
+.attendance-circle-wrap {
+  --accent: #10b981;
+  --accent-dark: #047857;
+  --accent-light: #34d399;
+  --glow: rgba(16, 185, 129, 0.35);
+  --ring: rgba(16, 185, 129, 0.4);
+  position: relative;
+  width: 176px;
+  height: 176px;
+  display: grid;
+  place-items: center;
+}
+@media (min-width: 640px) {
+  .attendance-circle-wrap { width: 200px; height: 200px; }
+}
+@media (min-width: 1024px) {
+  .attendance-circle-wrap { width: 224px; height: 224px; }
+}
+
+.attendance-circle-wrap.state-checkout,
+.attendance-circle-wrap.state-qr {
+  --accent: #f59e0b;
+  --accent-dark: #b45309;
+  --accent-light: #fbbf24;
+  --glow: rgba(245, 158, 11, 0.35);
+  --ring: rgba(245, 158, 11, 0.4);
+}
+.attendance-circle-wrap.state-completed {
+  --accent: #94a3b8;
+  --accent-dark: #64748b;
+  --accent-light: #cbd5e1;
+  --glow: rgba(148, 163, 184, 0.25);
+  --ring: rgba(148, 163, 184, 0.3);
+}
+.attendance-circle-wrap.state-disabled {
+  --accent: #cbd5e1;
+  --accent-dark: #94a3b8;
+  --accent-light: #e2e8f0;
+  --glow: rgba(203, 213, 225, 0.2);
+  --ring: rgba(203, 213, 225, 0.25);
+}
+.attendance-circle-wrap.state-gps {
+  --accent: #10b981;
+  --accent-dark: #047857;
+  --accent-light: #34d399;
+  --glow: rgba(16, 185, 129, 0.4);
+  --ring: rgba(16, 185, 129, 0.45);
+}
+
+.attendance-circle {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 32% 28%, var(--accent-light), var(--accent) 55%, var(--accent-dark));
+  box-shadow:
+    0 0 0 0 var(--glow),
+    0 18px 48px -12px var(--glow),
+    inset 0 3px 8px rgba(255, 255, 255, 0.28),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.12);
+  transition: transform 220ms ease, box-shadow 300ms ease, background 400ms ease;
+  overflow: hidden;
+  z-index: 2;
+}
+.attendance-circle:hover:not(:disabled) {
+  transform: scale(1.04);
+  box-shadow:
+    0 0 0 6px var(--glow),
+    0 22px 56px -12px var(--glow),
+    inset 0 3px 8px rgba(255, 255, 255, 0.32),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.12);
+}
+.attendance-circle:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.attendance-circle:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 4px rgba(255, 255, 255, 0.6),
+    0 0 0 8px var(--glow),
+    0 18px 48px -12px var(--glow);
+}
+.attendance-circle:disabled {
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+.attendance-glow {
+  position: absolute;
+  inset: -18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow) 0%, transparent 68%);
+  filter: blur(14px);
+  pointer-events: none;
+  z-index: 0;
+  animation: attendance-breathe 3.2s ease-in-out infinite;
+}
+.attendance-circle-wrap.state-present .attendance-glow {
+  animation-duration: 4.6s;
+}
+.attendance-circle-wrap.state-completed .attendance-glow,
+.attendance-circle-wrap.state-disabled .attendance-glow {
+  animation: none;
+  opacity: 0.5;
+}
+
+.attendance-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid var(--ring);
+  pointer-events: none;
+  z-index: 1;
+}
+.attendance-ring--1 { inset: -6%; animation: attendance-ring-pulse 2.6s ease-out infinite; }
+.attendance-ring--2 { inset: -13%; animation: attendance-ring-pulse 2.6s ease-out infinite 0.7s; opacity: 0.75; }
+.attendance-ring--3 { inset: -20%; animation: attendance-ring-pulse 2.6s ease-out infinite 1.4s; opacity: 0.5; }
+.attendance-circle-wrap.state-present .attendance-ring {
+  animation-duration: 4s;
+}
+.attendance-circle-wrap.state-completed .attendance-ring,
+.attendance-circle-wrap.state-disabled .attendance-ring {
+  animation: none;
+  opacity: 0.25;
+}
+
+.attendance-rotate {
+  position: absolute;
+  inset: -4%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 255, 255, 0.45) 50deg, transparent 110deg);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  z-index: 1;
+  animation: attendance-rotate 4.5s linear infinite;
+  opacity: 0.7;
+}
+.attendance-circle-wrap.state-checkout .attendance-rotate,
+.attendance-circle-wrap.state-gps .attendance-rotate { opacity: 0.85; }
+.attendance-circle-wrap.state-completed .attendance-rotate,
+.attendance-circle-wrap.state-disabled .attendance-rotate,
+.attendance-circle-wrap.state-qr .attendance-rotate {
+  animation: none;
+  opacity: 0;
+}
+
+.attendance-wave {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--accent-light);
+  pointer-events: none;
+  z-index: 1;
+  animation: attendance-wave 1.7s ease-out infinite;
+}
+.attendance-wave--2 { animation-delay: 0.85s; }
+
+.attendance-core {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  text-align: center;
+}
+.attendance-label {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+@media (min-width: 640px) {
+  .attendance-label { font-size: 13px; }
+}
+.attendance-location-icon {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--accent-dark);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.attendance-timer-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 18px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #f8fafc, #ffffff);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  min-width: 180px;
+}
+.attendance-timer-label {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 600;
+}
+.attendance-timer-value {
+  font-size: 26px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 1px;
+}
+.attendance-timer-unit {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+@keyframes attendance-breathe {
+  0%, 100% { transform: scale(0.96); opacity: 0.7; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes attendance-ring-pulse {
+  0% { transform: scale(0.92); opacity: 0.8; }
+  70% { transform: scale(1.18); opacity: 0; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+@keyframes attendance-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes attendance-wave {
+  0% { transform: scale(0.85); opacity: 0.9; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attendance-glow,
+  .attendance-ring,
+  .attendance-rotate,
+  .attendance-wave {
+    animation: none !important;
+  }
+  .attendance-circle { transition: none; }
+}
