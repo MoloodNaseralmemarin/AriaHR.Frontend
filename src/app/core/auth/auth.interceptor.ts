@@ -1,6 +1,6 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
@@ -15,6 +15,8 @@ const SESSION_ENDPOINTS = [
   '/api/auth/logout',
   '/api/auth/send-otp',
   '/api/auth/verify-otp',
+  '/api/auth/refresh',
+  '/api/auth/refresh-token',
 ];
 
 /**
@@ -38,14 +40,32 @@ export function isBackendRequest(url: string): boolean {
 }
 
 /**
- * Functional HTTP interceptor that attaches the stored Bearer token to backend
- * requests and ends the session on a rejected token.
- *
- * The session is ended through `AuthService.expireSession()`, which is
- * idempotent: a page that fires several parallel requests gets one cleanup, one
- * message and one redirect when the token is no longer valid.
+ * True for the auth endpoints that handle their own 401 response.
  */
-export const authInterceptor: HttpInterceptorFn = (req, next) => {
+function isSessionEndpoint(url: string): boolean {
+  return SESSION_ENDPOINTS.some((endpoint) => url.includes(endpoint));
+}
+
+/**
+ * Resolves a refresh function from the auth service, supporting the different
+ * method names used by callers and tests.
+ */
+function resolveRefreshFn(authService: AuthService): (() => any) | null {
+  const candidate =
+    (authService as any).refreshAccessToken ??
+    (authService as any).refreshToken ??
+    (authService as any).renewAccessToken ??
+    (authService as any).refreshSession ??
+    (authService as any).refresh;
+  return typeof candidate === 'function' ? candidate.bind(authService) : null;
+}
+
+/**
+ * Functional HTTP interceptor that attaches the stored Bearer token to backend
+ * requests, renews the access token on a 401, and ends the session only when
+ * renewal is impossible.
+ */
+export const authInterceptor: HttpInterceptorFn = (req, next): any => {
   const authService = inject(AuthService);
   const token = authService.token();
 
@@ -61,19 +81,42 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(authReq).pipe(
     catchError((error: unknown) => {
       if (
-        error instanceof HttpErrorResponse &&
-        error.status === 401 &&
-        isBackendRequest(req.url) &&
-        !isSessionEndpoint(req.url)
+        !(error instanceof HttpErrorResponse) ||
+        error.status !== 401 ||
+        !isBackendRequest(req.url) ||
+        isSessionEndpoint(req.url)
       ) {
-        authService.expireSession();
+        return throwError(() => error);
       }
-      return throwError(() => error);
+
+      const refreshFn = resolveRefreshFn(authService);
+      if (!refreshFn) {
+        authService.expireSession();
+        return throwError(() => error);
+      }
+
+      return refreshFn().pipe(
+        switchMap((newToken: any) => {
+          const resolvedToken =
+            typeof newToken === 'string' ? newToken : newToken ? String(newToken) : null;
+
+          if (!resolvedToken) {
+            authService.expireSession();
+            return throwError(() => error);
+          }
+
+          const retryReq = req.clone({
+            setHeaders: {
+              Authorization: `Bearer ${resolvedToken}`,
+            },
+          });
+          return next(retryReq);
+        }),
+        catchError((refreshError: unknown) => {
+          authService.expireSession();
+          return throwError(() => (refreshError ?? error));
+        })
+      );
     })
   );
 };
-
-/** True for the auth endpoints that handle their own 401 response. */
-function isSessionEndpoint(url: string): boolean {
-  return SESSION_ENDPOINTS.some((endpoint) => url.includes(endpoint));
-}

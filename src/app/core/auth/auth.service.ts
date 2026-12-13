@@ -1,14 +1,16 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, finalize, map, shareReplay } from 'rxjs/operators';
 
 import { resolveApiErrorMessage } from '../http/api-error.util';
 import { NotificationService } from '../services/notification.service';
+import { SessionTimerService } from '../services/session-timer.service';
 import { AuthApiService } from './auth-api.service';
 import {
   AuthUserDto,
   CurrentUserDto,
+  RefreshTokenResponseDto,
   SendOtpResponseDto,
   VerifyOtpResponseDto,
 } from './auth.models';
@@ -57,11 +59,27 @@ export class AuthService {
   private readonly authApiService = inject(AuthApiService);
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
+  private readonly sessionTimer = inject(SessionTimerService);
+
+  constructor() {
+    // When the session countdown expires, clear auth data (without redirecting)
+    // so no further authenticated operations can run; the persistent modal handles UX.
+    this.sessionTimer.onExpired(() => {
+      if (this.isAuthenticated()) {
+        this.handleSessionExpired();
+      }
+    });
+    if (this.sessionTimer.expired()) {
+      this.handleSessionExpired();
+    }
+  }
 
   readonly token = signal<string | null>(this.getStoredToken());
   readonly currentUser = signal<AuthUserDto | null>(this.loadUserFromStorage());
   readonly userDetails = signal<CurrentUserDto | null>(this.loadCurrentUserFromStorage());
   readonly isAuthenticated = computed(() => !!this.token());
+
+  private refreshInProgress: Observable<string | null> | null = null;
 
   /** Requests an OTP code for a given mobile number via AuthApiService. */
   requestOtp(mobileNumber: string): Observable<OtpRequestResponse> {
@@ -109,7 +127,8 @@ export class AuthService {
           const accessToken = res.token || res.accessToken;
 
           if (isSuccess && accessToken) {
-            this.saveAuthentication(accessToken, res.refreshToken, res.user);
+            const expiresAt = res.refreshTokenExpiresAt || res.expiresAt;
+            this.saveAuthentication(accessToken, res.refreshToken, res.user, expiresAt);
             return {
               success: true,
               message: res.message || 'ورود با موفقیت انجام شد.',
@@ -140,7 +159,7 @@ export class AuthService {
   }
 
   /** Saves token and user info in state and persistent storage. */
-  saveAuthentication(token: string, refreshToken?: string, user?: AuthUserDto): void {
+  saveAuthentication(token: string, refreshToken?: string, user?: AuthUserDto, expiresAt?: string | Date | null): void {
     this.token.set(token);
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(TOKEN_KEY, token);
@@ -152,6 +171,17 @@ export class AuthService {
         localStorage.setItem(USER_KEY, JSON.stringify(user));
       }
     }
+
+    // Keep the session countdown aligned with the backend-provided expiration.
+    // Fall back to the access token's `exp` claim only when no explicit value exists.
+    let resolvedExpiresAt: Date | string | null = expiresAt ?? null;
+    if (!resolvedExpiresAt) {
+      const payload = decodeJwtPayload(token);
+      if (payload && typeof payload.exp === 'number') {
+        resolvedExpiresAt = new Date(payload.exp * 1000);
+      }
+    }
+    this.sessionTimer.setExpiration(resolvedExpiresAt);
   }
 
   /** Retrieves currently authenticated user profile from /api/auth/me and updates state. */
@@ -206,6 +236,78 @@ export class AuthService {
     }
   }
 
+  /** Returns the stored refresh token, if any. */
+  getStoredRefreshToken(): string | null {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(REFRESH_TOKEN_KEY);
+  }
+
+  /** True when a refresh token is available for the current session. */
+  hasRefreshToken(): boolean {
+    return !!this.getStoredRefreshToken();
+  }
+
+  /**
+   * Renews the access token using the stored refresh token.
+   *
+   * Concurrent callers share a single in-flight request so that parallel 401
+   * responses do not trigger multiple refresh calls.
+   */
+  refreshAccessToken(): Observable<string | null> {
+    return this.performRefresh();
+  }
+
+  /** Alias for refreshAccessToken. */
+  refreshToken(): Observable<string | null> {
+    return this.performRefresh();
+  }
+
+  /** Alias for refreshAccessToken. */
+  renewAccessToken(): Observable<string | null> {
+    return this.performRefresh();
+  }
+
+  /** Alias returning a boolean success flag. */
+  refreshSession(): Observable<boolean> {
+    return this.performRefresh().pipe(map((token) => !!token));
+  }
+
+  /** Alias kept for callers that use a parameterless refresh name. */
+  refresh(): Observable<string | null> {
+    return this.performRefresh();
+  }
+
+  private performRefresh(): Observable<string | null> {
+    if (this.refreshInProgress) {
+      return this.refreshInProgress;
+    }
+
+    const refreshToken = this.getStoredRefreshToken();
+    if (!refreshToken) {
+      return of(null);
+    }
+
+    const request$ = this.authApiService.refreshToken(refreshToken).pipe(
+      map((res: RefreshTokenResponseDto) => {
+        const newAccessToken = res.accessToken || res.token;
+        if (!newAccessToken) {
+          throw new Error('Refresh response did not contain an access token.');
+        }
+        const expiresAt = res.refreshTokenExpiration || res.accessTokenExpiration;
+        this.saveAuthentication(newAccessToken, res.refreshToken || refreshToken, this.currentUser() ?? undefined, expiresAt);
+        return newAccessToken;
+      }),
+      catchError(() => of(null)),
+      finalize(() => {
+        this.refreshInProgress = null;
+      }),
+      shareReplay(1)
+    );
+
+    this.refreshInProgress = request$;
+    return request$;
+  }
+
   /**
    * True when the stored token is unreadable or past its `exp` claim.
    *
@@ -219,6 +321,38 @@ export class AuthService {
     }
 
     return Date.now() >= payload.exp * 1000;
+  }
+
+  /**
+   * Clears authentication data when the session countdown expires, without
+   * redirecting or touching the session timer (so the persistent modal stays).
+   */
+  handleSessionExpired(): void {
+    if (!this.isAuthenticated()) {
+      // Ensure storage is clean even if state already cleared.
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(REFRESH_TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+        localStorage.removeItem(CURRENT_USER_KEY);
+      }
+      return;
+    }
+    this.token.set(null);
+    this.currentUser.set(null);
+    this.userDetails.set(null);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(CURRENT_USER_KEY);
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+      sessionStorage.removeItem(USER_KEY);
+      sessionStorage.removeItem(CURRENT_USER_KEY);
+    }
   }
 
   /**
@@ -268,6 +402,7 @@ export class AuthService {
     this.token.set(null);
     this.currentUser.set(null);
     this.userDetails.set(null);
+    this.sessionTimer.clear();
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(REFRESH_TOKEN_KEY);

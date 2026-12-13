@@ -227,8 +227,8 @@ describe('LeaveRequestFormComponent', () => {
     component.ngOnInit();
     component.form.patchValue({
       leaveCategoryId: 'cat-1',
-      startDate: '2026-12-10',
-      endDate: '2026-12-10',
+      startDate: '2026-12-20',
+      endDate: '2026-12-20',
     });
 
     component.onSubmit();

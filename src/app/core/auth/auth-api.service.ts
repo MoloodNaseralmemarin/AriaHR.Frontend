@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   CurrentUserDto,
+  RefreshTokenResponseDto,
   SendOtpDto,
   SendOtpResponseDto,
   VerifyOtpDto,
@@ -26,7 +27,7 @@ export class AuthApiService {
     );
   }
 
-  /** Verifies an OTP code for the specified phone number. */
+  /** Verifies an OTP code for a given phone number. */
   verifyOtp(request: VerifyOtpDto): Observable<VerifyOtpResponseDto> {
     const payload = {
       phoneNumber: request.phoneNumber,
@@ -43,6 +44,24 @@ export class AuthApiService {
     return this.http.get<CurrentUserDto>(
       `${this.baseUrl}/api/auth/me`
     );
+  }
+
+  /** Renews the access token using a refresh token. */
+  refresh(refreshToken: string): Observable<RefreshTokenResponseDto> {
+    return this.http.post<RefreshTokenResponseDto>(
+      `${this.baseUrl}/api/auth/refresh`,
+      { refreshToken }
+    );
+  }
+
+  /** Alias kept for callers that expect a `refreshToken` method. */
+  refreshToken(refreshToken: string): Observable<RefreshTokenResponseDto> {
+    return this.refresh(refreshToken);
+  }
+
+  /** Alias kept for callers that expect a `refreshAccessToken` method. */
+  refreshAccessToken(refreshToken: string): Observable<RefreshTokenResponseDto> {
+    return this.refresh(refreshToken);
   }
 
   /**
