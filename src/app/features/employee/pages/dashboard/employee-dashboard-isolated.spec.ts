@@ -22,6 +22,9 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
   };
   let mockAttendanceService: {
     getCurrentAttendance: ReturnType<typeof vi.fn>;
+    getMyAttendanceHistory: ReturnType<typeof vi.fn>;
+    getWorkLocations: ReturnType<typeof vi.fn>;
+    scanAttendance: ReturnType<typeof vi.fn>;
   };
   let mockLeaveRequestService: {
     getLeaveRequests: ReturnType<typeof vi.fn>;
@@ -64,6 +67,9 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
 
     mockAttendanceService = {
       getCurrentAttendance: vi.fn().mockReturnValue(of(openRecord)),
+      getMyAttendanceHistory: vi.fn().mockReturnValue(of([])),
+      getWorkLocations: vi.fn().mockReturnValue(of([])),
+      scanAttendance: vi.fn(),
     };
 
     mockLeaveRequestService = {
@@ -151,6 +157,8 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
     mockAttendanceService.getCurrentAttendance.mockReturnValue(
       throwError(() => new Error('API Error'))
     );
+    mockAttendanceService.getMyAttendanceHistory.mockReturnValue(throwError(() => new Error('API Error')));
+    mockAttendanceService.getWorkLocations.mockReturnValue(throwError(() => new Error('API Error')));
     mockLeaveRequestService.getLeaveRequests.mockReturnValue(
       throwError(() => new Error('API Error'))
     );

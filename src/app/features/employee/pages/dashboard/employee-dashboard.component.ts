@@ -1,20 +1,77 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
 import { AttendanceService } from '../../services/attendance.service';
 import { LeaveRequestService } from '../../services/leave-request.service';
-import { AttendanceRecordDto } from '../../models/employee-attendance.models';
-import { formatAttendanceTime, formatWorkDuration } from '../../../../shared/utils/attendance-status.util';
+import {
+  AttendanceRecordDto,
+  AttendanceScanResponseDto,
+  AttendanceWorkLocationDto,
+  ScanAttendanceRequestDto,
+} from '../../models/employee-attendance.models';
 import { LeaveRequestDto, LeaveSummaryDto } from '../../models/leave-request.model';
+import { formatAttendanceTime, formatWorkDuration } from '../../../../shared/utils/attendance-status.util';
+import {
+  getAttendanceErrorCode,
+  getAttendanceErrorMessage,
+  isRetryableAttendanceError,
+  reloadsWorkLocationsOnError,
+  resolveAttendanceErrorMessage,
+} from '../../utils/attendance-error.util';
+import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import { SummaryCardComponent, SummaryTone } from '../../../../shared/components/summary-card/summary-card.component';
 import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
+import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
+
+export type AttendanceViewState =
+  | 'loading'
+  | 'ready'
+  | 'gettingLocation'
+  | 'scanner'
+  | 'confirming'
+  | 'submitting'
+  | 'success'
+  | 'error';
+
+export type GpsPhase =
+  | 'idle'
+  | 'requesting'
+  | 'verified'
+  | 'outside'
+  | 'denied'
+  | 'unavailable'
+  | 'timeout'
+  | 'invalid'
+  | 'lowAccuracy';
+
+export type QrPhase = 'idle' | 'scanning' | 'scanned' | 'error';
+
+export type WorkLocationState = 'loading' | 'loaded' | 'empty' | 'failed';
+
+interface VerificationStatus {
+  label: string;
+  tone: 'pending' | 'success' | 'error';
+}
+
+const HISTORY_DAYS = 14;
+const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
 
 @Component({
   selector: 'app-employee-dashboard',
@@ -28,6 +85,7 @@ import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
+    QrScannerComponent,
   ],
   templateUrl: './employee-dashboard.component.html',
   styleUrl: './employee-dashboard.component.css',
@@ -38,29 +96,164 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   private readonly attendanceService = inject(AttendanceService);
   private readonly leaveRequestService = inject(LeaveRequestService);
   private readonly persianDateService = inject(PersianDateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly todayFormattedDate = this.persianDateService.getTodayFormatted();
 
-  // Live clock used by the attendance section.
+  // Live clock.
   readonly now = signal(new Date());
   private clockInterval: number | null = null;
 
   readonly isLoadingUser = signal<boolean>(!this.authService.userDetails() && !this.authService.currentUser());
 
-  // Attendance signals
-  /** Open attendance record of the employee (GET /api/attendance/current). */
-  readonly todayAttendance = signal<AttendanceRecordDto | null>(null);
+  // Attendance state, shared with the attendance page workflow.
+  readonly viewState = signal<AttendanceViewState>('loading');
+  readonly errorMessage = signal<string | null>(null);
+  readonly lastResult = signal<AttendanceScanResponseDto | null>(null);
+  readonly canRetry = signal(false);
+
+  readonly currentRecord = signal<AttendanceRecordDto | null>(null);
+  /** Alias kept for existing dashboard consumers and tests. */
+  readonly todayAttendance = this.currentRecord;
+  readonly history = signal<AttendanceRecordDto[]>([]);
+
+  readonly todayJalaliDate = signal<string>(this.persianDateService.getTodayFormatted());
+
   readonly isLoadingAttendance = signal<boolean>(true);
   readonly attendanceError = signal<boolean>(false);
 
-  // Hourly leave countdown timer state
-  readonly remainingCountdown = signal<string | null>(null);
-  private countdownInterval: ReturnType<typeof setInterval> | null = null;
+  readonly workLocations = signal<AttendanceWorkLocationDto[]>([]);
+  readonly workLocationState = signal<WorkLocationState>('loading');
+  readonly refreshingWorkLocations = signal(false);
+  readonly selectedWorkLocation = signal<AttendanceWorkLocationDto | null>(null);
 
-  // Active leave computed helpers
+  readonly hasWorkLocations = computed(() => this.workLocations().length > 0);
+
+  readonly selectedModeLabel = computed(() =>
+    getVerificationModeLabel(this.selectedWorkLocation()?.attendanceVerificationMode),
+  );
+
+  readonly selectedAddressLabel = computed(() => {
+    const location = this.selectedWorkLocation();
+    if (!location) {
+      return null;
+    }
+    const address = location.address?.trim();
+    if (address) {
+      return address;
+    }
+    return `${location.latitude}, ${location.longitude}`;
+  });
+
+  readonly allowedRadiusLabel = computed(() => {
+    const radius = this.selectedWorkLocation()?.allowedRadiusInMeters;
+    if (typeof radius !== 'number' || !Number.isFinite(radius)) {
+      return null;
+    }
+    return String(Math.round(radius));
+  });
+
+  readonly requiresQrCode = computed(() => this.selectedWorkLocation()?.qrCodeRequired === true);
+
+  readonly primaryDisabled = computed(
+    () =>
+      !this.selectedWorkLocation() ||
+      this.viewState() === 'loading' ||
+      this.viewState() === 'submitting' ||
+      this.viewState() === 'gettingLocation' ||
+      this.workLocationState() === 'loading',
+  );
+
+  readonly startButtonLabel = computed(() => {
+    if (!this.selectedWorkLocation()) {
+      return this.nextActionLabel();
+    }
+    if (!this.requiresQrCode()) {
+      return this.nextActionLabel();
+    }
+    return this.gpsVerified() ? 'اسکن کد QR محل کار' : 'ثبت موقعیت و ادامه';
+  });
+
+  readonly canSelectLocation = computed(
+    () => this.viewState() !== 'submitting' && this.viewState() !== 'gettingLocation',
+  );
+
+  readonly gpsVerified = signal(false);
+  readonly gpsAccuracyInMeters = signal<number | null>(null);
+  readonly gpsOutsideRadius = signal(false);
+  readonly qrScanned = signal(false);
+
+  readonly gpsPhase = signal<GpsPhase>('idle');
+  readonly qrPhase = signal<QrPhase>('idle');
+
+  readonly gpsStatus = computed<VerificationStatus>(() => {
+    if (this.gpsOutsideRadius() || this.gpsPhase() === 'outside') {
+      return { label: 'خارج از محدوده مجاز', tone: 'error' };
+    }
+    switch (this.gpsPhase()) {
+      case 'verified':
+        return { label: 'موقعیت مکانی تأیید شد', tone: 'success' };
+      case 'requesting':
+        return { label: 'در حال دریافت موقعیت مکانی...', tone: 'pending' };
+      case 'denied':
+        return { label: 'دسترسی به موقعیت مکانی رد شده', tone: 'error' };
+      case 'unavailable':
+        return { label: 'موقعیت مکانی در دسترس نیست', tone: 'error' };
+      case 'timeout':
+        return { label: 'دریافت موقعیت مکانی ناموفق بود', tone: 'error' };
+      case 'invalid':
+        return { label: 'موقعیت دریافتی معتبر نیست', tone: 'error' };
+      case 'lowAccuracy':
+        return { label: 'دقت موقعیت مکانی کافی نیست', tone: 'error' };
+      default:
+        return { label: 'در انتظار دریافت موقعیت مکانی', tone: 'pending' };
+    }
+  });
+
+  readonly qrStatus = computed<VerificationStatus>(() => {
+    if (this.qrScanned()) {
+      return { label: 'کد QR با موفقیت اسکن شد', tone: 'success' };
+    }
+    if (this.qrPhase() === 'scanning') {
+      return { label: 'در حال اسکن کد QR...', tone: 'pending' };
+    }
+    if (this.qrPhase() === 'error') {
+      return { label: 'اسکن کد QR ناموفق بود', tone: 'error' };
+    }
+    return { label: 'در انتظار اسکن کد QR', tone: 'pending' };
+  });
+
+  readonly gpsHint = computed<string | null>(() => {
+    switch (this.gpsPhase()) {
+      case 'denied':
+        return 'برای ثبت تردد، دسترسی موقعیت مکانی را در تنظیمات مرورگر برای این سایت فعال کنید.';
+      case 'unavailable':
+        return 'سیگنال GPS در دسترس نیست. موقعیت مکانی (GPS) دستگاه خود را روشن کنید.';
+      case 'timeout':
+        return 'دریافت موقعیت مکانی بیش از حد طول کشید. لطفاً دوباره تلاش کنید.';
+      case 'invalid':
+        return 'موقعیت دریافتی معتبر نبود. لطفاً دوباره تلاش کنید.';
+      case 'lowAccuracy':
+        return 'دقت موقعیت مکانی پایین است. در فضای باز قرار بگیرید و دوباره تلاش کنید.';
+      case 'outside':
+        return this.allowedRadiusLabel()
+          ? `فاصله مجاز تا محل کار ${this.allowedRadiusLabel()} متر است. لطفاً در محدوده محل کار قرار بگیرید.`
+          : 'شما بیرون از محدوده مجاز محل کار هستید. لطفاً در محدوده محل کار قرار بگیرید.';
+      default:
+        return null;
+    }
+  });
+
+  // Leave state.
+  readonly leaveSummary = signal<LeaveSummaryDto | null>(null);
+  readonly recentLeaveRequests = signal<LeaveRequestDto[]>([]);
+  readonly isLoadingLeaves = signal<boolean>(true);
+
+  private countdownInterval: ReturnType<typeof setInterval> | null = null;
+  readonly remainingCountdown = signal<string | null>(null);
+
+  // Hourly leave countdown and active leave derivation.
   readonly activeLeaveInfo = computed(() => {
-    // The attendance API does not embed leave data, so the active leave is derived
-    // from the approved leave requests loaded for this employee.
     const requests = this.recentLeaveRequests();
     const approved = requests.filter((r) => r.status === 'approved');
     if (approved.length === 0) return null;
@@ -107,11 +300,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     return 'شما امروز در مرخصی هستید و امکان ثبت تردد ندارید.';
   });
 
-  // Leave signals
-  readonly leaveSummary = signal<LeaveSummaryDto | null>(null);
-  readonly recentLeaveRequests = signal<LeaveRequestDto[]>([]);
-  readonly isLoadingLeaves = signal<boolean>(true);
-
   readonly userGreetingName = computed(() => {
     const details = this.authService.userDetails();
     if (details) {
@@ -151,7 +339,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   });
 
   readonly todayWorkDuration = computed(() =>
-    formatWorkDuration(this.todayAttendance()?.checkInTime, this.todayAttendance()?.checkOutTime)
+    formatWorkDuration(this.todayAttendance()?.checkInTime, this.todayAttendance()?.checkOutTime),
   );
 
   readonly isAttendanceActionAllowed = computed(() => {
@@ -159,7 +347,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       !this.isLoadingAttendance() &&
       !this.attendanceError() &&
       !this.isCheckedOut() &&
-      !this.isAttendanceBlocked()
+      !this.isAttendanceBlocked() &&
+      this.viewState() !== 'submitting' &&
+      this.viewState() !== 'gettingLocation' &&
+      this.viewState() !== 'loading'
     );
   });
 
@@ -175,24 +366,14 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     return 'checkin';
   });
 
-  readonly todayCheckInTime = computed(() =>
-    formatAttendanceTime(this.todayAttendance()?.checkInTime)
-  );
+  readonly todayCheckInTime = computed(() => formatAttendanceTime(this.todayAttendance()?.checkInTime));
 
-  readonly todayCheckOutTime = computed(() =>
-    formatAttendanceTime(this.todayAttendance()?.checkOutTime)
-  );
+  readonly todayCheckOutTime = computed(() => formatAttendanceTime(this.todayAttendance()?.checkOutTime));
 
   readonly attendanceStatusLabel = computed(() => {
     if (this.isCheckedOut()) return 'خروج ثبت شده';
     if (this.hasActiveCheckIn()) return 'حاضر (ورود ثبت شده)';
     return 'در انتظار ثبت حضور';
-  });
-
-  readonly attendanceStatusSummaryLabel = computed(() => {
-    if (this.isCheckedOut()) return 'خروج ثبت شده';
-    if (this.hasActiveCheckIn()) return 'حاضر در محل کار';
-    return 'ثبت‌نشده';
   });
 
   readonly attendanceSummaryTone = computed<SummaryTone>(() => {
@@ -207,16 +388,36 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     return 'warning';
   });
 
-  readonly attendanceStatusClass = computed(() => {
-    if (this.isCheckedOut()) return 'bg-slate-100 text-slate-800';
-    if (this.hasActiveCheckIn()) return 'bg-emerald-100 text-emerald-800';
-    return 'bg-amber-100 text-amber-800';
-  });
-
   readonly latestLeaveRequest = computed(() => {
     const list = this.recentLeaveRequests();
     return list.length > 0 ? list[0] : null;
   });
+
+  readonly todayRecord = computed<AttendanceRecordDto | null>(() => this.todayAttendance());
+
+  readonly isCheckedIn = computed(() => this.hasActiveCheckIn());
+
+  readonly pendingActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
+
+  readonly nextActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
+
+  readonly lastResultTitle = computed(() => {
+    const action = this.lastResult()?.data?.attendanceAction;
+    return action === 'CheckOut' ? 'خروج شما با موفقیت ثبت شد' : 'ورود شما با موفقیت ثبت شد';
+  });
+
+  private scannedQrToken: string | null = null;
+  pendingPosition: GeolocationPosition | null = null;
+  private currentIdempotencyKey: string | null = null;
+  private pendingAction: 'CheckIn' | 'CheckOut' | null = null;
+  private lastContextRefreshAt = 0;
+
+  private readonly onWindowFocus = (): void => this.handleContextRefresh();
+  private readonly onVisibilityChange = (): void => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      this.handleContextRefresh();
+    }
+  };
 
   ngOnInit(): void {
     if (!this.authService.userDetails()) {
@@ -230,27 +431,649 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.startClock();
     this.loadTodayAttendance();
     this.loadLeaveData();
+    this.loadWorkLocations();
+    this.listenForContextChanges();
   }
 
   ngOnDestroy(): void {
     this.stopCountdown();
     this.stopClock();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.onWindowFocus);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    }
   }
 
   loadTodayAttendance(): void {
-    this.isLoadingAttendance.set(true);
-    this.attendanceError.set(false);
+    this.loadAttendance(true);
+  }
 
-    this.attendanceService.getCurrentAttendance().subscribe({
-      next: (data) => {
-        this.todayAttendance.set(data);
-        this.isLoadingAttendance.set(false);
-        this.setupHourlyLeaveTimer();
+  loadAttendance(showLoading = false): void {
+    if (showLoading) {
+      this.viewState.set('loading');
+      this.isLoadingAttendance.set(true);
+      this.attendanceError.set(false);
+      this.errorMessage.set(null);
+    }
+
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - HISTORY_DAYS);
+
+    this.attendanceService
+      .getCurrentAttendance()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (record) => {
+          this.currentRecord.set(record);
+          this.attendanceError.set(false);
+          if (showLoading) {
+            this.isLoadingAttendance.set(false);
+          }
+          this.setupHourlyLeaveTimer();
+        },
+        error: () => {
+          this.currentRecord.set(null);
+          this.attendanceError.set(true);
+          this.isLoadingAttendance.set(false);
+          if (showLoading) {
+            this.viewState.set('error');
+          }
+        },
+      });
+
+    this.attendanceService
+      .getMyAttendanceHistory({ startDate: this.toApiDate(startDate), endDate: this.toApiDate(endDate) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (records) => {
+          this.history.set(records ?? []);
+          this.finishInitialLoad(showLoading);
+        },
+        error: () => {
+          this.history.set([]);
+          this.finishInitialLoad(showLoading);
+        },
+      });
+  }
+
+  private finishInitialLoad(showLoading: boolean): void {
+    if (!showLoading) {
+      return;
+    }
+    this.isLoadingAttendance.set(false);
+    if (this.attendanceError()) {
+      this.viewState.set('error');
+    } else {
+      this.viewState.set('ready');
+    }
+  }
+
+  private toApiDate(date: Date): string {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  loadWorkLocations(manual = false): void {
+    if (manual) {
+      this.refreshingWorkLocations.set(true);
+    }
+    if (!this.hasWorkLocations()) {
+      this.workLocationState.set('loading');
+    }
+
+    this.attendanceService
+      .getWorkLocations()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (locations) => {
+          this.refreshingWorkLocations.set(false);
+          const list = Array.isArray(locations) ? locations : [];
+          this.workLocations.set(list);
+          this.workLocationState.set(list.length > 0 ? 'loaded' : 'empty');
+
+          const selected = this.selectedWorkLocation();
+          if (selected && !list.some((item) => item.workLocationId === selected.workLocationId)) {
+            this.clearSelection();
+          }
+
+          if (!this.selectedWorkLocation()) {
+            const rememberedId = this.readRememberedWorkLocationId();
+            const remembered = rememberedId ? list.find((item) => item.workLocationId === rememberedId) : null;
+            if (remembered) {
+              this.selectedWorkLocation.set(remembered);
+            } else if (list.length === 1) {
+              this.selectedWorkLocation.set(list[0]);
+              this.persistWorkLocationId(list[0].workLocationId);
+            }
+          }
+        },
+        error: () => {
+          this.refreshingWorkLocations.set(false);
+          if (!this.hasWorkLocations()) {
+            this.workLocations.set([]);
+            this.workLocationState.set('failed');
+          }
+        },
+      });
+  }
+
+  onWorkLocationSelect(workLocationId: string): void {
+    if (!this.canSelectLocation()) {
+      return;
+    }
+
+    const location = this.workLocations().find((item) => item.workLocationId === workLocationId);
+    if (!location) {
+      return;
+    }
+
+    const changed = this.selectedWorkLocation()?.workLocationId !== location.workLocationId;
+    this.selectedWorkLocation.set(location);
+    this.persistWorkLocationId(location.workLocationId);
+
+    if (changed) {
+      this.resetVerification();
+      this.errorMessage.set(null);
+      this.lastResult.set(null);
+      if (this.viewState() !== 'ready') {
+        this.viewState.set('ready');
+      }
+    }
+  }
+
+  isSelected(workLocationId: string): boolean {
+    return this.selectedWorkLocation()?.workLocationId === workLocationId;
+  }
+
+  private clearSelection(): void {
+    if (!this.selectedWorkLocation()) {
+      return;
+    }
+    this.selectedWorkLocation.set(null);
+    this.resetVerification();
+    this.persistWorkLocationId(null);
+  }
+
+  locationAddress(location: AttendanceWorkLocationDto): string {
+    const address = location.address?.trim();
+    if (address) {
+      return address;
+    }
+    return `${location.latitude}, ${location.longitude}`;
+  }
+
+  locationModeLabel(location: AttendanceWorkLocationDto): string {
+    return getVerificationModeLabel(location.attendanceVerificationMode);
+  }
+
+  onAttendanceButtonClick(): void {
+    this.onStartScan();
+  }
+
+  onStartScan(): void {
+    if (this.viewState() === 'submitting' || this.viewState() === 'loading' || this.viewState() === 'gettingLocation') {
+      return;
+    }
+    if (!this.selectedWorkLocation()) {
+      // If exactly one location becomes available now, select it automatically.
+      if (this.workLocations().length === 1) {
+        this.onWorkLocationSelect(this.workLocations()[0].workLocationId);
+      } else {
+        this.errorMessage.set('یک محل کار انتخاب کنید و دوباره تلاش کنید.');
+        this.canRetry.set(false);
+        this.viewState.set('error');
+        return;
+      }
+    }
+
+    if (!this.selectedWorkLocation()) {
+      this.errorMessage.set('یک محل کار انتخاب کنید و دوباره تلاش کنید.');
+      this.canRetry.set(false);
+      this.viewState.set('error');
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.lastResult.set(null);
+
+    this.scannedQrToken = null;
+    this.qrScanned.set(false);
+    this.qrPhase.set('idle');
+    this.acquireLocation();
+  }
+
+  onQrScanned(qrToken: string): void {
+    if (!this.requiresQrCode()) {
+      return;
+    }
+    if (!this.gpsVerified() || !this.pendingPosition) {
+      return;
+    }
+    if (this.viewState() !== 'scanner') {
+      return;
+    }
+
+    const token = qrToken?.trim();
+    if (!token) {
+      return;
+    }
+
+    this.scannedQrToken = token;
+    this.qrScanned.set(true);
+    this.qrPhase.set('scanned');
+    // Submit immediately after a successful scan for a direct flow.
+    this.submitAttendance(this.pendingPosition);
+  }
+
+  onScannerError(msg: string): void {
+    this.qrPhase.set('error');
+    this.errorMessage.set(msg);
+    this.canRetry.set(true);
+    this.viewState.set('error');
+  }
+
+  onScannerCancel(): void {
+    this.qrScanned.set(false);
+    this.qrPhase.set('idle');
+    this.scannedQrToken = null;
+    this.errorMessage.set(null);
+    this.viewState.set('ready');
+  }
+
+  onConfirmAttendance(): void {
+    if (!this.pendingPosition) {
+      return;
+    }
+    this.submitAttendance(this.pendingPosition);
+  }
+
+  onConfirm(): void {
+    this.onConfirmAttendance();
+  }
+  confirmAttendance(): void {
+    this.onConfirmAttendance();
+  }
+  onConfirmScan(): void {
+    this.onConfirmAttendance();
+  }
+
+  onCancelConfirmation(): void {
+    this.resetVerification();
+    this.errorMessage.set(null);
+    this.lastResult.set(null);
+    this.viewState.set('ready');
+  }
+
+  cancelConfirmation(): void {
+    this.onCancelConfirmation();
+  }
+  onCancelConfirm(): void {
+    this.onCancelConfirmation();
+  }
+
+  private resetVerification(): void {
+    this.scannedQrToken = null;
+    this.pendingPosition = null;
+    this.pendingAction = null;
+    this.currentIdempotencyKey = null;
+    this.gpsVerified.set(false);
+    this.gpsAccuracyInMeters.set(null);
+    this.gpsOutsideRadius.set(false);
+    this.qrScanned.set(false);
+    this.gpsPhase.set('idle');
+    this.qrPhase.set('idle');
+
+    const state = this.viewState();
+    if (state === 'scanner' || state === 'confirming' || state === 'gettingLocation') {
+      this.viewState.set('ready');
+    }
+  }
+
+  private acquireLocation(): void {
+    this.viewState.set('gettingLocation');
+    this.gpsVerified.set(false);
+    this.gpsAccuracyInMeters.set(null);
+    this.gpsOutsideRadius.set(false);
+    this.gpsPhase.set('requesting');
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      this.gpsPhase.set('unavailable');
+      this.errorMessage.set('قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.');
+      this.canRetry.set(true);
+      this.viewState.set('error');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const validation = validateGeolocationReading(position);
+        if (!validation.valid) {
+          this.gpsPhase.set('invalid');
+          this.errorMessage.set(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
+          this.canRetry.set(true);
+          this.viewState.set('error');
+          return;
+        }
+
+        this.pendingPosition = position;
+        this.pendingAction = this.isCheckedIn() ? 'CheckOut' : 'CheckIn';
+        this.gpsVerified.set(true);
+        this.gpsPhase.set('verified');
+        this.gpsAccuracyInMeters.set(Math.round(position.coords.accuracy * 10) / 10);
+
+        if (this.requiresQrCode()) {
+          this.currentIdempotencyKey = createIdempotencyKey();
+          this.qrPhase.set('scanning');
+          this.viewState.set('scanner');
+          return;
+        }
+
+        // GPS-only locations submit automatically after a valid reading.
+        this.currentIdempotencyKey = createIdempotencyKey();
+        this.submitAttendance(position);
       },
-      error: (err) => {
-        console.error('Failed to load today attendance:', err);
-        this.attendanceError.set(true);
-        this.isLoadingAttendance.set(false);
+      (error) => {
+        let msg = 'دسترسی به موقعیت مکانی فعال نیست. برای ثبت حضور، دسترسی موقعیت مکانی را فعال کنید.';
+
+        if (error.code === error.TIMEOUT) {
+          this.gpsPhase.set('timeout');
+          msg = 'زمان دریافت موقعیت مکانی به پایان رسید. لطفاً دوباره تلاش کنید.';
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          this.gpsPhase.set('unavailable');
+          msg = 'موقعیت مکانی شما یافت نشد. لطفاً GPS گوشی خود را روشن کنید.';
+        } else {
+          this.gpsPhase.set('denied');
+        }
+
+        this.errorMessage.set(msg);
+        this.canRetry.set(true);
+        this.viewState.set('error');
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      },
+    );
+  }
+
+  private workLocationIdForAction(action: 'CheckIn' | 'CheckOut'): string | null {
+    if (action === 'CheckOut') {
+      const openLocationId = this.currentRecord()?.workLocationId;
+      if (openLocationId) {
+        return openLocationId;
+      }
+    }
+    return this.selectedWorkLocation()?.workLocationId ?? null;
+  }
+
+  private submitAttendance(position: GeolocationPosition): void {
+    if (this.viewState() === 'submitting') {
+      return;
+    }
+
+    const action: 'CheckIn' | 'CheckOut' =
+      this.pendingAction ?? (this.isCheckedIn() ? 'CheckOut' : 'CheckIn');
+    const workLocationId = this.workLocationIdForAction(action);
+
+    if (!workLocationId) {
+      this.errorMessage.set('یک محل کار انتخاب کنید و دوباره تلاش کنید.');
+      this.canRetry.set(false);
+      this.viewState.set('error');
+      return;
+    }
+
+    if (this.requiresQrCode() && !this.scannedQrToken) {
+      this.errorMessage.set('برای این محل کار، اسکن کد QR الزامی است.');
+      this.canRetry.set(false);
+      this.viewState.set('error');
+      return;
+    }
+
+    const validation = validateGeolocationReading(position);
+    if (!validation.valid) {
+      this.pendingPosition = null;
+      this.gpsPhase.set('invalid');
+      this.errorMessage.set(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
+      this.canRetry.set(true);
+      this.viewState.set('error');
+      return;
+    }
+
+    this.pendingPosition = position;
+    this.gpsOutsideRadius.set(false);
+    this.viewState.set('submitting');
+
+    const accuracy = Number(position.coords.accuracy);
+    if (!Number.isFinite(accuracy) || accuracy < 0) {
+      this.pendingPosition = null;
+      this.gpsPhase.set('invalid');
+      this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
+      this.canRetry.set(true);
+      this.viewState.set('error');
+      return;
+    }
+
+    const request: ScanAttendanceRequestDto = {
+      workLocationId,
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+      gpsAccuracyInMeters: Math.round(accuracy * 10) / 10,
+      locationTimestampUtc: toUtcIsoTimestamp(position.timestamp),
+      attendanceAction: action,
+      idempotencyKey: this.currentIdempotencyKey ?? createIdempotencyKey(),
+    };
+
+    if (this.requiresQrCode() && this.scannedQrToken) {
+      request.qrCodeToken = this.scannedQrToken;
+    }
+
+    if (!this.currentIdempotencyKey) {
+      this.currentIdempotencyKey = request.idempotencyKey ?? null;
+    }
+
+    this.attendanceService
+      .scanAttendance(request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          if (!response?.success) {
+            this.handleFailure(response?.code ?? null, response?.message ?? null);
+            this.loadAttendance();
+            return;
+          }
+
+          this.lastResult.set(response);
+          this.scannedQrToken = null;
+          this.pendingPosition = null;
+          this.pendingAction = null;
+          this.currentIdempotencyKey = null;
+          this.gpsVerified.set(false);
+          this.gpsAccuracyInMeters.set(null);
+          this.gpsOutsideRadius.set(false);
+          this.qrScanned.set(false);
+          this.gpsPhase.set('idle');
+          this.qrPhase.set('idle');
+          this.canRetry.set(false);
+          this.viewState.set('success');
+          this.loadAttendance();
+          // Persist the selected location after a successful operation.
+          const selected = this.selectedWorkLocation();
+          if (selected) {
+            this.persistWorkLocationId(selected.workLocationId);
+          }
+        },
+        error: (error) => {
+          this.handleFailure(getAttendanceErrorCode(error), resolveAttendanceErrorMessage(error));
+          this.loadAttendance();
+        },
+      });
+  }
+
+  private handleFailure(code: string | null, fallbackMessage: string | null): void {
+    this.errorMessage.set(
+      getAttendanceErrorMessage(code) ??
+        fallbackMessage ??
+        'ثبت تردد انجام نشد. لطفاً دوباره تلاش کنید.',
+    );
+
+    switch (code) {
+      case 'OUTSIDE_ALLOWED_RADIUS':
+        this.gpsVerified.set(false);
+        this.gpsOutsideRadius.set(true);
+        this.gpsPhase.set('outside');
+        break;
+      case 'LOCATION_ACCURACY_INSUFFICIENT':
+        this.gpsVerified.set(false);
+        this.gpsPhase.set('lowAccuracy');
+        break;
+      case 'LOCATION_UNAVAILABLE':
+      case 'LOCATION_DATA_EXPIRED':
+        this.gpsVerified.set(false);
+        this.gpsPhase.set('unavailable');
+        break;
+      case 'LOCATION_COORDINATES_INVALID':
+      case 'LOCATION_TIMESTAMP_INVALID':
+        this.gpsVerified.set(false);
+        this.gpsPhase.set('invalid');
+        break;
+      case 'QR_CODE_REQUIRED':
+      case 'QR_CODE_INVALID':
+      case 'QR_CODE_EXPIRED':
+      case 'QR_CODE_DISABLED':
+      case 'QR_LOCATION_MISMATCH':
+      case 'QR_CODE_NOT_ALLOWED':
+        this.scannedQrToken = null;
+        this.qrScanned.set(false);
+        this.qrPhase.set('error');
+        break;
+      case 'IDEMPOTENCY_KEY_REUSED':
+        this.currentIdempotencyKey = null;
+        break;
+      default:
+        break;
+    }
+
+    if (reloadsWorkLocationsOnError(code)) {
+      this.clearSelection();
+      this.loadWorkLocations();
+    }
+
+    this.canRetry.set(isRetryableAttendanceError(code));
+    this.viewState.set('error');
+  }
+
+  onRetry(): void {
+    this.errorMessage.set(null);
+    const reusableKey = this.currentIdempotencyKey;
+
+    if (
+      this.pendingPosition &&
+      this.requiresQrCode() &&
+      !this.scannedQrToken &&
+      this.gpsVerified()
+    ) {
+      this.qrPhase.set('scanning');
+      this.viewState.set('scanner');
+      return;
+    }
+
+    this.resetVerification();
+    this.currentIdempotencyKey = reusableKey;
+    this.viewState.set('ready');
+    this.loadAttendance();
+    this.onStartScan();
+  }
+
+  onViewTodayStatus(): void {
+    this.errorMessage.set(null);
+    this.lastResult.set(null);
+    this.canRetry.set(false);
+    this.viewState.set('ready');
+    this.loadAttendance();
+  }
+
+  onRefreshHistory(): void {
+    this.loadAttendance();
+  }
+
+  onRefreshAll(): void {
+    this.now.set(new Date());
+    this.loadAttendance();
+    this.loadWorkLocations(true);
+  }
+
+  private handleContextRefresh(): void {
+    if (this.viewState() === 'submitting' || this.viewState() === 'gettingLocation') {
+      return;
+    }
+    const now = Date.now();
+    if (now - this.lastContextRefreshAt < CONTEXT_REFRESH_THROTTLE_MS) {
+      return;
+    }
+    this.lastContextRefreshAt = now;
+    this.loadWorkLocations();
+    this.loadAttendance();
+  }
+
+  private listenForContextChanges(): void {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+    window.addEventListener('focus', this.onWindowFocus);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('focus', this.onWindowFocus);
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    });
+  }
+
+  private startClock(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const timer = window.setInterval(() => this.now.set(new Date()), 30000);
+    (timer as unknown as { unref?: () => void }).unref?.();
+    this.clockInterval = timer;
+    this.destroyRef.onDestroy(() => {
+      if (this.clockInterval) {
+        clearInterval(this.clockInterval);
+        this.clockInterval = null;
+      }
+    });
+  }
+
+  private stopClock(): void {
+    if (this.clockInterval) {
+      clearInterval(this.clockInterval);
+      this.clockInterval = null;
+    }
+  }
+
+  loadLeaveData(): void {
+    this.isLoadingLeaves.set(true);
+
+    this.leaveRequestService.getLeaveRequests().subscribe({
+      next: (requests) => {
+        const list = requests || [];
+        this.recentLeaveRequests.set(list);
+        this.setupHourlyLeaveTimer();
+
+        const pending = list.filter((r) => r.status === 'pending').length;
+        const approved = list.filter((r) => r.status === 'approved').length;
+        const rejected = list.filter((r) => r.status === 'rejected').length;
+        this.leaveSummary.set({
+          pendingCount: pending,
+          approvedCount: approved,
+          rejectedCount: rejected,
+        });
+
+        this.isLoadingLeaves.set(false);
+      },
+      error: () => {
+        this.isLoadingLeaves.set(false);
       },
     });
   }
@@ -299,51 +1122,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  private startClock(): void {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    const timer = window.setInterval(() => this.now.set(new Date()), 30000);
-    (timer as unknown as { unref?: () => void }).unref?.();
-    this.clockInterval = timer;
-  }
-
-  private stopClock(): void {
-    if (this.clockInterval) {
-      clearInterval(this.clockInterval);
-      this.clockInterval = null;
-    }
-  }
-
-  loadLeaveData(): void {
-    this.isLoadingLeaves.set(true);
-
-    this.leaveRequestService.getLeaveRequests().subscribe({
-      next: (requests) => {
-        const list = requests || [];
-        this.recentLeaveRequests.set(list);
-        // The active leave is derived from these requests, so the hourly-leave
-        // countdown can only be evaluated once they arrive.
-        this.setupHourlyLeaveTimer();
-
-        const pending = list.filter((r) => r.status === 'pending').length;
-        const approved = list.filter((r) => r.status === 'approved').length;
-        const rejected = list.filter((r) => r.status === 'rejected').length;
-        this.leaveSummary.set({
-          pendingCount: pending,
-          approvedCount: approved,
-          rejectedCount: rejected,
-        });
-
-        this.isLoadingLeaves.set(false);
-      },
-      error: (err) => {
-        console.error('Failed to load leave requests:', err);
-        this.isLoadingLeaves.set(false);
-      },
-    });
-  }
-
   getLeaveStatusLabel(status: string): string {
     switch (status) {
       case 'pending':
@@ -387,4 +1165,58 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         return 'bg-slate-100 text-slate-700';
     }
   }
+
+  private workLocationStorageKey(): string | null {
+    const details = this.authService.userDetails();
+    const user = this.authService.currentUser();
+    const employeeId = details?.id ?? user?.id;
+    if (!employeeId) {
+      return null;
+    }
+    const centerId = details?.organizationId ?? 'default';
+    return `aria_hr_selected_work_location_${employeeId}_${centerId}`;
+  }
+
+  private readRememberedWorkLocationId(): string | null {
+    if (typeof localStorage === 'undefined') {
+      return null;
+    }
+    const key = this.workLocationStorageKey();
+    if (!key) {
+      return null;
+    }
+    return localStorage.getItem(key);
+  }
+
+  private persistWorkLocationId(id: string | null): void {
+    if (typeof localStorage === 'undefined') {
+      return;
+    }
+    const key = this.workLocationStorageKey();
+    if (!key) {
+      return;
+    }
+    if (id) {
+      localStorage.setItem(key, id);
+    } else {
+      localStorage.removeItem(key);
+    }
+  }
+}
+
+function getVerificationModeLabel(mode: unknown): string {
+  if (mode === 'GPS_ONLY') {
+    return 'فقط موقعیت مکانی (GPS)';
+  }
+  if (mode === 'QR_CODE_AND_GPS') {
+    return 'موقعیت مکانی و اسکن کد QR';
+  }
+  return 'نامشخص';
+}
+
+function createIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
