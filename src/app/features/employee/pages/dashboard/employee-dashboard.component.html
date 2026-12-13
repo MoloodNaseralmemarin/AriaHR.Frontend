@@ -48,57 +48,49 @@
               class="attendance-circle"
               [attr.aria-label]="attendanceCircleLabel()"
             >
-              <span class="attendance-glow" aria-hidden="true"></span>
-              <span class="attendance-ring attendance-ring--1" aria-hidden="true"></span>
-              <span class="attendance-ring attendance-ring--2" aria-hidden="true"></span>
-              <span class="attendance-ring attendance-ring--3" aria-hidden="true"></span>
-              <span class="attendance-rotate" aria-hidden="true"></span>
-              @if (viewState() === 'gettingLocation' || viewState() === 'submitting') {
-                <span class="attendance-wave attendance-wave--1" aria-hidden="true"></span>
-                <span class="attendance-wave attendance-wave--2" aria-hidden="true"></span>
-              }
               <span class="attendance-core">
                 @if (viewState() === 'gettingLocation' || viewState() === 'submitting') {
-                  <svg class="h-9 w-9 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <svg class="h-8 w-8 animate-spin" viewBox="0 0 24 24" fill="none">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                   </svg>
-                  <span class="attendance-location-icon" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
-                  </span>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
                 } @else if (viewState() === 'scanner') {
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="7" height="7" />
                     <rect x="14" y="3" width="7" height="7" />
                     <rect x="3" y="14" width="7" height="7" />
                     <rect x="14" y="14" width="7" height="7" />
                   </svg>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
                 } @else if (isCheckedOut()) {
-                  <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
-                } @else if (viewState() === 'success' && lastResult()?.data?.attendanceAction === 'CheckIn') {
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="7" width="20" height="14" rx="2" />
-                    <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
-                  </svg>
-                } @else if (hasActiveCheckIn()) {
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <span class="attendance-timer-inside">
+                    <span class="attendance-timer-value">{{ liveWorkDuration() | persianDigits }}</span>
+                    <span class="attendance-timer-caption">مدت حضور امروز</span>
+                  </span>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
+                } @else if (hasActiveCheckIn() || (viewState() === 'success' && lastResult()?.data?.attendanceAction === 'CheckIn')) {
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                     <polyline points="16 17 21 12 16 7" />
                     <line x1="21" y1="12" x2="9" y2="12" />
                   </svg>
+                  <span class="attendance-timer-inside">
+                    <span class="attendance-timer-value">{{ liveWorkDuration() | persianDigits }}</span>
+                    <span class="attendance-timer-caption">مدت حضور امروز</span>
+                  </span>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
                 } @else {
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
                     <polyline points="10 17 5 12 10 7" />
                     <line x1="5" y1="12" x2="17" y2="12" />
                   </svg>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
                 }
-                <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
               </span>
             </button>
           </div>
@@ -119,13 +111,6 @@
             }
           </span>
 
-          @if (hasActiveCheckIn() || isCheckedOut()) {
-            <div class="attendance-timer-card">
-              <span class="attendance-timer-label">مدت حضور امروز</span>
-              <span dir="ltr" class="attendance-timer-value">{{ liveWorkDuration() | persianDigits }}</span>
-              <span class="attendance-timer-unit">ساعت و دقیقه و ثانیه</span>
-            </div>
-          }
         </div>
 
         <!-- Attendance information -->

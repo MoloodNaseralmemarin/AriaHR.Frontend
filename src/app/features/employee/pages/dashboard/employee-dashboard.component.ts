@@ -361,7 +361,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   readonly attendanceButtonLabel = computed(() => {
     if (this.isCheckedOut()) return 'خروج شما ثبت شد';
     if (this.hasActiveCheckIn()) return 'ثبت خروج';
-    return 'ثبت ورود';
+    return 'ثبت حضور';
   });
 
   readonly attendanceCircleLabel = computed(() => {
@@ -369,21 +369,20 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     if (this.viewState() === 'submitting') return 'در حال ثبت تردد...';
     if (this.viewState() === 'scanner') return 'در انتظار اسکن QR محل کار';
     if (this.isCheckedOut()) return 'خروج شما ثبت شد';
-    if (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn') {
-      return 'حاضر هستید';
+    if (this.hasActiveCheckIn() || (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn')) {
+      return 'ثبت خروج';
     }
-    if (this.hasActiveCheckIn()) return 'ثبت خروج';
-    return 'ثبت ورود';
+    return 'ثبت حضور';
   });
 
   readonly circleStateClass = computed(() => {
-    if (this.viewState() === 'gettingLocation' || this.viewState() === 'submitting') return 'state-gps';
+    const isCheckout = this.hasActiveCheckIn() || (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn');
+    if (this.viewState() === 'gettingLocation' || this.viewState() === 'submitting') {
+      return isCheckout ? 'state-gps state-checkout' : 'state-gps state-checkin';
+    }
     if (this.viewState() === 'scanner') return 'state-qr';
     if (this.isCheckedOut()) return 'state-completed';
-    if (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn') {
-      return 'state-present';
-    }
-    if (this.hasActiveCheckIn()) return 'state-checkout';
+    if (isCheckout) return 'state-checkout';
     if (!this.isAttendanceActionAllowed()) return 'state-disabled';
     return 'state-checkin';
   });
@@ -425,9 +424,9 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   readonly isCheckedIn = computed(() => this.hasActiveCheckIn());
 
-  readonly pendingActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
+  readonly pendingActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت حضور'));
 
-  readonly nextActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
+  readonly nextActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت حضور'));
 
   readonly lastResultTitle = computed(() => {
     const action = this.lastResult()?.data?.attendanceAction;
