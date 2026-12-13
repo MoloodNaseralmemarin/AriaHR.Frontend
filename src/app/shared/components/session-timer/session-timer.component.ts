@@ -10,7 +10,7 @@ import { SessionTimerService } from '../../../core/services/session-timer.servic
   template: `
     @if (authService.isAuthenticated() && timer.isVisible()) {
       <div
-        class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur transition-colors"
+        class="flex items-center gap-2 text-sm font-bold transition-colors drop-shadow"
         [class]="stateClasses()"
         role="timer"
         aria-live="polite"
@@ -32,13 +32,13 @@ export class SessionTimerComponent {
   stateClasses(): string {
     switch (this.timer.state()) {
       case 'warning':
-        return 'border-amber-200 bg-amber-50 text-amber-700';
+        return 'text-amber-800';
       case 'critical':
-        return 'border-rose-200 bg-rose-50 text-rose-700 animate-pulse';
+        return 'text-rose-800 animate-pulse';
       case 'expired':
-        return 'border-rose-300 bg-rose-100 text-rose-800';
+        return 'text-rose-900';
       default:
-        return 'border-blue-200 bg-blue-50 text-blue-700';
+        return 'text-blue-800';
     }
   }
 }
