@@ -355,9 +355,32 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   });
 
   readonly attendanceButtonLabel = computed(() => {
-    if (this.isCheckedOut()) return 'ثبت شده';
-    if (this.hasActiveCheckIn()) return 'خروج';
-    return 'ورود';
+    if (this.isCheckedOut()) return 'خروج شما ثبت شد';
+    if (this.hasActiveCheckIn()) return 'ثبت خروج';
+    return 'ثبت حضور';
+  });
+
+  readonly attendanceCircleLabel = computed(() => {
+    if (this.viewState() === 'gettingLocation') return 'در حال بررسی موقعیت مکانی...';
+    if (this.viewState() === 'submitting') return 'در حال ثبت تردد...';
+    if (this.viewState() === 'scanner') return 'در انتظار اسکن QR محل کار';
+    if (this.isCheckedOut()) return 'خروج شما ثبت شد';
+    if (this.hasActiveCheckIn() || (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn')) {
+      return 'ثبت خروج';
+    }
+    return 'ثبت حضور';
+  });
+
+  readonly circleStateClass = computed(() => {
+    const isCheckout = this.hasActiveCheckIn() || (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn');
+    if (this.viewState() === 'gettingLocation' || this.viewState() === 'submitting') {
+      return isCheckout ? 'state-gps state-checkout' : 'state-gps state-checkin';
+    }
+    if (this.viewState() === 'scanner') return 'state-qr';
+    if (this.isCheckedOut()) return 'state-completed';
+    if (isCheckout) return 'state-checkout';
+    if (!this.isAttendanceActionAllowed()) return 'state-disabled';
+    return 'state-checkin';
   });
 
   readonly attendanceButtonState = computed<'checkin' | 'checkout' | 'completed'>(() => {
@@ -397,9 +420,9 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   readonly isCheckedIn = computed(() => this.hasActiveCheckIn());
 
-  readonly pendingActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
+  readonly pendingActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت حضور'));
 
-  readonly nextActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
+  readonly nextActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت حضور'));
 
   readonly lastResultTitle = computed(() => {
     const action = this.lastResult()?.data?.attendanceAction;

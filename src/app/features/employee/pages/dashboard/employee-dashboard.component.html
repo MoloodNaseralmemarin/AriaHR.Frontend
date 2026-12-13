@@ -49,63 +49,49 @@
               [ngClass]="attendanceButtonState() === 'checkout' ? 'bg-orange-500 shadow-orange-200 hover:bg-orange-600' : 'bg-emerald-500 shadow-emerald-200 hover:bg-emerald-600'"
               [attr.aria-label]="attendanceButtonLabel()"
             >
-              @if (attendanceButtonState() === 'checkin' && viewState() === 'ready') {
-                <span class="pointer-events-none absolute inset-0 rounded-full bg-emerald-400 opacity-30 animate-ping motion-reduce:animate-none"></span>
-              }
-              @if (viewState() === 'gettingLocation' || viewState() === 'submitting') {
-                <svg class="h-7 w-7 animate-spin" viewBox="0 0 24 24" fill="none">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                </svg>
-              } @else {
-                <span class="relative flex flex-col items-center gap-1">
-                  @if (attendanceButtonState() === 'checkout') {
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                      <polyline points="16 17 21 12 16 7" />
-                      <line x1="21" y1="12" x2="9" y2="12" />
-                    </svg>
-                  } @else if (attendanceButtonState() === 'completed') {
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  } @else {
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-                      <polyline points="10 17 5 12 10 7" />
-                      <line x1="5" y1="12" x2="17" y2="12" />
-                    </svg>
-                  }
-                  <span class="text-sm font-bold leading-none">{{ attendanceButtonLabel() }}</span>
-                </span>
-              }
-            </button>
-          } @else {
-            <button
-              type="button"
-              disabled
-              class="relative flex h-24 w-24 items-center justify-center rounded-full text-white shadow-lg sm:h-28 sm:w-28"
-              [ngClass]="
-                attendanceButtonState() === 'completed'
-                  ? 'bg-slate-400'
-                  : attendanceButtonState() === 'checkout'
-                    ? 'bg-orange-300'
-                    : 'bg-emerald-300'
-              "
-              [attr.aria-label]="attendanceButtonLabel()"
-            >
-              <span class="relative flex flex-col items-center gap-1">
-                @if (attendanceButtonState() === 'completed') {
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <span class="attendance-core">
+                @if (viewState() === 'gettingLocation' || viewState() === 'submitting') {
+                  <svg class="h-8 w-8 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                  </svg>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
+                } @else if (viewState() === 'scanner') {
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7" />
+                    <rect x="14" y="3" width="7" height="7" />
+                    <rect x="3" y="14" width="7" height="7" />
+                    <rect x="14" y="14" width="7" height="7" />
+                  </svg>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
+                } @else if (isCheckedOut()) {
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
-                } @else {
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 3" />
+                  <span class="attendance-timer-inside">
+                    <span class="attendance-timer-value">{{ liveWorkDuration() | persianDigits }}</span>
+                    <span class="attendance-timer-caption">مدت حضور امروز</span>
+                  </span>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
+                } @else if (hasActiveCheckIn() || (viewState() === 'success' && lastResult()?.data?.attendanceAction === 'CheckIn')) {
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
                   </svg>
+                  <span class="attendance-timer-inside">
+                    <span class="attendance-timer-value">{{ liveWorkDuration() | persianDigits }}</span>
+                    <span class="attendance-timer-caption">مدت حضور امروز</span>
+                  </span>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
+                } @else {
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                    <polyline points="10 17 5 12 10 7" />
+                    <line x1="5" y1="12" x2="17" y2="12" />
+                  </svg>
+                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
                 }
-                <span class="text-sm font-bold leading-none">{{ attendanceButtonLabel() }}</span>
               </span>
             </button>
           }
@@ -123,6 +109,7 @@
               برای ثبت تردد کلیک کنید
             }
           </span>
+
         </div>
 
         <!-- Attendance information -->
