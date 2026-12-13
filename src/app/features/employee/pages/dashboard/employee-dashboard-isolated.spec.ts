@@ -237,4 +237,109 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
     expect(component.remainingCountdown()).not.toBeNull();
     component.ngOnDestroy();
   });
+
+  it('should keep the live timer at zero without a confirmed check-in', () => {
+    mockAttendanceService.getCurrentAttendance.mockReturnValue(of(null));
+
+    const component = createComponent();
+    component.ngOnInit();
+
+    expect(component.liveWorkDuration()).toBe('00:00:00');
+  });
+
+  it('should calculate the live timer from the backend check-in time', () => {
+    const checkInTime = new Date(Date.now() - 125000).toISOString();
+    mockAttendanceService.getCurrentAttendance.mockReturnValue(
+      of({ ...openRecord, checkInTime, checkOutTime: null })
+    );
+
+    const component = createComponent();
+    component.ngOnInit();
+
+    expect(component.liveWorkDuration()).toMatch(/^00:02:/);
+  });
+
+  it('should restore the elapsed time after a refresh instead of resetting it', () => {
+    const checkInTime = new Date(Date.now() - 180000).toISOString();
+    const record = { ...openRecord, checkInTime, checkOutTime: null };
+    mockAttendanceService.getCurrentAttendance.mockReturnValue(of(record));
+
+    const component = createComponent();
+    component.ngOnInit();
+    const beforeRefresh = component.liveWorkDuration();
+
+    mockAttendanceService.getCurrentAttendance.mockReturnValue(of(record));
+    component.loadTodayAttendance();
+
+    expect(component.liveWorkDuration()).not.toBe('00:00:00');
+    expect(component.liveWorkDuration()).toMatch(/^00:03:/);
+  });
+
+  it('should stop the live timer and show the final duration after check-out', () => {
+    const checkInTime = new Date('2026-01-01T08:00:00.000Z').toISOString();
+    const checkOutTime = new Date('2026-01-01T09:15:30.000Z').toISOString();
+    mockAttendanceService.getCurrentAttendance.mockReturnValue(
+      of({ ...openRecord, checkInTime, checkOutTime })
+    );
+
+    const component = createComponent();
+    component.ngOnInit();
+
+    expect(component.liveWorkDuration()).toBe('01:15:30');
+    component.ngOnDestroy();
+  });
+
+  it('should start the live timer only after a backend-confirmed check-in', () => {
+    const checkInTime = new Date(Date.now() - 125000).toISOString();
+    const location = {
+      workLocationId: 'loc-1',
+      name: 'HQ',
+      address: 'Main St',
+      latitude: 1,
+      longitude: 1,
+      allowedRadiusInMeters: 100,
+      attendanceVerificationMode: 'GPS_ONLY',
+      gpsRequired: true,
+      qrCodeRequired: false,
+      qrCodeEnabled: false,
+      qrRotationIntervalMinutes: 5,
+    };
+
+    mockAttendanceService.getCurrentAttendance
+      .mockReturnValueOnce(of(null))
+      .mockReturnValue(of({ ...openRecord, checkInTime, checkOutTime: null }));
+    mockAttendanceService.getWorkLocations.mockReturnValue(of([location]));
+    mockAttendanceService.scanAttendance.mockReturnValue(
+      of({ success: true, code: 'OK', message: 'ok', data: { attendanceAction: 'CheckIn' } })
+    );
+
+    const originalNavigator = (global as any).navigator;
+    Object.defineProperty(global, 'navigator', {
+      value: {
+        geolocation: {
+          getCurrentPosition: (success: (position: any) => void) =>
+            success({ coords: { latitude: 1, longitude: 1, accuracy: 5 }, timestamp: Date.now() }),
+        },
+      },
+      writable: true,
+      configurable: true,
+    });
+
+    try {
+      const component = createComponent();
+      component.ngOnInit();
+      expect(component.liveWorkDuration()).toBe('00:00:00');
+
+      component.onAttendanceButtonClick();
+
+      expect(component.liveWorkDuration()).toMatch(/^00:02:/);
+      component.ngOnDestroy();
+    } finally {
+      Object.defineProperty(global, 'navigator', {
+        value: originalNavigator,
+        writable: true,
+        configurable: true,
+      });
+    }
+  });
 });
