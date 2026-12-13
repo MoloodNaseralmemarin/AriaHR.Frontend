@@ -104,10 +104,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   readonly now = signal(new Date());
   private clockInterval: number | null = null;
 
-  // Live work-duration timer (authoritative source: currentRecord check-in time).
-  readonly liveWorkDuration = signal<string>('00:00:00');
-  private workTimerInterval: number | null = null;
-
   readonly isLoadingUser = signal<boolean>(!this.authService.userDetails() && !this.authService.currentUser());
 
   // Attendance state, shared with the attendance page workflow.
@@ -439,20 +435,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   private pendingAction: 'CheckIn' | 'CheckOut' | null = null;
   private lastContextRefreshAt = 0;
 
-  private syncWorkTimer(): void {
-    const record = this.currentRecord();
-    if (record?.checkInTime && !record.checkOutTime) {
-      this.startWorkTimer();
-    } else {
-      this.stopWorkTimer();
-      if (record?.checkInTime && record.checkOutTime) {
-        this.updateWorkTimer();
-      } else {
-        this.liveWorkDuration.set('00:00:00');
-      }
-    }
-  }
-
   private readonly onWindowFocus = (): void => this.handleContextRefresh();
   private readonly onVisibilityChange = (): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
@@ -478,7 +460,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopCountdown();
-    this.stopWorkTimer();
     this.stopClock();
     if (typeof window !== 'undefined') {
       window.removeEventListener('focus', this.onWindowFocus);
@@ -515,7 +496,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
             this.isLoadingAttendance.set(false);
           }
           this.setupHourlyLeaveTimer();
-          this.syncWorkTimer();
         },
         error: () => {
           this.currentRecord.set(null);
@@ -524,7 +504,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           if (showLoading) {
             this.viewState.set('error');
           }
-          this.syncWorkTimer();
         },
       });
 
@@ -1164,59 +1143,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       clearInterval(this.countdownInterval);
       this.countdownInterval = null;
     }
-  }
-
-  private startWorkTimer(): void {
-    if (this.workTimerInterval !== null) {
-      return;
-    }
-    this.updateWorkTimer();
-    if (typeof window === 'undefined') {
-      return;
-    }
-    const timer = window.setInterval(() => this.updateWorkTimer(), 1000);
-    (timer as unknown as { unref?: () => void }).unref?.();
-    this.workTimerInterval = timer;
-    this.destroyRef.onDestroy(() => {
-      if (this.workTimerInterval) {
-        clearInterval(this.workTimerInterval);
-        this.workTimerInterval = null;
-      }
-    });
-  }
-
-  private stopWorkTimer(): void {
-    if (this.workTimerInterval !== null) {
-      clearInterval(this.workTimerInterval);
-      this.workTimerInterval = null;
-    }
-  }
-
-  private updateWorkTimer(): void {
-    const record = this.currentRecord();
-    if (!record?.checkInTime) {
-      this.liveWorkDuration.set('00:00:00');
-      return;
-    }
-    const start = new Date(record.checkInTime).getTime();
-    if (Number.isNaN(start)) {
-      this.liveWorkDuration.set('00:00:00');
-      return;
-    }
-    let end = Date.now();
-    if (record.checkOutTime) {
-      const parsedEnd = new Date(record.checkOutTime).getTime();
-      if (!Number.isNaN(parsedEnd)) {
-        end = parsedEnd;
-      }
-    }
-    const diff = Math.max(0, end - start);
-    const totalSec = Math.floor(diff / 1000);
-    const hours = Math.floor(totalSec / 3600);
-    const minutes = Math.floor((totalSec % 3600) / 60);
-    const seconds = totalSec % 60;
-    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-    this.liveWorkDuration.set(`${pad(hours)}:${pad(minutes)}:${pad(seconds)}`);
   }
 
   getLeaveStatusLabel(status: string): string {
