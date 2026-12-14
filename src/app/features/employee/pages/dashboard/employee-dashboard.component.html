@@ -59,9 +59,9 @@
         <!-- Power button -->
         <div class="flex flex-col items-center justify-center gap-3">
           <div class="power-stage" [ngClass]="circleStateClass()">
-            <span class="power-halo" aria-hidden="true"></span>
-            <span class="power-ring power-ring--outer" aria-hidden="true"></span>
-            <span class="power-ring power-ring--mid" aria-hidden="true"></span>
+            <span class="power-layer power-layer--ring" aria-hidden="true"></span>
+            <span class="power-layer power-layer--soft" aria-hidden="true"></span>
+            <span class="power-layer power-layer--inner" aria-hidden="true"></span>
 
             <button
               type="button"
@@ -71,31 +71,32 @@
               [attr.aria-label]="attendanceButtonLabel()"
               [attr.aria-busy]="isProcessing()"
             >
-              <span class="power-core">
-                @if (isProcessing()) {
-                  <span class="power-spinner" aria-hidden="true"></span>
-                  <span class="power-label">{{ attendanceCircleLabel() }}</span>
-                } @else {
-                  <svg
-                    class="power-glyph"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
-                    <line x1="12" y1="2.5" x2="12" y2="11.5" />
-                  </svg>
+              <span class="power-face">
+                <span class="power-core">
+                  @if (isProcessing()) {
+                    <span class="power-spinner" aria-hidden="true"></span>
+                    <span class="power-label">{{ attendanceCircleLabel() }}</span>
+                  } @else {
+                    <svg
+                      class="power-glyph"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.85"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+                      <line x1="12" y1="2.5" x2="12" y2="11.5" />
+                    </svg>
 
-                  @if (hasActiveCheckIn() || isCheckedOut()) {
-                    <span class="power-time" dir="ltr">{{ liveWorkDuration() | persianDigits }}</span>
-                    <span class="power-caption">{{ isCheckedOut() ? 'مدت حضور نهایی' : 'مدت حضور امروز' }}</span>
+                    <span class="power-label">{{ attendanceButtonLabel() }}</span>
+
+                    @if (hasActiveCheckIn() || isCheckedOut()) {
+                      <span class="power-time" dir="ltr">{{ durationLabel() | persianDigits }}</span>
+                    }
                   }
-
-                  <span class="power-label">{{ attendanceButtonLabel() }}</span>
-                }
+                </span>
               </span>
             </button>
           </div>

@@ -1,214 +1,234 @@
 /* ------------------------------------------------------------------
-   Attendance power button
-   Navy  = ready to check in
-   Red   = checked in (the next click registers a check-out)
-   Grey  = completed / disabled
+   Attendance power button (concentric light design)
+
+   Structure, from the outside in:
+     .power-layer--ring    thin decorative ring (gradient border)
+     .power-layer--soft    large soft-grey disc (depth layer)
+     .power-layer--inner   inner soft-grey disc
+     .power-btn            white clickable circle
+
+   Purple = ready to check in
+   Red    = checked in (the next click registers a check-out)
+   Grey   = completed / disabled
    ------------------------------------------------------------------ */
 .power-stage {
-  --accent: #1d3f6e;
-  --accent-deep: #0a1c33;
-  --accent-soft: #2f5d93;
-  --glow: rgba(29, 63, 110, 0.4);
-  --ring: rgba(29, 63, 110, 0.28);
+  --accent: #6f4ef2;
+  --accent-ink: #5b3ad4;
+  --accent-tint: rgba(111, 78, 242, 0.16);
+  --ring-tint: rgba(111, 78, 242, 0.22);
+  --stage-size: clamp(228px, 60vw, 240px);
+  --btn-size: clamp(126px, 32vw, 136px);
 
   position: relative;
   display: grid;
   place-items: center;
-  width: clamp(184px, 52vw, 208px);
-  height: clamp(184px, 52vw, 208px);
+  width: var(--stage-size);
+  height: var(--stage-size);
   isolation: isolate;
-}
-@media (min-width: 640px) {
-  .power-stage { width: 220px; height: 220px; }
-}
-@media (min-width: 1024px) {
-  .power-stage { width: 240px; height: 240px; }
 }
 
 /* Red: an open check-in exists. */
 .power-stage.state-checkout,
 .power-stage.state-gps.state-checkout {
-  --accent: #b4232a;
-  --accent-deep: #4a0d10;
-  --accent-soft: #d94a4a;
-  --glow: rgba(180, 35, 42, 0.42);
-  --ring: rgba(180, 35, 42, 0.3);
+  --accent: #dc3b3b;
+  --accent-ink: #c22b2b;
+  --accent-tint: rgba(220, 59, 59, 0.16);
+  --ring-tint: rgba(220, 59, 59, 0.24);
 }
 
 /* Completed or disabled: neutral, clearly inactive. */
 .power-stage.state-completed,
 .power-stage.state-disabled {
-  --accent: #64748b;
-  --accent-deep: #334155;
-  --accent-soft: #94a3b8;
-  --glow: rgba(100, 116, 139, 0.22);
-  --ring: rgba(100, 116, 139, 0.18);
+  --accent: #94a3b8;
+  --accent-ink: #64748b;
+  --accent-tint: rgba(148, 163, 184, 0.18);
+  --ring-tint: rgba(148, 163, 184, 0.24);
 }
 .power-stage.state-disabled .power-btn {
   cursor: not-allowed;
-  opacity: 0.65;
+}
+.power-stage.state-disabled .power-face {
+  opacity: 0.7;
 }
 
-/* QR waiting keeps the navy identity with a warmer ring. */
+/* QR waiting: keep the layout, warm the ring a little. */
 .power-stage.state-qr {
-  --ring: rgba(217, 119, 6, 0.34);
+  --ring-tint: rgba(217, 119, 6, 0.28);
 }
 
-.power-halo,
-.power-ring {
+/* --- concentric layers --------------------------------------------- */
+.power-layer {
   position: absolute;
+  inset: 0;
+  margin: auto;
   border-radius: 50%;
   pointer-events: none;
+  transition: background 320ms ease, box-shadow 320ms ease, border-color 320ms ease;
 }
 
-.power-halo {
-  inset: -18px;
-  background: radial-gradient(circle, var(--glow) 0%, transparent 68%);
-  opacity: 0.55;
-  filter: blur(6px);
-  transition: background 400ms ease, opacity 400ms ease;
+/* Thin outer decorative ring with a soft gradient. */
+.power-layer--ring {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.95) 0%, var(--ring-tint) 45%, rgba(148, 163, 184, 0.14) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  opacity: 0.9;
   z-index: 0;
 }
 
-.power-ring {
-  border: 1px solid var(--ring);
+/* Large soft-grey disc: the main depth layer. */
+.power-layer--soft {
+  width: calc(var(--btn-size) + 68px);
+  height: calc(var(--btn-size) + 68px);
+  background:
+    radial-gradient(circle at 50% 24%, #ffffff 0%, #f4f5f8 46%, #e8eaf0 100%);
+  box-shadow:
+    0 26px 48px -28px rgba(15, 23, 42, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -14px 26px rgba(15, 23, 42, 0.05);
   z-index: 1;
-  transition: border-color 400ms ease, opacity 400ms ease;
-}
-.power-ring--outer {
-  inset: -12px;
-  opacity: 0.6;
-}
-.power-ring--mid {
-  inset: -4px;
-  border-width: 1px;
-  border-style: dashed;
-  opacity: 0.45;
 }
 
-/* Slow breathing only while a human action is possible. */
-.power-stage.state-checkin .power-halo,
-.power-stage.state-checkout .power-halo {
-  animation: halo-breathe 5s ease-in-out infinite;
-}
-.power-stage.state-checkin .power-ring--outer,
-.power-stage.state-checkout .power-ring--outer {
-  animation: ring-turn 24s linear infinite;
+/* Inner soft-grey disc, close behind the white button. */
+.power-layer--inner {
+  width: calc(var(--btn-size) + 34px);
+  height: calc(var(--btn-size) + 34px);
+  background: radial-gradient(circle at 50% 26%, #fdfdfe 0%, #f0f2f6 60%, #e6e8ee 100%);
+  box-shadow:
+    0 10px 20px -14px rgba(15, 23, 42, 0.4),
+    inset 0 1px 0 #ffffff,
+    inset 0 -8px 16px rgba(15, 23, 42, 0.04);
+  z-index: 2;
 }
 
+/* --- the button -----------------------------------------------------
+   The <button> fills the whole stage, so every circle layer answers a
+   click. The white face only draws the visual circle.                     */
 .power-btn {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   width: 100%;
   height: 100%;
+  margin: 0;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 0;
   border-radius: 50%;
+  background: transparent;
   cursor: pointer;
-  color: #ffffff;
+  color: var(--accent);
   display: grid;
   place-items: center;
-  overflow: hidden;
-  background-color: var(--accent);
-  background-image:
-    radial-gradient(120% 120% at 30% 20%, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 46%),
-    linear-gradient(160deg, var(--accent-soft) 0%, var(--accent) 42%, var(--accent-deep) 100%);
-  box-shadow:
-    0 22px 48px -18px var(--glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -16px 32px rgba(0, 0, 0, 0.32);
-  transition:
-    transform 180ms ease,
-    box-shadow 280ms ease,
-    background-color 450ms ease,
-    filter 280ms ease;
-}
-.power-btn:hover:not(:disabled) {
-  transform: translateY(-1px) scale(1.015);
-  filter: brightness(1.05);
-  box-shadow:
-    0 26px 54px -18px var(--glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    inset 0 -16px 32px rgba(0, 0, 0, 0.32);
-}
-.power-btn:active:not(:disabled) {
-  transform: scale(0.975);
-}
-.power-btn:focus-visible {
-  outline: 3px solid rgba(255, 255, 255, 0.95);
-  outline-offset: 5px;
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* --- the white face -------------------------------------------------- */
+.power-face {
+  display: grid;
+  place-items: center;
+  width: var(--btn-size);
+  height: var(--btn-size);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 50%;
+  color: var(--accent);
+  background-color: #ffffff;
+  background-image: radial-gradient(circle at 50% 16%, #ffffff 0%, #fdfdfe 52%, #f5f6fa 100%);
+  box-shadow:
+    0 20px 36px -20px rgba(15, 23, 42, 0.38),
+    0 6px 14px -10px rgba(15, 23, 42, 0.2),
+    inset 0 1px 0 #ffffff,
+    inset 0 -10px 18px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 200ms ease,
+    box-shadow 240ms ease,
+    border-color 240ms ease,
+    color 240ms ease;
+}
+.power-btn:hover:not(:disabled) .power-face {
+  transform: translateY(-1px);
+  border-color: var(--accent-tint);
+  box-shadow:
+    0 24px 42px -20px rgba(15, 23, 42, 0.42),
+    0 8px 18px -10px var(--accent-tint),
+    inset 0 1px 0 #ffffff,
+    inset 0 -10px 18px rgba(15, 23, 42, 0.04);
+}
+.power-btn:active:not(:disabled) .power-face {
+  transform: scale(0.975);
+  box-shadow:
+    0 12px 24px -18px rgba(15, 23, 42, 0.4),
+    inset 0 1px 0 #ffffff,
+    inset 0 -6px 14px rgba(15, 23, 42, 0.06);
+}
+.power-btn:focus-visible {
+  outline: none;
+}
+.power-btn:focus-visible .power-face {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+
+/* --- content inside the circle -------------------------------------- */
 .power-core {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   width: 100%;
-  padding: 0 18px;
+  padding: 0 12px;
   text-align: center;
+  line-height: 1;
 }
 
 .power-glyph {
-  width: 34px;
-  height: 34px;
-  opacity: 0.92;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.28));
-  transition: opacity 260ms ease, transform 260ms ease;
+  width: 27px;
+  height: 27px;
+  color: var(--accent);
+  transition: color 240ms ease, transform 240ms ease;
+}
+@media (min-width: 640px) {
+  .power-glyph { width: 29px; height: 29px; }
 }
 .power-btn:hover:not(:disabled) .power-glyph {
-  opacity: 1;
+  transform: scale(1.04);
 }
-.power-stage.state-checkin .power-glyph,
-.power-stage.state-present .power-glyph {
-  width: 40px;
-  height: 40px;
+.power-btn:disabled .power-glyph {
+  transform: none;
+}
+
+.power-label {
+  max-width: 100%;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+@media (min-width: 640px) {
+  .power-label { font-size: 12.5px; }
 }
 
 .power-time {
+  color: var(--accent-ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 20px;
+  font-size: 15px;
   font-weight: 800;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 @media (min-width: 640px) {
-  .power-time { font-size: 22px; }
+  .power-time { font-size: 16px; }
 }
 
-.power-caption {
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  opacity: 0.75;
-}
-@media (min-width: 640px) {
-  .power-caption { font-size: 10px; }
-}
-
-.power-label {
-  margin-top: 2px;
-  max-width: 100%;
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.35;
-  letter-spacing: 0.01em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
-}
-@media (min-width: 640px) {
-  .power-label { font-size: 14px; }
-}
-
-/* Processing: calm rotation, no colour change. */
+/* Processing: calm spinner in accent colour, layout unchanged. */
 .power-spinner {
-  width: 34px;
-  height: 34px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  border: 2.5px solid rgba(255, 255, 255, 0.28);
-  border-top-color: #ffffff;
+  border: 2.5px solid var(--accent-tint);
+  border-top-color: var(--accent);
   animation: spin 900ms linear infinite;
 }
 
@@ -223,25 +243,17 @@
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
-@keyframes halo-breathe {
-  0%, 100% { opacity: 0.45; transform: scale(0.98); }
-  50% { opacity: 0.7; transform: scale(1.03); }
-}
-@keyframes ring-turn {
-  to { transform: rotate(360deg); }
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .power-halo,
-  .power-ring,
-  .power-glyph,
-  .power-btn {
-    animation: none !important;
-    transition: none !important;
+  .power-layer,
+  .power-btn,
+  .power-face,
+  .power-glyph {
+    transition: none;
   }
-  .power-stage.state-checkin .power-ring--outer,
-  .power-stage.state-checkout .power-ring--outer {
-    animation: none;
+  .power-btn:hover:not(:disabled) .power-face,
+  .power-btn:active:not(:disabled) .power-face {
+    transform: none;
   }
   .power-spinner {
     animation-duration: 2.4s;
