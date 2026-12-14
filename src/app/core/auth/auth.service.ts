@@ -69,8 +69,25 @@ export class AuthService {
         this.handleSessionExpired();
       }
     });
-    if (this.sessionTimer.expired()) {
-      this.handleSessionExpired();
+
+    const storedExpiry = this.sessionTimer.expiresAt();
+    if (storedExpiry && storedExpiry.getTime() <= Date.now()) {
+      // The app was reopened after the session had already ended. Clear it and
+      // let the normal login flow run instead of showing a dead-end dialog.
+      this.clearClientSession();
+      return;
+    }
+
+    // Older sessions stored a token but no expiration. Derive it from the
+    // backend-signed JWT so the countdown stays accurate after an upgrade.
+    const storedToken = this.token();
+    if (storedToken && !storedExpiry) {
+      const tokenExpiry = this.resolveTokenExpiration(storedToken);
+      if (tokenExpiry && tokenExpiry.getTime() <= Date.now()) {
+        this.clearClientSession();
+        return;
+      }
+      this.sessionTimer.setExpiration(tokenExpiry);
     }
   }
 
@@ -293,8 +310,17 @@ export class AuthService {
         if (!newAccessToken) {
           throw new Error('Refresh response did not contain an access token.');
         }
-        const expiresAt = res.refreshTokenExpiration || res.accessTokenExpiration;
-        this.saveAuthentication(newAccessToken, res.refreshToken || refreshToken, this.currentUser() ?? undefined, expiresAt);
+        // A refresh that lands after the session countdown ended must not bring
+        // the session back to life.
+        if (!this.isAuthenticated() || this.sessionTimer.expired()) {
+          throw new Error('The session ended before the refresh response arrived.');
+        }
+        this.saveAuthentication(
+          newAccessToken,
+          res.refreshToken || refreshToken,
+          this.currentUser() ?? undefined,
+          resolveRefreshExpiration(res)
+        );
         return newAccessToken;
       }),
       catchError(() => of(null)),
@@ -430,6 +456,15 @@ export class AuthService {
     }
   }
 
+  /** Reads the backend-signed `exp` claim as the fallback expiration. */
+  private resolveTokenExpiration(token: string | null): Date | null {
+    const payload = decodeJwtPayload(token);
+    if (!payload || typeof payload.exp !== 'number') {
+      return null;
+    }
+    return new Date(payload.exp * 1000);
+  }
+
   private getStoredToken(): string | null {
     if (typeof localStorage === 'undefined') return null;
     return localStorage.getItem(TOKEN_KEY);
@@ -456,6 +491,29 @@ export class AuthService {
       return null;
     }
   }
+}
+
+/**
+ * Resolves the session end from a refresh response.
+ *
+ * The server timestamps win; `expiresIn` (seconds) is only a fallback for
+ * backends that return a relative lifetime.
+ */
+function resolveRefreshExpiration(res: RefreshTokenResponseDto): Date | null {
+  const candidates = [res.refreshTokenExpiration, res.accessTokenExpiration];
+  for (const candidate of candidates) {
+    if (!candidate) {
+      continue;
+    }
+    const date = new Date(candidate);
+    if (!Number.isNaN(date.getTime())) {
+      return date;
+    }
+  }
+  if (typeof res.expiresIn === 'number' && res.expiresIn > 0) {
+    return new Date(Date.now() + res.expiresIn * 1000);
+  }
+  return null;
 }
 
 /** Reads the payload of a JWT without verifying it; `null` when unreadable. */
