@@ -34,7 +34,7 @@ import {
 import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
-import { SummaryCardComponent, SummaryTone } from '../../../../shared/components/summary-card/summary-card.component';
+import { SummaryCardComponent } from '../../../../shared/components/summary-card/summary-card.component';
 import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -119,9 +119,28 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   readonly canRetry = signal(false);
 
   readonly currentRecord = signal<AttendanceRecordDto | null>(null);
-  /** Alias kept for existing dashboard consumers and tests. */
-  readonly todayAttendance = this.currentRecord;
   readonly history = signal<AttendanceRecordDto[]>([]);
+
+  /**
+   * Today's record used by the whole card.
+   *
+   * The open record from `GET /api/attendance/current` wins. When there is no
+   * open record (for example after a check-out) the record of today is taken
+   * from the history, so a page refresh never loses a finalized attendance.
+   */
+  readonly todayAttendance = computed<AttendanceRecordDto | null>(() => {
+    const current = this.currentRecord();
+    if (current) {
+      return current;
+    }
+
+    const todayKey = this.localDateKey(new Date());
+    return (
+      this.history().find(
+        (record) => !!record.checkInTime && this.localDateKey(new Date(record.checkInTime)) === todayKey,
+      ) ?? null
+    );
+  });
 
   readonly todayJalaliDate = signal<string>(this.persianDateService.getTodayFormatted());
 
@@ -161,24 +180,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   readonly requiresQrCode = computed(() => this.selectedWorkLocation()?.qrCodeRequired === true);
 
-  readonly primaryDisabled = computed(
-    () =>
-      !this.selectedWorkLocation() ||
-      this.viewState() === 'loading' ||
-      this.viewState() === 'submitting' ||
-      this.viewState() === 'gettingLocation' ||
-      this.workLocationState() === 'loading',
+  /** A GPS read or a submission is in flight; the button shows its loading state. */
+  readonly isProcessing = computed(
+    () => this.viewState() === 'gettingLocation' || this.viewState() === 'submitting',
   );
-
-  readonly startButtonLabel = computed(() => {
-    if (!this.selectedWorkLocation()) {
-      return this.nextActionLabel();
-    }
-    if (!this.requiresQrCode()) {
-      return this.nextActionLabel();
-    }
-    return this.gpsVerified() ? 'اسکن کد QR محل کار' : 'ثبت موقعیت و ادامه';
-  });
 
   readonly canSelectLocation = computed(
     () => this.viewState() !== 'submitting' && this.viewState() !== 'gettingLocation',
@@ -345,8 +350,33 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   });
 
   readonly todayWorkDuration = computed(() =>
-    formatWorkDuration(this.todayAttendance()?.checkInTime, this.todayAttendance()?.checkOutTime),
+    formatWorkDuration(
+      this.todayAttendance()?.checkInTime,
+      this.todayAttendance()?.checkOutTime,
+      this.todayAttendance()?.durationInMinutes ?? null,
+    ),
   );
+
+  /**
+   * Attendance duration as shown to the employee.
+   *
+   * A finished record uses the duration persisted by the backend. When the
+   * backend does not send it, the value is derived from the stored UTC
+   * timestamps. An open record shows the live elapsed time.
+   */
+  readonly durationLabel = computed(() => {
+    const record = this.todayAttendance();
+    if (!record) {
+      return '—';
+    }
+    if (record.checkOutTime) {
+      return this.todayWorkDuration();
+    }
+    if (record.checkInTime) {
+      return this.liveWorkDuration();
+    }
+    return '—';
+  });
 
   readonly showCheckInSuccess = computed(
     () =>
@@ -419,12 +449,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     return 'در انتظار ثبت ورود';
   });
 
-  readonly attendanceSummaryTone = computed<SummaryTone>(() => {
-    if (this.isCheckedOut()) return 'default';
-    if (this.hasActiveCheckIn()) return 'success';
-    return 'warning';
-  });
-
   readonly attendanceStatusTone = computed<BadgeTone>(() => {
     if (this.isCheckedOut()) return 'neutral';
     if (this.hasActiveCheckIn()) return 'success';
@@ -436,13 +460,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     return list.length > 0 ? list[0] : null;
   });
 
-  readonly todayRecord = computed<AttendanceRecordDto | null>(() => this.todayAttendance());
-
   readonly isCheckedIn = computed(() => this.hasActiveCheckIn());
-
-  readonly pendingActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
-
-  readonly nextActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
 
   readonly lastResultTitle = computed(() => {
     const action = this.lastResult()?.data?.attendanceAction;
@@ -594,6 +612,14 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   private toApiDate(date: Date): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  /** Local calendar day of a date, used to match records to "today". */
+  private localDateKey(date: Date): string {
+    if (Number.isNaN(date.getTime())) {
+      return '';
+    }
+    return this.toApiDate(date);
   }
 
   loadWorkLocations(manual = false): void {

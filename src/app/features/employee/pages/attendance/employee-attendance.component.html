@@ -269,7 +269,7 @@
                 </span>
               </div>
               <div>
-                <span class="block text-[11px] text-slate-400">مدت کار</span>
+                <span class="block text-[11px] text-slate-400">مدت حضور</span>
                 <span class="mt-0.5 block text-sm font-bold text-slate-800">
                   {{ workDuration() | persianDigits }}
                 </span>
@@ -864,7 +864,7 @@
                 <th scope="col" class="px-3 py-2.5 font-semibold">تاریخ</th>
                 <th scope="col" class="px-3 py-2.5 font-semibold">ورود</th>
                 <th scope="col" class="px-3 py-2.5 font-semibold">خروج</th>
-                <th scope="col" class="px-3 py-2.5 font-semibold">مدت کار</th>
+                <th scope="col" class="px-3 py-2.5 font-semibold">مدت حضور</th>
                 <th scope="col" class="px-3 py-2.5 font-semibold">وضعیت</th>
               </tr>
             </thead>
@@ -914,7 +914,7 @@
                   >
                 </p>
                 <p class="mt-0.5 text-[11px] text-slate-400">
-                  مدت کار: {{ item.duration | persianDigits }}
+                  مدت حضور: {{ item.duration | persianDigits }}
                 </p>
               </div>
               <app-status-badge

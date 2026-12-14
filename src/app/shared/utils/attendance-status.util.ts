@@ -65,22 +65,24 @@ export function formatAttendanceTime(value: string | null | undefined): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-/** Worked duration between check-in and check-out as Persian digits, or `—`. */
+/**
+ * Attendance duration as a short Persian label, or `—` when it is unknown.
+ *
+ * The finalized duration from the backend (`persistedMinutes`) wins when it is
+ * a valid number. Otherwise the duration is derived from the two stored UTC
+ * timestamps. Formatting follows the browser timezone, so daylight-saving
+ * changes are taken into account.
+ */
 export function formatWorkDuration(
   checkIn: string | null | undefined,
-  checkOut: string | null | undefined
+  checkOut: string | null | undefined,
+  persistedMinutes?: number | null
 ): string {
-  if (!checkIn || !checkOut) {
+  const totalMinutes = resolveDurationMinutes(checkIn, checkOut, persistedMinutes);
+  if (totalMinutes === null) {
     return '—';
   }
 
-  const start = new Date(checkIn).getTime();
-  const end = new Date(checkOut).getTime();
-  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) {
-    return '—';
-  }
-
-  const totalMinutes = Math.floor((end - start) / 60000);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
 
@@ -93,6 +95,39 @@ export function formatWorkDuration(
   }
 
   return parts.join(' و ');
+}
+
+/**
+ * Attendance duration in whole minutes.
+ *
+ * Returns the persisted value when it is a finite, non-negative number, and
+ * otherwise the difference between the two UTC timestamps. A missing,
+ * unparsable or reversed pair yields `null` instead of a wrong number.
+ */
+export function resolveDurationMinutes(
+  checkIn: string | null | undefined,
+  checkOut: string | null | undefined,
+  persistedMinutes?: number | null
+): number | null {
+  if (
+    typeof persistedMinutes === 'number' &&
+    Number.isFinite(persistedMinutes) &&
+    persistedMinutes >= 0
+  ) {
+    return Math.floor(persistedMinutes);
+  }
+
+  if (!checkIn || !checkOut) {
+    return null;
+  }
+
+  const start = new Date(checkIn).getTime();
+  const end = new Date(checkOut).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) {
+    return null;
+  }
+
+  return Math.floor((end - start) / 60000);
 }
 
 /** Local `yyyy-MM-dd` used by the backend `DateOnly` query parameters. */
