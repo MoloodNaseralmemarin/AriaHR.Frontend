@@ -8,7 +8,7 @@
      .power-btn            white clickable circle
 
    Purple = ready to check in
-   Red    = checked in (the next click registers a check-out)
+   Green  = checked in (the next click registers a check-out)
    Grey   = completed / disabled
    ------------------------------------------------------------------ */
 .power-stage {
@@ -27,13 +27,13 @@
   isolation: isolate;
 }
 
-/* Red: an open check-in exists. */
+/* Soft green: an open check-in exists (checked in). */
 .power-stage.state-checkout,
 .power-stage.state-gps.state-checkout {
-  --accent: #dc3b3b;
-  --accent-ink: #c22b2b;
-  --accent-tint: rgba(220, 59, 59, 0.16);
-  --ring-tint: rgba(220, 59, 59, 0.24);
+  --accent: #10b981;
+  --accent-ink: #059669;
+  --accent-tint: rgba(16, 185, 129, 0.16);
+  --ring-tint: rgba(16, 185, 129, 0.24);
 }
 
 /* Completed or disabled: neutral, clearly inactive. */
@@ -211,7 +211,7 @@
 
 .power-time {
   color: var(--accent-ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-family-base);
   font-size: 15px;
   font-weight: 800;
   line-height: 1.1;
