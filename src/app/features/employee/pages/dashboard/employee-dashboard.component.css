@@ -1,364 +1,261 @@
-.animate-in { animation: rise-in 350ms ease-out both; }
-.stat-card { min-height: 142px; border: 1px solid #e2e8f0; border-radius: 18px; background: white; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; box-shadow: 0 2px 8px rgb(15 23 42 / 3%); }
-.stat-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; font-size: 17px; }
-.stat-icon.blue { color: #2563eb; background: #eff6ff; }.stat-icon.green { color: #059669; background: #ecfdf5; }.stat-icon.amber { color: #d97706; background: #fffbeb; }.stat-icon.violet { color: #7c3aed; background: #f5f3ff; }
-.stat-label { margin-top: 12px; color: #64748b; font-size: 12px; }.stat-card strong { margin-top: 2px; color: #0f172a; font-size: 25px; line-height: 1.2; }.stat-note { color: #94a3b8; font-size: 10px; margin-top: 3px; }
-.primary-action { display: flex; align-items: center; gap: 12px; border-radius: 18px; background: #2563eb; padding: 16px; color: white; box-shadow: 0 8px 18px rgb(37 99 235 / 18%); transition: transform 150ms ease, background-color 150ms ease; }.primary-action:active { transform: scale(.99); background: #1d4ed8; }.action-plus { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 12px; background: rgb(255 255 255 / 18%); font-size: 25px; font-weight: 300; }.primary-action strong { display: block; font-size: 14px; }.primary-action small { display: block; margin-top: 3px; color: #dbeafe; font-size: 11px; }.action-arrow { margin-right: auto; font-size: 22px; }
-.section-block { display: flex; flex-direction: column; gap: 12px; }.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }.section-heading h2 { color: #0f172a; font-size: 16px; font-weight: 700; }.section-heading p { margin-top: 3px; color: #94a3b8; font-size: 11px; }.view-all { color: #2563eb; font-size: 11px; font-weight: 600; white-space: nowrap; }.view-all span { font-size: 16px; }
-.list-card { overflow: hidden; border: 1px solid #e2e8f0; border-radius: 18px; background: white; }.center-row { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 14px 12px; transition: background-color 150ms ease; }.center-row + .center-row, .activity-row + .activity-row { border-top: 1px solid #f1f5f9; }.center-row:active { background: #f8fafc; }.center-avatar { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border-radius: 12px; background: #eff6ff; color: #2563eb; font-weight: 700; }.center-main, .activity-main { min-width: 0; flex: 1; }.center-main strong, .center-main span, .activity-main strong, .activity-main span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.center-main strong { color: #1e293b; font-size: 12px; }.center-main span { margin-top: 4px; color: #94a3b8; font-size: 10px; }.status-pill { border-radius: 999px; padding: 4px 7px; font-size: 9px; font-weight: 600; white-space: nowrap; }.row-arrow { color: #cbd5e1; font-size: 21px; }
-@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .animate-in, .primary-action, .center-row { animation: none; transition: none; } }
+/* ------------------------------------------------------------------
+   Attendance power button (concentric light design)
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-ping { animation: none; }
-}
+   Structure, from the outside in:
+     .power-layer--ring    thin decorative ring (gradient border)
+     .power-layer--soft    large soft-grey disc (depth layer)
+     .power-layer--inner   inner soft-grey disc
+     .power-btn            white clickable circle
 
-/* Premium attendance circle */
-.attendance-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
+   Purple = ready to check in
+   Green  = checked in (the next click registers a check-out)
+   Grey   = completed / disabled
+   ------------------------------------------------------------------ */
+.power-stage {
+  --accent: #6f4ef2;
+  --accent-ink: #5b3ad4;
+  --accent-tint: rgba(111, 78, 242, 0.16);
+  --ring-tint: rgba(111, 78, 242, 0.22);
+  --stage-size: clamp(228px, 60vw, 240px);
+  --btn-size: clamp(126px, 32vw, 136px);
 
-.attendance-circle-wrap {
-  --accent: #10b981;
-  --accent-dark: #047857;
-  --accent-light: #34d399;
-  --shadow: rgba(16, 185, 129, 0.42);
-  --ring: rgba(16, 185, 129, 0.42);
-  --ring-soft: rgba(16, 185, 129, 0.2);
   position: relative;
-  width: 188px;
-  height: 188px;
   display: grid;
   place-items: center;
+  width: var(--stage-size);
+  height: var(--stage-size);
   isolation: isolate;
 }
-@media (min-width: 640px) {
-  .attendance-circle-wrap { width: 210px; height: 210px; }
-}
-@media (min-width: 1024px) {
-  .attendance-circle-wrap { width: 232px; height: 232px; }
-}
 
-.attendance-circle-wrap.state-present {
+/* Soft green: an open check-in exists (checked in). */
+.power-stage.state-checkout,
+.power-stage.state-gps.state-checkout {
   --accent: #10b981;
-  --accent-dark: #047857;
-  --accent-light: #6ee7b7;
-  --shadow: rgba(16, 185, 129, 0.4);
-  --ring: rgba(16, 185, 129, 0.38);
-  --ring-soft: rgba(16, 185, 129, 0.18);
+  --accent-ink: #059669;
+  --accent-tint: rgba(16, 185, 129, 0.16);
+  --ring-tint: rgba(16, 185, 129, 0.24);
 }
 
-.attendance-circle-wrap.state-checkout,
-.attendance-circle-wrap.state-gps.state-checkout {
-  --accent: #f97316;
-  --accent-dark: #ea580c;
-  --accent-light: #ffc28a;
-  --shadow: rgba(249, 115, 22, 0.52);
-  --ring: rgba(249, 115, 22, 0.58);
-  --ring-soft: rgba(249, 115, 22, 0.26);
+/* Completed or disabled: neutral, clearly inactive. */
+.power-stage.state-completed,
+.power-stage.state-disabled {
+  --accent: #94a3b8;
+  --accent-ink: #64748b;
+  --accent-tint: rgba(148, 163, 184, 0.18);
+  --ring-tint: rgba(148, 163, 184, 0.24);
+}
+.power-stage.state-disabled .power-btn {
+  cursor: not-allowed;
+}
+.power-stage.state-disabled .power-face {
+  opacity: 0.7;
 }
 
-.attendance-circle-wrap.state-qr {
-  --accent: #f59e0b;
-  --accent-dark: #b45309;
-  --accent-light: #fcd34d;
-  --shadow: rgba(245, 158, 11, 0.44);
-  --ring: rgba(245, 158, 11, 0.44);
-  --ring-soft: rgba(245, 158, 11, 0.22);
+/* QR waiting: keep the layout, warm the ring a little. */
+.power-stage.state-qr {
+  --ring-tint: rgba(217, 119, 6, 0.28);
 }
 
-.attendance-circle-wrap.state-completed {
-  --accent: #64748b;
-  --accent-dark: #475569;
-  --accent-light: #94a3b8;
-  --shadow: rgba(100, 116, 139, 0.3);
-  --ring: rgba(100, 116, 139, 0.2);
-  --ring-soft: rgba(100, 116, 139, 0.12);
-}
-
-.attendance-circle-wrap.state-disabled {
-  --accent: #cbd5e1;
-  --accent-dark: #94a3b8;
-  --accent-light: #e2e8f0;
-  --shadow: rgba(148, 163, 184, 0.22);
-  --ring: rgba(148, 163, 184, 0.22);
-  --ring-soft: rgba(148, 163, 184, 0.12);
-}
-
-.attendance-circle-wrap.state-gps.state-checkin {
-  --accent: #10b981;
-  --accent-dark: #047857;
-  --accent-light: #34d399;
-  --shadow: rgba(16, 185, 129, 0.42);
-  --ring: rgba(16, 185, 129, 0.42);
-  --ring-soft: rgba(16, 185, 129, 0.2);
-}
-
-.attendance-ring,
-.attendance-wave,
-.attendance-sheen {
+/* --- concentric layers --------------------------------------------- */
+.power-layer {
   position: absolute;
+  inset: 0;
+  margin: auto;
   border-radius: 50%;
   pointer-events: none;
+  transition: background 320ms ease, box-shadow 320ms ease, border-color 320ms ease;
 }
 
-.attendance-ring {
-  border: 1px solid var(--ring);
-  opacity: 0.55;
-  z-index: 0;
-}
-.ring-outer {
-  inset: -20px;
-  animation: ring-breathe 5.4s ease-in-out infinite;
-}
-.ring-middle {
-  inset: -11px;
-  border-width: 2px;
-  animation: ring-breathe 5.4s ease-in-out -1.3s infinite;
-}
-.ring-inner {
-  inset: -3px;
-  border-color: var(--ring-soft);
-}
-
-.attendance-wave {
-  inset: 8px;
-  border: 2px solid var(--ring);
-  opacity: 0;
-  z-index: 1;
-}
-.state-gps .attendance-wave,
-.state-qr .attendance-wave {
-  animation: wave-out 2.2s ease-out infinite;
-}
-.state-gps .wave-two,
-.state-qr .wave-two {
-  animation-delay: 1.1s;
-}
-
-.attendance-sheen {
-  inset: 4px;
-  z-index: 3;
-  opacity: 0.5;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0 68%,
-    rgba(255, 255, 255, 0.42) 82%,
-    transparent 92% 100%
-  );
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
-  animation: sheen-spin 9s linear infinite;
-}
-
-.attendance-circle {
-  position: relative;
-  z-index: 2;
+/* Thin outer decorative ring with a soft gradient. */
+.power-layer--ring {
   width: 100%;
   height: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 50%;
-  cursor: pointer;
-  color: #ffffff;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  overflow: hidden;
-  background-color: var(--accent);
-  background-image: radial-gradient(
-    circle at 32% 26%,
-    rgba(255, 255, 255, 0.26) 0%,
-    rgba(255, 255, 255, 0) 50%,
-    rgba(0, 0, 0, 0.16) 100%
-  );
-  box-shadow:
-    0 20px 42px -16px var(--shadow),
-    inset 0 2px 10px rgba(255, 255, 255, 0.24),
-    inset 0 -10px 18px rgba(0, 0, 0, 0.18);
-  transition:
-    transform 180ms ease,
-    box-shadow 260ms ease,
-    background-color 420ms ease,
-    border-color 260ms ease;
-}
-.attendance-circle:hover:not(:disabled) {
-  transform: scale(1.035);
-  box-shadow:
-    0 24px 48px -16px var(--shadow),
-    inset 0 2px 12px rgba(255, 255, 255, 0.28),
-    inset 0 -10px 18px rgba(0, 0, 0, 0.18);
-  border-color: rgba(255, 255, 255, 0.34);
-}
-.attendance-circle:active:not(:disabled) {
-  transform: scale(0.965);
-}
-.attendance-circle:focus-visible {
-  outline: 3px solid rgba(255, 255, 255, 0.9);
-  outline-offset: 4px;
-  box-shadow:
-    0 0 0 4px var(--ring-soft),
-    0 20px 42px -16px var(--shadow),
-    inset 0 2px 10px rgba(255, 255, 255, 0.24);
-}
-.attendance-circle:disabled {
-  cursor: default;
-}
-.state-gps .attendance-circle:disabled,
-.state-qr .attendance-circle:disabled {
-  cursor: wait;
-}
-.state-disabled .attendance-circle {
-  color: #334155;
-  border-color: rgba(255, 255, 255, 0.5);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.95) 0%, var(--ring-tint) 45%, rgba(148, 163, 184, 0.14) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  opacity: 0.9;
+  z-index: 0;
 }
 
-.attendance-core {
-  position: relative;
+/* Large soft-grey disc: the main depth layer. */
+.power-layer--soft {
+  width: calc(var(--btn-size) + 68px);
+  height: calc(var(--btn-size) + 68px);
+  background:
+    radial-gradient(circle at 50% 24%, #ffffff 0%, #f4f5f8 46%, #e8eaf0 100%);
+  box-shadow:
+    0 26px 48px -28px rgba(15, 23, 42, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -14px 26px rgba(15, 23, 42, 0.05);
+  z-index: 1;
+}
+
+/* Inner soft-grey disc, close behind the white button. */
+.power-layer--inner {
+  width: calc(var(--btn-size) + 34px);
+  height: calc(var(--btn-size) + 34px);
+  background: radial-gradient(circle at 50% 26%, #fdfdfe 0%, #f0f2f6 60%, #e6e8ee 100%);
+  box-shadow:
+    0 10px 20px -14px rgba(15, 23, 42, 0.4),
+    inset 0 1px 0 #ffffff,
+    inset 0 -8px 16px rgba(15, 23, 42, 0.04);
   z-index: 2;
+}
+
+/* --- the button -----------------------------------------------------
+   The <button> fills the whole stage, so every circle layer answers a
+   click. The white face only draws the visual circle.                     */
+.power-btn {
+  position: relative;
+  z-index: 3;
   width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* --- the white face -------------------------------------------------- */
+.power-face {
+  display: grid;
+  place-items: center;
+  width: var(--btn-size);
+  height: var(--btn-size);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 50%;
+  color: var(--accent);
+  background-color: #ffffff;
+  background-image: radial-gradient(circle at 50% 16%, #ffffff 0%, #fdfdfe 52%, #f5f6fa 100%);
+  box-shadow:
+    0 20px 36px -20px rgba(15, 23, 42, 0.38),
+    0 6px 14px -10px rgba(15, 23, 42, 0.2),
+    inset 0 1px 0 #ffffff,
+    inset 0 -10px 18px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 200ms ease,
+    box-shadow 240ms ease,
+    border-color 240ms ease,
+    color 240ms ease;
+}
+.power-btn:hover:not(:disabled) .power-face {
+  transform: translateY(-1px);
+  border-color: var(--accent-tint);
+  box-shadow:
+    0 24px 42px -20px rgba(15, 23, 42, 0.42),
+    0 8px 18px -10px var(--accent-tint),
+    inset 0 1px 0 #ffffff,
+    inset 0 -10px 18px rgba(15, 23, 42, 0.04);
+}
+.power-btn:active:not(:disabled) .power-face {
+  transform: scale(0.975);
+  box-shadow:
+    0 12px 24px -18px rgba(15, 23, 42, 0.4),
+    inset 0 1px 0 #ffffff,
+    inset 0 -6px 14px rgba(15, 23, 42, 0.06);
+}
+.power-btn:focus-visible {
+  outline: none;
+}
+.power-btn:focus-visible .power-face {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+
+/* --- content inside the circle -------------------------------------- */
+.power-core {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 0 16px;
+  gap: 5px;
+  width: 100%;
+  padding: 0 12px;
   text-align: center;
-}
-
-.attendance-icon {
-  width: 30px;
-  height: 30px;
-  margin-bottom: 2px;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16));
-}
-.attendance-icon-gps {
-  animation: gps-float 2.2s ease-in-out infinite;
-}
-.attendance-icon-check {
-  width: 34px;
-  height: 34px;
-}
-
-.attendance-timer-inside {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
   line-height: 1;
 }
-.attendance-timer-value {
-  font-size: 23px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+
+.power-glyph {
+  width: 27px;
+  height: 27px;
+  color: var(--accent);
+  transition: color 240ms ease, transform 240ms ease;
 }
 @media (min-width: 640px) {
-  .attendance-timer-value { font-size: 26px; }
+  .power-glyph { width: 29px; height: 29px; }
 }
-@media (min-width: 1024px) {
-  .attendance-timer-value { font-size: 29px; }
+.power-btn:hover:not(:disabled) .power-glyph {
+  transform: scale(1.04);
 }
-.attendance-timer-caption {
-  font-size: 9px;
-  font-weight: 600;
-  opacity: 0.88;
-}
-@media (min-width: 640px) {
-  .attendance-timer-caption { font-size: 10px; }
+.power-btn:disabled .power-glyph {
+  transform: none;
 }
 
-.attendance-label {
+.power-label {
   max-width: 100%;
-  margin-top: 2px;
+  color: #64748b;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.3;
-  letter-spacing: 0.1px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-.state-checkin .attendance-label,
-.state-present .attendance-label {
-  font-size: 14px;
+  letter-spacing: 0.01em;
 }
 @media (min-width: 640px) {
-  .attendance-label { font-size: 13px; }
-  .state-checkin .attendance-label,
-  .state-present .attendance-label { font-size: 15px; }
-}
-@media (min-width: 1024px) {
-  .attendance-label { font-size: 14px; }
-  .state-checkin .attendance-label,
-  .state-present .attendance-label { font-size: 16px; }
+  .power-label { font-size: 12.5px; }
 }
 
-.attendance-help {
-  max-width: 230px;
+.power-time {
+  color: var(--accent-ink);
+  font-family: var(--font-family-base);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+@media (min-width: 640px) {
+  .power-time { font-size: 16px; }
+}
+
+/* Processing: calm spinner in accent colour, layout unchanged. */
+.power-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid var(--accent-tint);
+  border-top-color: var(--accent);
+  animation: spin 900ms linear infinite;
+}
+
+.power-hint {
+  max-width: 250px;
   color: #94a3b8;
   font-size: 11px;
   line-height: 1.6;
   text-align: center;
 }
 
-.state-present .ring-outer {
-  animation-duration: 7s;
-}
-.state-present .ring-middle {
-  animation-duration: 7s;
-}
-.state-present .attendance-sheen {
-  opacity: 0.32;
-  animation-duration: 16s;
-}
-.state-checkout .ring-outer {
-  animation-duration: 4.4s;
-}
-.state-checkout .ring-middle {
-  animation-duration: 4.4s;
-}
-
-.state-completed .attendance-ring,
-.state-disabled .attendance-ring {
-  animation: none;
-  opacity: 0.15;
-}
-.state-completed .attendance-sheen,
-.state-disabled .attendance-sheen,
-.state-completed .attendance-wave,
-.state-disabled .attendance-wave {
-  display: none;
-}
-
-@keyframes ring-breathe {
-  0%, 100% { transform: scale(0.96); opacity: 0.3; }
-  50% { transform: scale(1.06); opacity: 0.72; }
-}
-@keyframes wave-out {
-  0% { transform: scale(0.86); opacity: 0.45; }
-  70% { opacity: 0.12; }
-  100% { transform: scale(1.32); opacity: 0; }
-}
-@keyframes sheen-spin {
+@keyframes spin {
   to { transform: rotate(360deg); }
-}
-@keyframes gps-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .attendance-ring,
-  .attendance-wave,
-  .attendance-sheen,
-  .attendance-icon,
-  .attendance-circle {
-    animation: none !important;
-    transition: none !important;
+  .power-layer,
+  .power-btn,
+  .power-face,
+  .power-glyph {
+    transition: none;
   }
-  .attendance-wave {
-    display: none;
+  .power-btn:hover:not(:disabled) .power-face,
+  .power-btn:active:not(:disabled) .power-face {
+    transform: none;
+  }
+  .power-spinner {
+    animation-duration: 2.4s;
   }
 }

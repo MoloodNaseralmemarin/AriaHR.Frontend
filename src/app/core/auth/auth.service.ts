@@ -5,7 +5,6 @@ import { catchError, finalize, map, shareReplay } from 'rxjs/operators';
 
 import { resolveApiErrorMessage } from '../http/api-error.util';
 import { NotificationService } from '../services/notification.service';
-import { SessionTimerService } from '../services/session-timer.service';
 import { AuthApiService } from './auth-api.service';
 import {
   AuthUserDto,
@@ -59,35 +58,17 @@ export class AuthService {
   private readonly authApiService = inject(AuthApiService);
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
-  private readonly sessionTimer = inject(SessionTimerService);
 
   constructor() {
-    // When the session countdown expires, clear auth data (without redirecting)
-    // so no further authenticated operations can run; the persistent modal handles UX.
-    this.sessionTimer.onExpired(() => {
-      if (this.isAuthenticated()) {
-        this.handleSessionExpired();
-      }
-    });
-
-    const storedExpiry = this.sessionTimer.expiresAt();
-    if (storedExpiry && storedExpiry.getTime() <= Date.now()) {
-      // The app was reopened after the session had already ended. Clear it and
-      // let the normal login flow run instead of showing a dead-end dialog.
-      this.clearClientSession();
-      return;
-    }
-
-    // Older sessions stored a token but no expiration. Derive it from the
-    // backend-signed JWT so the countdown stays accurate after an upgrade.
+    // Drop an already-expired token on startup. The JWT `exp` claim is the
+    // source of truth; the backend rejects anything past it with 401.
     const storedToken = this.token();
-    if (storedToken && !storedExpiry) {
+    if (storedToken) {
       const tokenExpiry = this.resolveTokenExpiration(storedToken);
       if (tokenExpiry && tokenExpiry.getTime() <= Date.now()) {
         this.clearClientSession();
         return;
       }
-      this.sessionTimer.setExpiration(tokenExpiry);
     }
   }
 
@@ -189,16 +170,6 @@ export class AuthService {
       }
     }
 
-    // Keep the session countdown aligned with the backend-provided expiration.
-    // Fall back to the access token's `exp` claim only when no explicit value exists.
-    let resolvedExpiresAt: Date | string | null = expiresAt ?? null;
-    if (!resolvedExpiresAt) {
-      const payload = decodeJwtPayload(token);
-      if (payload && typeof payload.exp === 'number') {
-        resolvedExpiresAt = new Date(payload.exp * 1000);
-      }
-    }
-    this.sessionTimer.setExpiration(resolvedExpiresAt);
   }
 
   /** Retrieves currently authenticated user profile from /api/auth/me and updates state. */
@@ -310,9 +281,7 @@ export class AuthService {
         if (!newAccessToken) {
           throw new Error('Refresh response did not contain an access token.');
         }
-        // A refresh that lands after the session countdown ended must not bring
-        // the session back to life.
-        if (!this.isAuthenticated() || this.sessionTimer.expired()) {
+        if (!this.isAuthenticated()) {
           throw new Error('The session ended before the refresh response arrived.');
         }
         this.saveAuthentication(
@@ -347,38 +316,6 @@ export class AuthService {
     }
 
     return Date.now() >= payload.exp * 1000;
-  }
-
-  /**
-   * Clears authentication data when the session countdown expires, without
-   * redirecting or touching the session timer (so the persistent modal stays).
-   */
-  handleSessionExpired(): void {
-    if (!this.isAuthenticated()) {
-      // Ensure storage is clean even if state already cleared.
-      if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(REFRESH_TOKEN_KEY);
-        localStorage.removeItem(USER_KEY);
-        localStorage.removeItem(CURRENT_USER_KEY);
-      }
-      return;
-    }
-    this.token.set(null);
-    this.currentUser.set(null);
-    this.userDetails.set(null);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(REFRESH_TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
-      localStorage.removeItem(CURRENT_USER_KEY);
-    }
-    if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.removeItem(TOKEN_KEY);
-      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
-      sessionStorage.removeItem(USER_KEY);
-      sessionStorage.removeItem(CURRENT_USER_KEY);
-    }
   }
 
   /**
@@ -428,7 +365,6 @@ export class AuthService {
     this.token.set(null);
     this.currentUser.set(null);
     this.userDetails.set(null);
-    this.sessionTimer.clear();
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(REFRESH_TOKEN_KEY);

@@ -301,7 +301,55 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       checkOutTime: new Date().toISOString(),
       status: 'Completed',
     });
-    expect(component.circleStateClass()).toBe('state-completed');
-    expect(component.attendanceCircleLabel()).toBe('خروج شما ثبت شد');
+    expect(component.circleStateClass()).toBe('state-checkin');
+    expect(component.attendanceCircleLabel()).toBe('ثبت ورود');
+  });
+
+  it('should allow a new check-in right after a check-out on the same day', () => {
+    const component = createComponent();
+    component.isLoadingAttendance.set(false);
+    component.viewState.set('ready');
+    component.currentRecord.set({
+      ...openRecord,
+      checkOutTime: new Date().toISOString(),
+      status: 'Completed',
+    });
+
+    expect(component.hasActiveCheckIn()).toBe(false);
+    expect(component.isCheckedOut()).toBe(true);
+    expect(component.isAttendanceActionAllowed()).toBe(true);
+    expect(component.attendanceButtonLabel()).toBe('ثبت ورود');
+    expect(component.attendanceButtonState()).toBe('checkin');
+  });
+
+  it('should total every finished session of the day and keep the open session separate', () => {
+    const component = createComponent();
+
+    const at = (hours: number, minutes: number): string => {
+      const date = new Date();
+      date.setHours(hours, minutes, 0, 0);
+      return date.toISOString();
+    };
+
+    component.history.set([
+      { ...openRecord, id: 'session-2', checkInTime: at(10, 30), checkOutTime: at(12, 0) },
+      { ...openRecord, id: 'session-1', checkInTime: at(8, 0), checkOutTime: at(10, 0) },
+    ]);
+    component.currentRecord.set({
+      ...openRecord,
+      id: 'session-3',
+      checkInTime: at(13, 0),
+      checkOutTime: null,
+    });
+
+    expect(component.todaySessions().length).toBe(3);
+    expect(component.activeSession()?.id).toBe('session-3');
+    expect(component.completedTodaySessions().length).toBe(2);
+    expect(component.todayCompletedMinutes()).toBe(210);
+    expect(component.todayWorkDuration()).toBe('3 ساعت و 30 دقیقه');
+    expect(component.todayCheckInTime()).toBe('08:00');
+    expect(component.todayCheckOutTime()).toBe('12:00');
+    expect(component.hasActiveCheckIn()).toBe(true);
+    expect(component.sessionRows().filter((row) => row.isOpen).length).toBe(1);
   });
 });

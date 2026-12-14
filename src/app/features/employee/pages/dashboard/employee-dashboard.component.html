@@ -1,258 +1,303 @@
-<div class="space-y-6">
-  <!-- Header Card -->
-  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <p class="text-lg font-bold text-slate-800">
-      سلام، {{ userGreetingName() }}
-    </p>
-    <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
-      <span class="inline-flex items-center gap-1.5">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-          <circle cx="12" cy="7" r="4"/>
-        </svg>
-        پنل کارمند
-      </span>
-      <span class="inline-flex items-center gap-1.5">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="4" width="18" height="18" rx="2"/>
-          <path d="M16 2v4M8 2v4M3 10h18"/>
+<div class="space-y-5 pb-8">
+  <!-- Greeting header -->
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div class="min-w-0">
+      <p class="truncate text-lg font-bold text-slate-800">سلام، {{ userGreetingName() }}</p>
+      <p class="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-500">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
         </svg>
         {{ todayFormattedDate }}
-      </span>
+      </p>
     </div>
-  </div>
+  </header>
 
-  <!-- Primary: Today's Attendance -->
-  <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <div>
-        <h2 class="text-sm font-semibold text-slate-700">تردد امروز</h2>
-        <p class="mt-0.5 text-xs text-slate-400">ورود و خروج روزانه و وضعیت حضور</p>
+  <!-- Today's attendance -->
+  <section
+    class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.35)]"
+  >
+    <div class="flex items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
+      <h2 class="text-sm font-bold text-slate-800">حضور امروز</h2>
+      <div class="flex items-center gap-2">
+        @if (refreshingWorkLocations()) {
+          <span class="hidden text-[11px] text-slate-400 sm:inline">به‌روزرسانی...</span>
+        }
+        <app-status-badge [label]="attendanceStatusLabel()" [tone]="attendanceStatusTone()"></app-status-badge>
+        <button
+          type="button"
+          (click)="onRefreshAll()"
+          [disabled]="viewState() === 'loading' || refreshingWorkLocations()"
+          aria-label="به‌روزرسانی وضعیت حضور"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            [class.animate-spin]="viewState() === 'loading' || refreshingWorkLocations()"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
+        </button>
       </div>
-      @if (refreshingWorkLocations()) {
-        <span class="text-xs text-slate-400">در حال به‌روزرسانی...</span>
-      }
     </div>
 
     @if (isLoadingAttendance()) {
-      <app-skeleton-loader variant="row" [count]="2"></app-skeleton-loader>
+      <div class="p-5 sm:p-6">
+        <app-skeleton-loader variant="row" [count]="3"></app-skeleton-loader>
+      </div>
     } @else {
-      <div class="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <!-- Circular attendance action button -->
-        <div class="attendance-stage">
-          <div class="attendance-circle-wrap" [ngClass]="circleStateClass()">
-            <span class="attendance-ring ring-outer" aria-hidden="true"></span>
-            <span class="attendance-ring ring-middle" aria-hidden="true"></span>
-            <span class="attendance-ring ring-inner" aria-hidden="true"></span>
-            <span class="attendance-wave wave-one" aria-hidden="true"></span>
-            <span class="attendance-wave wave-two" aria-hidden="true"></span>
-            <span class="attendance-sheen" aria-hidden="true"></span>
+      <div class="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center lg:gap-8">
+        <!-- Power button -->
+        <div class="flex flex-col items-center justify-center gap-3">
+          <div class="power-stage" [ngClass]="circleStateClass()">
+            <span class="power-layer power-layer--ring" aria-hidden="true"></span>
+            <span class="power-layer power-layer--soft" aria-hidden="true"></span>
+            <span class="power-layer power-layer--inner" aria-hidden="true"></span>
 
             <button
               type="button"
               (click)="onAttendanceButtonClick()"
-              [disabled]="!isAttendanceActionAllowed() || viewState() === 'gettingLocation' || viewState() === 'submitting' || checkInSuccessVisible()"
-              class="attendance-circle"
+              [disabled]="!isAttendanceActionAllowed() || isProcessing() || checkInSuccessVisible()"
+              class="power-btn"
               [attr.aria-label]="attendanceButtonLabel()"
+              [attr.aria-busy]="isProcessing()"
             >
-              <span class="attendance-core">
-                @if (viewState() === 'gettingLocation') {
-                  <svg class="attendance-icon attendance-icon-gps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
-                } @else if (viewState() === 'submitting') {
-                  <svg class="attendance-icon animate-spin" viewBox="0 0 24 24" fill="none">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                  </svg>
-                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
-                } @else if (viewState() === 'scanner') {
-                  <svg class="attendance-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="3" width="7" height="7" />
-                    <rect x="14" y="3" width="7" height="7" />
-                    <rect x="3" y="14" width="7" height="7" />
-                    <rect x="14" y="14" width="7" height="7" />
-                  </svg>
-                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
-                } @else if (isCheckedOut()) {
-                  <svg class="attendance-icon attendance-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  <span class="attendance-timer-inside">
-                    <span class="attendance-timer-value" dir="ltr">{{ liveWorkDuration() | persianDigits }}</span>
-                    <span class="attendance-timer-caption">مدت حضور نهایی</span>
-                  </span>
-                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
-                } @else if (showCheckInSuccess()) {
-                  <svg class="attendance-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="7" width="20" height="14" rx="2" />
-                    <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
-                    <path d="M2 13h20" />
-                  </svg>
-                  <span class="attendance-timer-inside">
-                    <span class="attendance-timer-value" dir="ltr">{{ liveWorkDuration() | persianDigits }}</span>
-                    <span class="attendance-timer-caption">مدت حضور امروز</span>
-                  </span>
-                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
-                } @else if (hasActiveCheckIn()) {
-                  <svg class="attendance-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <polyline points="16 17 21 12 16 7" />
-                    <line x1="21" y1="12" x2="9" y2="12" />
-                  </svg>
-                  <span class="attendance-timer-inside">
-                    <span class="attendance-timer-value" dir="ltr">{{ liveWorkDuration() | persianDigits }}</span>
-                    <span class="attendance-timer-caption">مدت حضور امروز</span>
-                  </span>
-                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
-                } @else {
-                  <svg class="attendance-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-                    <polyline points="10 17 5 12 10 7" />
-                    <line x1="5" y1="12" x2="17" y2="12" />
-                  </svg>
-                  <span class="attendance-label">{{ attendanceCircleLabel() }}</span>
-                }
+              <span class="power-face">
+                <span class="power-core">
+                  @if (isProcessing()) {
+                    <span class="power-spinner" aria-hidden="true"></span>
+                    <span class="power-label">{{ attendanceCircleLabel() }}</span>
+                  } @else {
+                    <svg
+                      class="power-glyph"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.85"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+                      <line x1="12" y1="2.5" x2="12" y2="11.5" />
+                    </svg>
+
+                    <span class="power-label">{{ attendanceButtonLabel() }}</span>
+
+                    @if (hasActiveCheckIn() || isCheckedOut()) {
+                      <span class="power-time" dir="ltr">{{ durationLabel() | persianDigits }}</span>
+                    }
+                  }
+                </span>
               </span>
             </button>
           </div>
 
-          <span class="attendance-help">
-            @if (attendanceButtonState() === 'completed') {
-              ثبت تردد امروز پایان یافته است
-            } @else if (isAttendanceBlocked()) {
+          <p class="power-hint min-h-4">
+            @if (isAttendanceBlocked()) {
               ثبت تردد در مرخصی مجاز نیست
             } @else if (viewState() === 'gettingLocation') {
               در حال دریافت موقعیت مکانی...
             } @else if (viewState() === 'submitting') {
               در حال ثبت تردد...
+            } @else if (viewState() === 'scanner') {
+              در انتظار اسکن کد QR محل کار
             } @else if (checkInSuccessVisible()) {
               ثبت ورود با موفقیت انجام شد
+            } @else if (hasActiveCheckIn()) {
+              شما در محل کار حاضر هستید
+            } @else if (attendanceError()) {
+              وضعیت حضور دریافت نشد
+            } @else if (isCheckedOut()) {
+              خروج ثبت شد؛ می‌توانید دوباره ورود ثبت کنید
             } @else {
-              برای ثبت تردد کلیک کنید
+              ورود امروز ثبت نشده است
             }
-          </span>
+          </p>
         </div>
 
         <!-- Attendance information -->
-        <div class="grid w-full grid-cols-2 gap-2 text-xs text-slate-600 sm:grid-cols-3">
-          <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
-            <span class="block text-[10px] text-slate-400">وضعیت</span>
-            <span class="mt-0.5 block font-semibold text-slate-800">
-              {{ attendanceStatusLabel() }}
-            </span>
-          </div>
-          <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
-            <span class="block text-[10px] text-slate-400">ساعت فعلی</span>
-            <span class="mt-0.5 block font-semibold text-slate-800 dir-ltr font-mono">
+        <div class="space-y-3">
+          <!-- Current time -->
+          <div class="rounded-2xl bg-slate-50/80 px-4 py-3.5 text-center lg:text-right">
+            <span class="block text-[11px] font-medium text-slate-400">ساعت فعلی</span>
+            <span
+              class="mt-1 block font-mono text-3xl font-extrabold leading-none tracking-tight text-slate-900"
+              dir="ltr"
+            >
               {{ currentTime() | persianDigits }}
             </span>
           </div>
-          <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
-            <span class="block text-[10px] text-slate-400">زمان ورود</span>
-            <span class="mt-0.5 block font-semibold text-slate-800 dir-ltr font-mono">
-              {{ todayAttendance()?.checkInTime ? (todayCheckInTime() | persianDigits) : 'ثبت نشده' }}
-            </span>
-          </div>
-          <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
-            <span class="block text-[10px] text-slate-400">زمان خروج</span>
-            <span class="mt-0.5 block font-semibold text-slate-800 dir-ltr font-mono">
-              {{ todayAttendance()?.checkOutTime ? (todayCheckOutTime() | persianDigits) : 'ثبت نشده' }}
-            </span>
-          </div>
-          <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
-            <span class="block text-[10px] text-slate-400">مدت تردد</span>
-            <span class="mt-0.5 block font-semibold text-slate-800">
-              {{ todayWorkDuration() | persianDigits }}
-            </span>
-          </div>
-          @if (lastResult()?.data?.shiftName) {
-            <div class="rounded-lg border border-slate-200/60 bg-slate-50 p-2.5">
-              <span class="block text-[10px] text-slate-400">شیفت</span>
-              <span class="mt-0.5 block font-semibold text-slate-800">
-                {{ lastResult()?.data?.shiftName }}
-                @if (lastResult()?.data?.isLate) {
-                  <span class="text-amber-600"> (تأخیر)</span>
-                }
-                @if (lastResult()?.data?.isEarlyDeparture) {
-                  <span class="text-amber-600"> (خروج زودهنگام)</span>
-                }
+
+          <!-- Check-in, check-out and duration -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-white px-2 py-3 text-center ring-1 ring-slate-100">
+              <span class="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                  <polyline points="10 17 5 12 10 7" />
+                  <line x1="5" y1="12" x2="17" y2="12" />
+                </svg>
+                ورود
+              </span>
+              <span class="mt-1.5 block font-mono text-base font-bold text-slate-800" dir="ltr">
+                {{ todayCheckInTime() | persianDigits }}
               </span>
             </div>
+
+            <div class="rounded-2xl bg-white px-2 py-3 text-center ring-1 ring-slate-100">
+              <span class="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                خروج
+              </span>
+              <span class="mt-1.5 block font-mono text-base font-bold text-slate-800" dir="ltr">
+                {{ todayCheckOutTime() | persianDigits }}
+              </span>
+            </div>
+
+            <div class="rounded-2xl bg-white px-2 py-3 text-center ring-1 ring-slate-100">
+              <span class="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 3" />
+                </svg>
+                مدت حضور
+              </span>
+              <span class="mt-1.5 block text-base font-bold text-slate-800">
+                {{ durationLabel() | persianDigits }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Today's sessions: the open session first, then the finished ones -->
+          @if (sessionRows().length > 0) {
+            <div class="rounded-2xl bg-white px-3.5 py-3 ring-1 ring-slate-100">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-medium text-slate-400">جلسات امروز</span>
+                <span class="text-[10px] font-semibold text-slate-500">
+                  {{ sessionRows().length | persianDigits }} جلسه
+                </span>
+              </div>
+              <ul class="mt-1.5 divide-y divide-slate-100">
+                @for (row of sessionRows(); track row.id) {
+                  <li class="flex items-center justify-between gap-2 py-1.5 text-[11px]">
+                    <span class="text-slate-500">
+                      <bdi dir="ltr" class="font-semibold text-slate-700">{{
+                        row.checkIn | persianDigits
+                      }}</bdi>
+                      -
+                      <bdi dir="ltr" class="font-semibold text-slate-700">{{
+                        row.checkOut | persianDigits
+                      }}</bdi>
+                    </span>
+                    <span
+                      class="shrink-0 font-semibold"
+                      [ngClass]="row.isOpen ? 'text-emerald-600' : 'text-slate-600'"
+                    >
+                      {{ row.duration | persianDigits }}
+                      @if (row.isOpen) {
+                        <span class="font-medium text-emerald-600">(در جریان)</span>
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            </div>
           }
+
+          <!-- Workplace and attendance method -->
+          <div class="rounded-2xl bg-slate-50/80 px-3.5 py-3">
+            @if (workLocationState() === 'loading') {
+              <p class="text-[11px] text-slate-400">در حال دریافت محل‌های کار...</p>
+            } @else if (workLocationState() === 'empty') {
+              <p class="text-[11px] font-medium leading-5 text-amber-700">
+                هیچ محل کار فعالی برای شما ثبت نشده است. ثبت تردد تا تعیین محل کار توسط مدیر مرکز ممکن نیست.
+              </p>
+            } @else if (workLocationState() === 'failed') {
+              <p class="text-[11px] font-medium leading-5 text-rose-700">
+                دریافت محل‌های کار ناموفق بود.
+                <button type="button" (click)="loadWorkLocations(true)" class="font-bold underline">
+                  تلاش مجدد
+                </button>
+              </p>
+            } @else {
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-medium text-slate-400">محل کار</span>
+                @if (selectedWorkLocation()) {
+                  <span
+                    class="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                    [ngClass]="
+                      requiresQrCode()
+                        ? 'bg-indigo-100/80 text-indigo-700'
+                        : 'bg-emerald-100/80 text-emerald-700'
+                    "
+                  >
+                    {{ selectedModeLabel() }}
+                  </span>
+                }
+              </div>
+
+              @if (workLocations().length > 1) {
+                <select
+                  class="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                  [value]="selectedWorkLocation()?.workLocationId ?? ''"
+                  (change)="onWorkLocationSelect(($any($event.target)).value)"
+                  [disabled]="!canSelectLocation()"
+                  aria-label="انتخاب محل کار"
+                >
+                  <option value="" disabled>یک محل کار انتخاب کنید</option>
+                  @for (location of workLocations(); track location.workLocationId) {
+                    <option [value]="location.workLocationId">{{ location.name }}</option>
+                  }
+                </select>
+              } @else if (workLocations().length === 1) {
+                <p class="mt-1 truncate text-sm font-bold text-slate-800">{{ workLocations()[0].name }}</p>
+              }
+
+              @if (selectedAddressLabel()) {
+                <p class="mt-1 truncate text-[11px] text-slate-500">{{ selectedAddressLabel() }}</p>
+              }
+
+              @if (selectedWorkLocation() && (allowedRadiusLabel() || gpsVerified())) {
+                <p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
+                  @if (allowedRadiusLabel()) {
+                    <span>شعاع مجاز {{ allowedRadiusLabel() | persianDigits }} متر</span>
+                  }
+                  @if (gpsVerified()) {
+                    <span class="font-semibold text-emerald-600">موقعیت مکانی تأیید شد</span>
+                  }
+                </p>
+              }
+            }
+          </div>
         </div>
       </div>
 
-      <!-- Work location selection and change -->
-      <div class="mt-4 space-y-2">
-        @if (workLocationState() === 'loading') {
-          <div class="text-xs text-slate-400">در حال دریافت محل‌های کار...</div>
-        } @else if (workLocationState() === 'empty') {
-          <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-            هیچ محل کار فعالی برای شما یافت نشد.
-          </div>
-        } @else if (workLocationState() === 'failed') {
-          <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-            دریافت محل‌های کار ناموفق بود.
-            <button type="button" (click)="loadWorkLocations(true)" class="mr-2 font-semibold underline">تلاش مجدد</button>
-          </div>
-        } @else {
-          @if (workLocations().length === 1) {
-            <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-              <div class="min-w-0">
-                <span class="block text-[10px] text-slate-400">محل کار</span>
-                <span class="font-semibold text-slate-800">{{ workLocations()[0].name }}</span>
-              </div>
-            </div>
-          } @else if (workLocations().length > 1) {
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <label class="mb-1 block text-[10px] text-slate-400">محل کار</label>
-              <select
-                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                [value]="selectedWorkLocation()?.workLocationId ?? ''"
-                (change)="onWorkLocationSelect(($any($event.target)).value)"
-                [disabled]="!canSelectLocation()"
-              >
-                <option value="" disabled>یک محل کار انتخاب کنید</option>
-                @for (location of workLocations(); track location.workLocationId) {
-                  <option [value]="location.workLocationId">{{ location.name }}</option>
-                }
-              </select>
-              @if (selectedWorkLocation()) {
-                <p class="mt-1 text-[11px] text-slate-500">{{ selectedAddressLabel() }}</p>
-              }
-            </div>
-          }
-        }
-
-        @if (selectedWorkLocation(); as location) {
-          <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-            <span>روش: {{ locationModeLabel(location) }}</span>
-            @if (allowedRadiusLabel()) {
-              <span>شعاع مجاز: {{ allowedRadiusLabel() }} متر</span>
-            }
-            @if (gpsVerified()) {
-              <span class="text-emerald-600">GPS تأیید شد</span>
-            }
-          </div>
-        }
-      </div>
-
       @if (errorMessage()) {
-        <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-          <p>{{ errorMessage() }}</p>
+        <div class="mx-4 mb-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:mx-6">
+          <p class="font-medium">{{ errorMessage() }}</p>
           @if (gpsHint()) {
-            <p class="mt-1 text-xs text-rose-700">{{ gpsHint() }}</p>
+            <p class="mt-1 text-[11px] text-rose-700">{{ gpsHint() }}</p>
           }
           <div class="mt-2 flex flex-wrap gap-2">
             @if (canRetry()) {
-              <button type="button" (click)="onRetry()" class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700">
+              <button type="button" (click)="onRetry()" class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700">
                 تلاش مجدد
               </button>
             }
-            <button type="button" (click)="onViewTodayStatus()" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+            <button type="button" (click)="onViewTodayStatus()" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">
               بازگشت
             </button>
           </div>
@@ -260,30 +305,21 @@
       }
 
       @if (viewState() === 'success' && lastResult()) {
-        <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+        <div class="mx-4 mb-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:mx-6">
           <p class="font-semibold">{{ lastResultTitle() }}</p>
           @if (lastResult()?.data?.workLocationName) {
-            <p class="mt-0.5 text-xs text-emerald-700">{{ lastResult()?.data?.workLocationName }}</p>
+            <p class="mt-0.5 text-[11px] text-emerald-700">{{ lastResult()?.data?.workLocationName }}</p>
           }
-          <button type="button" (click)="onViewTodayStatus()" class="mt-2 rounded-lg border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+          <button type="button" (click)="onViewTodayStatus()" class="mt-2 rounded-lg px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
             مشاهده وضعیت امروز
           </button>
         </div>
       }
 
       @if (attendanceError()) {
-        <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-          بارگذاری اطلاعات تردد ناموفق بود.
-          <button type="button" (click)="loadTodayAttendance()" class="mr-2 font-semibold underline">تلاش مجدد</button>
-        </div>
-      }
-
-      @if (todayAttendance(); as att) {
-        <div class="mt-4 flex items-center justify-between text-xs text-slate-500">
-          <span>روش ثبت: {{ att.method }}</span>
-          @if (att.checkOutTime) {
-            <span>خروج: {{ todayCheckOutTime() | persianDigits }}</span>
-          }
+        <div class="mx-4 mb-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:mx-6">
+          بارگذاری اطلاعات حضور ناموفق بود.
+          <button type="button" (click)="loadTodayAttendance()" class="mr-1 font-semibold underline">تلاش مجدد</button>
         </div>
       }
     }
@@ -295,19 +331,15 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2"/>
-              <path d="M16 2v4M8 2v4M3 10h18"/>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
             </svg>
           </div>
           <div>
-            <p class="text-sm font-bold text-amber-800">
-              {{ leaveRestrictionBannerMessage() }}
-            </p>
+            <p class="text-sm font-bold text-amber-800">{{ leaveRestrictionBannerMessage() }}</p>
             @if (activeLeaveInfo()?.leaveCategoryName) {
-              <p class="mt-0.5 text-xs text-amber-700">
-                نوع مرخصی: {{ activeLeaveInfo()?.leaveCategoryName }}
-              </p>
+              <p class="mt-0.5 text-xs text-amber-700">نوع مرخصی: {{ activeLeaveInfo()?.leaveCategoryName }}</p>
             }
           </div>
         </div>
@@ -322,7 +354,7 @@
     </div>
   }
 
-  <!-- Leave summary (compact) -->
+  <!-- Leave summary -->
   <section>
     <h2 class="mb-3 text-sm font-semibold text-slate-500">خلاصه مرخصی</h2>
     @if (isLoadingLeaves()) {
@@ -332,24 +364,24 @@
     } @else {
       <div class="grid grid-cols-3 gap-3">
         <app-summary-card label="مرخصی در انتظار" [value]="leaveSummary()?.pendingCount ?? 0" tone="warning">
-          <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <polyline points="12 6 12 12 16 14"/>
+          <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
           </svg>
         </app-summary-card>
 
         <app-summary-card label="مرخصی تایید شده" [value]="leaveSummary()?.approvedCount ?? 0" tone="success">
-          <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-            <polyline points="22 4 12 14.01 9 11.01"/>
+          <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
           </svg>
         </app-summary-card>
 
         <app-summary-card label="مرخصی رد شده" [value]="leaveSummary()?.rejectedCount ?? 0" tone="danger">
-          <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="15" y1="9" x2="9" y2="15"/>
-            <line x1="9" y1="9" x2="15" y2="15"/>
+          <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="15" y1="9" x2="9" y2="15" />
+            <line x1="9" y1="9" x2="15" y2="15" />
           </svg>
         </app-summary-card>
       </div>
@@ -358,11 +390,9 @@
 
   <!-- Recent leave requests -->
   <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <div class="mb-4 flex items-center justify-between">
-      <div>
-        <h2 class="text-sm font-semibold text-slate-700">آخرین درخواست‌های مرخصی</h2>
-        <p class="mt-0.5 text-xs text-slate-400">درخواست‌های اخیر ثبت شده در سیستم</p>
-      </div>
+    <div class="mb-4">
+      <h2 class="text-sm font-semibold text-slate-700">آخرین درخواست‌های مرخصی</h2>
+      <p class="mt-0.5 text-xs text-slate-400">درخواست‌های اخیر ثبت شده در سیستم</p>
     </div>
 
     @if (isLoadingLeaves()) {
@@ -407,8 +437,8 @@
     }
   </section>
 
-  <!-- Quick access -->
-  <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+  <!-- Quick access: desktop only -->
+  <section class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:block">
     <div class="mb-4">
       <h2 class="text-sm font-semibold text-slate-700">دسترسی‌های سریع</h2>
       <p class="mt-0.5 text-xs text-slate-400">عملیات و امکانات پرکاربرد پنل کارمند</p>
@@ -420,7 +450,7 @@
         class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5 transition-colors hover:bg-slate-100"
       >
         <div class="flex items-center gap-3">
-          <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 font-bold">
+          <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 font-bold text-emerald-700">
             +
           </span>
           <div>
@@ -428,8 +458,8 @@
             <p class="text-[11px] text-slate-400">ثبت مرخصی روزانه یا ساعتی جدید</p>
           </div>
         </div>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rotate-180 text-slate-400">
-          <polyline points="9 18 15 12 9 6"/>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rotate-180 text-slate-400" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6" />
         </svg>
       </a>
     </div>

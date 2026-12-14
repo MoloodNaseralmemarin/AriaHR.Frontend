@@ -8,12 +8,11 @@ import { PwaStartupService } from './core/services/pwa-startup.service';
 import { SplashScreenComponent } from './shared/components/splash-screen/splash-screen.component';
 import { LogoutModalComponent } from './shared/components/logout-modal/logout-modal.component';
 import { ToastContainerComponent } from './shared/components/toast-container/toast-container.component';
-import { SessionExpiredModalComponent } from './shared/components/session-expired-modal/session-expired-modal.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, SplashScreenComponent, LogoutModalComponent, ToastContainerComponent, SessionExpiredModalComponent],
+  imports: [CommonModule, RouterOutlet, SplashScreenComponent, LogoutModalComponent, ToastContainerComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

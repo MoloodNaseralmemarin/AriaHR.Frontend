@@ -7,7 +7,6 @@ import { of } from 'rxjs';
 import { NotificationService } from '../services/notification.service';
 import { AuthService } from './auth.service';
 import { AuthApiService } from './auth-api.service';
-import { SessionTimerService } from '../services/session-timer.service';
 
 /**
  * Minimal in-memory Web Storage implementation.
@@ -96,7 +95,6 @@ describe('AuthService Startup Invalidation (Isolated Unit Tests)', () => {
       { provide: AuthApiService, useValue: authApiMock },
       { provide: Router, useValue: routerMock },
       { provide: NotificationService, useValue: notificationMock },
-      { provide: SessionTimerService, useClass: SessionTimerService },
       { provide: AuthService, useClass: AuthService },
     ], {} as EnvironmentInjector);
 

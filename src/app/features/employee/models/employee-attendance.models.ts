@@ -21,6 +21,11 @@ export interface AttendanceRecordDto {
   /** UTC timestamp of the check-in. */
   checkInTime: string;
   checkOutTime?: string | null;
+  /**
+   * Finalized duration persisted by the backend, in whole minutes.
+   * Optional: when it is absent the UI derives the value from the timestamps.
+   */
+  durationInMinutes?: number | null;
   checkInLatitude?: number | null;
   checkInLongitude?: number | null;
   checkOutLatitude?: number | null;
