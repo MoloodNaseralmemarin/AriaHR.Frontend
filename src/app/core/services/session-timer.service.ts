@@ -1,24 +1,41 @@
 import { Injectable, signal, computed, OnDestroy } from '@angular/core';
 
+/** Timestamp (ISO string) of the backend-provided session end. */
 const STORAGE_KEY = 'aria_hr_session_expires_at';
+/** Session warning starts below this value (30 minutes). */
+const WARNING_THRESHOLD_MS = 30 * 60 * 1000;
+/** Session is critical below this value (5 minutes). */
+const CRITICAL_THRESHOLD_MS = 5 * 60 * 1000;
 
 function pad(value: number): string {
   return value.toString().padStart(2, '0');
 }
 
-function formatRemaining(ms: number): string {
-  if (ms < 0) {
-    ms = 0;
-  }
-  const totalSeconds = Math.floor(ms / 1000);
+/**
+ * Formats the remaining time as HH:MM:SS.
+ *
+ * Seconds are rounded up, so a fresh 8-hour session shows `08:00:00` for its
+ * whole first second instead of immediately dropping to `07:59:59`.
+ */
+export function formatSessionRemaining(ms: number): string {
+  const safeMs = Math.max(0, ms);
+  const totalSeconds = Math.ceil(safeMs / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
-type SessionState = 'idle' | 'normal' | 'warning' | 'critical' | 'expired';
+export type SessionState = 'idle' | 'normal' | 'warning' | 'critical' | 'expired';
 
+/**
+ * Single source of truth for the authentication session countdown.
+ *
+ * The expiration timestamp comes from the backend (explicit value or the JWT
+ * `exp` claim) and is persisted, so a page refresh keeps the same remaining
+ * time. One interval is shared by every consumer, and the timestamp is
+ * synchronized across tabs through `BroadcastChannel` and `storage` events.
+ */
 @Injectable({ providedIn: 'root' })
 export class SessionTimerService implements OnDestroy {
   private intervalId: ReturnType<typeof setInterval> | null = null;
@@ -26,49 +43,36 @@ export class SessionTimerService implements OnDestroy {
   private readonly expiredCallbacks: Array<() => void> = [];
   private storageListener: ((event: StorageEvent) => void) | null = null;
   private visibilityListener: (() => void) | null = null;
+  private expiryNotified = false;
 
   readonly expiresAt = signal<Date | null>(this.readStorage());
   readonly remainingMs = signal<number>(this.computeRemaining(this.expiresAt()));
   readonly expired = signal<boolean>(this.isAlreadyExpired(this.expiresAt()));
 
   readonly state = computed<SessionState>(() => {
-    const expiry = this.expiresAt();
-    if (!expiry) {
+    if (!this.expiresAt()) {
       return 'idle';
     }
     if (this.expired() || this.remainingMs() <= 0) {
       return 'expired';
     }
     const remaining = this.remainingMs();
-    if (remaining < 5 * 60 * 1000) {
+    if (remaining < CRITICAL_THRESHOLD_MS) {
       return 'critical';
     }
-    if (remaining < 30 * 60 * 1000) {
+    if (remaining < WARNING_THRESHOLD_MS) {
       return 'warning';
     }
     return 'normal';
   });
 
-  readonly formatted = computed<string>(() => formatRemaining(this.remainingMs()));
+  readonly formatted = computed<string>(() => formatSessionRemaining(this.remainingMs()));
 
   readonly isVisible = computed<boolean>(() => this.expiresAt() !== null);
 
-  /** Registers a callback invoked when the session becomes expired. */
+  /** Registers a callback invoked once when the session becomes expired. */
   onExpired(callback: () => void): void {
     this.expiredCallbacks.push(callback);
-  }
-
-  private notifyExpired(): void {
-    // Defer to avoid reentrancy during signal updates.
-    setTimeout(() => {
-      for (const cb of this.expiredCallbacks) {
-        try {
-          cb();
-        } catch {
-          // ignore
-        }
-      }
-    }, 0);
   }
 
   constructor() {
@@ -91,7 +95,7 @@ export class SessionTimerService implements OnDestroy {
       try {
         this.expiryChannel = new BroadcastChannel('aria_hr_session');
         this.expiryChannel.onmessage = (event: MessageEvent) => {
-          this.applyExpiration(event.data?.expiresAt ?? null, false);
+          this.applyExpiration(event.data?.expiresAt ?? null);
         };
       } catch {
         this.expiryChannel = null;
@@ -114,39 +118,35 @@ export class SessionTimerService implements OnDestroy {
       }
     }
 
+    this.expiryNotified = false;
     this.expired.set(false);
     this.expiresAt.set(date);
     this.remainingMs.set(this.computeRemaining(date));
     this.persist(date);
     this.broadcast(date);
-    if (date && this.computeRemaining(date) > 0) {
+
+    if (!date) {
+      this.stopInterval();
+      return;
+    }
+
+    if (this.computeRemaining(date) > 0) {
       this.ensureInterval();
-    } else if (date) {
+    } else {
       this.expired.set(true);
       this.stopInterval();
       this.notifyExpired();
-    } else {
-      this.stopInterval();
     }
   }
 
   /** Clears the session timer (used on logout). */
   clear(): void {
+    this.expiryNotified = false;
     this.expired.set(false);
     this.expiresAt.set(null);
     this.remainingMs.set(0);
     this.persist(null);
     this.broadcast(null);
-    this.stopInterval();
-  }
-
-  /** Marks the session as expired without clearing the timestamp. */
-  markExpired(): void {
-    if (this.expired()) {
-      return;
-    }
-    this.expired.set(true);
-    this.remainingMs.set(0);
     this.stopInterval();
   }
 
@@ -206,7 +206,7 @@ export class SessionTimerService implements OnDestroy {
     }
   }
 
-  private applyExpiration(value: string | null, persist = false): void {
+  private applyExpiration(value: string | null): void {
     let date: Date | null = null;
     if (value) {
       date = new Date(value);
@@ -216,20 +216,28 @@ export class SessionTimerService implements OnDestroy {
     }
 
     const alreadyExpired = this.isAlreadyExpired(date);
-    this.expired.set(alreadyExpired);
     this.expiresAt.set(date);
     this.remainingMs.set(this.computeRemaining(date));
-    if (persist) {
-      this.persist(date);
-    }
-    if (date && !alreadyExpired) {
-      this.ensureInterval();
-    } else {
+
+    if (!date) {
+      this.expiryNotified = false;
+      this.expired.set(false);
       this.stopInterval();
-      if (alreadyExpired) {
+      return;
+    }
+
+    if (alreadyExpired) {
+      if (!this.expired()) {
+        this.expired.set(true);
         this.notifyExpired();
       }
+      this.stopInterval();
+      return;
     }
+
+    this.expiryNotified = false;
+    this.expired.set(false);
+    this.ensureInterval();
   }
 
   private isAlreadyExpired(date: Date | null): boolean {
@@ -257,13 +265,29 @@ export class SessionTimerService implements OnDestroy {
     }
   }
 
+  private notifyExpired(): void {
+    if (this.expiryNotified) {
+      return;
+    }
+    this.expiryNotified = true;
+    // Defer to avoid reentrancy during signal updates.
+    setTimeout(() => {
+      for (const cb of this.expiredCallbacks) {
+        try {
+          cb();
+        } catch {
+          // ignore
+        }
+      }
+    }, 0);
+  }
+
   private ensureInterval(): void {
     if (this.intervalId) {
       return;
     }
     this.intervalId = setInterval(() => {
-      const date = this.expiresAt();
-      const remaining = this.computeRemaining(date);
+      const remaining = this.computeRemaining(this.expiresAt());
       this.remainingMs.set(remaining);
       if (remaining <= 0) {
         this.expired.set(true);
