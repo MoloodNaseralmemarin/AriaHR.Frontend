@@ -107,6 +107,8 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   // Live work-duration timer (authoritative source: currentRecord check-in time).
   readonly liveWorkDuration = signal<string>('00:00:00');
   private workTimerInterval: number | null = null;
+  readonly checkInSuccessVisible = signal(false);
+  private checkInSuccessTimeout: number | null = null;
 
   readonly isLoadingUser = signal<boolean>(!this.authService.userDetails() && !this.authService.currentUser());
 
@@ -346,22 +348,32 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     formatWorkDuration(this.todayAttendance()?.checkInTime, this.todayAttendance()?.checkOutTime),
   );
 
+  readonly showCheckInSuccess = computed(
+    () =>
+      this.checkInSuccessVisible() &&
+      (this.hasActiveCheckIn() ||
+        (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn')),
+  );
+
   readonly isAttendanceActionAllowed = computed(() => {
     return (
       !this.isLoadingAttendance() &&
       !this.attendanceError() &&
       !this.isCheckedOut() &&
       !this.isAttendanceBlocked() &&
+      !this.checkInSuccessVisible() &&
       this.viewState() !== 'submitting' &&
       this.viewState() !== 'gettingLocation' &&
+      this.viewState() !== 'scanner' &&
       this.viewState() !== 'loading'
     );
   });
 
   readonly attendanceButtonLabel = computed(() => {
     if (this.isCheckedOut()) return 'خروج شما ثبت شد';
+    if (this.showCheckInSuccess()) return 'حاضر هستید';
     if (this.hasActiveCheckIn()) return 'ثبت خروج';
-    return 'ثبت حضور';
+    return 'ثبت ورود';
   });
 
   readonly attendanceCircleLabel = computed(() => {
@@ -369,20 +381,24 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     if (this.viewState() === 'submitting') return 'در حال ثبت تردد...';
     if (this.viewState() === 'scanner') return 'در انتظار اسکن QR محل کار';
     if (this.isCheckedOut()) return 'خروج شما ثبت شد';
+    if (this.showCheckInSuccess()) return 'حاضر هستید';
     if (this.hasActiveCheckIn() || (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn')) {
       return 'ثبت خروج';
     }
-    return 'ثبت حضور';
+    return 'ثبت ورود';
   });
 
   readonly circleStateClass = computed(() => {
-    const isCheckout = this.hasActiveCheckIn() || (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn');
+    const confirmedCheckIn =
+      this.hasActiveCheckIn() ||
+      (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn');
     if (this.viewState() === 'gettingLocation' || this.viewState() === 'submitting') {
-      return isCheckout ? 'state-gps state-checkout' : 'state-gps state-checkin';
+      return confirmedCheckIn ? 'state-gps state-checkout' : 'state-gps state-checkin';
     }
     if (this.viewState() === 'scanner') return 'state-qr';
     if (this.isCheckedOut()) return 'state-completed';
-    if (isCheckout) return 'state-checkout';
+    if (this.showCheckInSuccess()) return 'state-present';
+    if (confirmedCheckIn) return 'state-checkout';
     if (!this.isAttendanceActionAllowed()) return 'state-disabled';
     return 'state-checkin';
   });
@@ -400,7 +416,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   readonly attendanceStatusLabel = computed(() => {
     if (this.isCheckedOut()) return 'خروج ثبت شده';
     if (this.hasActiveCheckIn()) return 'حاضر (ورود ثبت شده)';
-    return 'در انتظار ثبت حضور';
+    return 'در انتظار ثبت ورود';
   });
 
   readonly attendanceSummaryTone = computed<SummaryTone>(() => {
@@ -424,9 +440,9 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   readonly isCheckedIn = computed(() => this.hasActiveCheckIn());
 
-  readonly pendingActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت حضور'));
+  readonly pendingActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
 
-  readonly nextActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت حضور'));
+  readonly nextActionLabel = computed(() => (this.isCheckedIn() ? 'ثبت خروج' : 'ثبت ورود'));
 
   readonly lastResultTitle = computed(() => {
     const action = this.lastResult()?.data?.attendanceAction;
@@ -453,6 +469,26 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  private showCheckInConfirmation(): void {
+    this.clearCheckInConfirmation();
+    this.checkInSuccessVisible.set(true);
+    if (typeof window === 'undefined') {
+      return;
+    }
+    this.checkInSuccessTimeout = window.setTimeout(() => {
+      this.checkInSuccessVisible.set(false);
+      this.checkInSuccessTimeout = null;
+    }, 4200);
+  }
+
+  private clearCheckInConfirmation(): void {
+    if (this.checkInSuccessTimeout !== null) {
+      clearTimeout(this.checkInSuccessTimeout);
+      this.checkInSuccessTimeout = null;
+    }
+    this.checkInSuccessVisible.set(false);
+  }
+
   private readonly onWindowFocus = (): void => this.handleContextRefresh();
   private readonly onVisibilityChange = (): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
@@ -477,6 +513,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.clearCheckInConfirmation();
     this.stopCountdown();
     this.stopWorkTimer();
     this.stopClock();
@@ -653,6 +690,9 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   onAttendanceButtonClick(): void {
+    if (this.checkInSuccessVisible()) {
+      return;
+    }
     this.onStartScan();
   }
 
@@ -819,7 +859,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         this.submitAttendance(position);
       },
       (error) => {
-        let msg = 'دسترسی به موقعیت مکانی فعال نیست. برای ثبت حضور، دسترسی موقعیت مکانی را فعال کنید.';
+        let msg = 'دسترسی به موقعیت مکانی فعال نیست. برای ثبت ورود، دسترسی موقعیت مکانی را فعال کنید.';
 
         if (error.code === error.TIMEOUT) {
           this.gpsPhase.set('timeout');
@@ -942,6 +982,11 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           this.qrPhase.set('idle');
           this.canRetry.set(false);
           this.viewState.set('success');
+          if (response?.data?.attendanceAction === 'CheckIn') {
+            this.showCheckInConfirmation();
+          } else {
+            this.clearCheckInConfirmation();
+          }
           this.loadAttendance();
           // Persist the selected location after a successful operation.
           const selected = this.selectedWorkLocation();
@@ -1035,6 +1080,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.errorMessage.set(null);
     this.lastResult.set(null);
     this.canRetry.set(false);
+    this.clearCheckInConfirmation();
     this.viewState.set('ready');
     this.loadAttendance();
   }
@@ -1167,10 +1213,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   private startWorkTimer(): void {
+    this.updateWorkTimer();
     if (this.workTimerInterval !== null) {
       return;
     }
-    this.updateWorkTimer();
     if (typeof window === 'undefined') {
       return;
     }

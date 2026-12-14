@@ -237,4 +237,71 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
     expect(component.remainingCountdown()).not.toBeNull();
     component.ngOnDestroy();
   });
+
+  it('should derive the live timer from the server check-in timestamp', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T15:45:10.000Z'));
+
+    const component = createComponent();
+    component.currentRecord.set({
+      ...openRecord,
+      checkInTime: '2026-01-01T12:00:00.000Z',
+      checkOutTime: null,
+    });
+    (component as unknown as { syncWorkTimer: () => void }).syncWorkTimer();
+
+    expect(component.liveWorkDuration()).toBe('03:45:10');
+
+    component.ngOnDestroy();
+    vi.useRealTimers();
+  });
+
+  it('should freeze the final timer after check-out', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T18:20:00.000Z'));
+
+    const component = createComponent();
+    component.currentRecord.set({
+      ...openRecord,
+      checkInTime: '2026-01-01T08:00:00.000Z',
+      checkOutTime: '2026-01-01T16:20:00.000Z',
+    });
+    (component as unknown as { syncWorkTimer: () => void }).syncWorkTimer();
+
+    expect(component.liveWorkDuration()).toBe('08:20:00');
+
+    component.ngOnDestroy();
+    vi.useRealTimers();
+  });
+
+  it('should map attendance states to the premium circle labels', () => {
+    const component = createComponent();
+    component.isLoadingAttendance.set(false);
+    component.attendanceError.set(false);
+    component.viewState.set('ready');
+
+    expect(component.circleStateClass()).toBe('state-checkin');
+    expect(component.attendanceCircleLabel()).toBe('ثبت ورود');
+
+    component.viewState.set('gettingLocation');
+    expect(component.circleStateClass()).toBe('state-gps state-checkin');
+    expect(component.attendanceCircleLabel()).toBe('در حال بررسی موقعیت مکانی...');
+
+    component.viewState.set('scanner');
+    expect(component.circleStateClass()).toBe('state-qr');
+    expect(component.attendanceCircleLabel()).toBe('در انتظار اسکن QR محل کار');
+
+    component.viewState.set('ready');
+    component.currentRecord.set(openRecord);
+    expect(component.circleStateClass()).toBe('state-checkout');
+    expect(component.attendanceCircleLabel()).toBe('ثبت خروج');
+
+    component.currentRecord.set({
+      ...openRecord,
+      checkOutTime: new Date().toISOString(),
+      status: 'Completed',
+    });
+    expect(component.circleStateClass()).toBe('state-completed');
+    expect(component.attendanceCircleLabel()).toBe('خروج شما ثبت شد');
+  });
 });
