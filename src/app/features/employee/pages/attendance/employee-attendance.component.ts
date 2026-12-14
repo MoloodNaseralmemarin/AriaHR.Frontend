@@ -30,6 +30,7 @@ import {
   ScanAttendanceRequestDto,
 } from '../../models/employee-attendance.models';
 import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
+import { AttendanceCircleComponent } from '../../../../shared/components/attendance-circle/attendance-circle.component';
 import {
   getAttendanceErrorCode,
   getAttendanceErrorMessage,
@@ -107,6 +108,7 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
     EmptyStateComponent,
     SkeletonLoaderComponent,
     QrScannerComponent,
+    AttendanceCircleComponent,
   ],
   templateUrl: './employee-attendance.component.html',
   styleUrls: ['./employee-attendance.component.css'],
@@ -282,6 +284,10 @@ export class EmployeeAttendanceComponent implements OnInit {
   });
 
   readonly checkInTime = computed(() => formatAttendanceTime(this.todayRecord()?.checkInTime));
+  readonly todayCheckInDate = computed(() => {
+    const value = this.todayRecord()?.checkInTime;
+    return value ? new Date(value) : null;
+  });
   readonly checkOutTime = computed(() => formatAttendanceTime(this.todayRecord()?.checkOutTime));
   readonly workDuration = computed(() =>
     formatWorkDuration(this.todayRecord()?.checkInTime, this.todayRecord()?.checkOutTime),

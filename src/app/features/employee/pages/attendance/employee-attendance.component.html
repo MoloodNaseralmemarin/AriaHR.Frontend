@@ -242,6 +242,16 @@
               <app-skeleton-loader variant="row" [count]="3"></app-skeleton-loader>
             </div>
           } @else {
+            <!-- Attendance circle -->
+            <div class="flex justify-center py-4">
+              <app-attendance-circle
+                size="md"
+                [checkInAt]="todayCheckInDate()"
+                (checkIn)="onStartScan()"
+                (checkOut)="onStartScan()"
+              ></app-attendance-circle>
+            </div>
+
             <!-- Today's times -->
             <div
               class="grid grid-cols-3 gap-2 border-b border-slate-100 px-4 py-3 text-center sm:px-5"

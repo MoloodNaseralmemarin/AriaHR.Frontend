@@ -43,7 +43,19 @@ export interface VerifyOtpResponseDto {
   readonly token?: string;
   readonly accessToken?: string;
   readonly refreshToken?: string;
+  readonly expiresAt?: string;
+  readonly refreshTokenExpiresAt?: string;
   readonly user?: AuthUserDto;
+}
+
+/** Response DTO returned by the refresh-token endpoint. */
+export interface RefreshTokenResponseDto {
+  readonly accessToken?: string;
+  readonly token?: string;
+  readonly refreshToken?: string;
+  readonly accessTokenExpiration?: string;
+  readonly refreshTokenExpiration?: string;
+  readonly expiresIn?: number;
 }
 
 /** Legacy aliases for backward compatibility if needed across features. */
