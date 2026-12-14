@@ -20,6 +20,7 @@ import {
   formatAttendanceTime,
   formatWorkDuration,
   getAttendanceStatusMeta,
+  resolveDurationMinutes,
   toApiDate,
 } from '../../../../shared/utils/attendance-status.util';
 import { AttendanceService } from '../../services/attendance.service';
@@ -261,6 +262,73 @@ export class EmployeeAttendanceComponent implements OnInit {
     return fromHistory ?? this.currentRecord();
   });
 
+  /**
+   * Every attendance session of the current day, newest first.
+   * The page only reads attendance now; check-in and check-out happen on the
+   * employee dashboard, so a day can hold several independent sessions.
+   */
+  readonly todaySessions = computed<AttendanceRecordDto[]>(() => {
+    const today = toApiDate(new Date());
+    const list = this.history().filter(
+      (record) => !!record.checkInTime && toApiDate(new Date(record.checkInTime)) === today,
+    );
+
+    const open = this.currentRecord();
+    if (open && !list.some((record) => record.id === open.id)) {
+      list.push(open);
+    }
+
+    return list.sort(
+      (a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime(),
+    );
+  });
+
+  /** One row per session of the current day, ready for the template. */
+  readonly todaySessionRows = computed(() =>
+    this.todaySessions().map((record) => {
+      const isOpen = !record.checkOutTime;
+      return {
+        id: record.id,
+        checkIn: formatAttendanceTime(record.checkInTime),
+        checkOut: formatAttendanceTime(record.checkOutTime),
+        isOpen,
+        duration: isOpen
+          ? 'در جریان'
+          : formatWorkDuration(record.checkInTime, record.checkOutTime, record.durationInMinutes),
+        status: getAttendanceStatusMeta(record.status),
+      };
+    }),
+  );
+
+  /** Total time of the finished sessions of the current day. */
+  readonly todayTotalDuration = computed(() => {
+    const minutes = this.todaySessions().reduce(
+      (total, record) =>
+        total +
+        (resolveDurationMinutes(record.checkInTime, record.checkOutTime, record.durationInMinutes) ?? 0),
+      0,
+    );
+    return this.todaySessions().length === 0 ? '—' : formatWorkDuration(null, null, minutes);
+  });
+
+  /** First check-in of the current day. */
+  readonly todayFirstCheckIn = computed(() => {
+    const sessions = this.todaySessions();
+    if (sessions.length === 0) {
+      return formatAttendanceTime(null);
+    }
+    return formatAttendanceTime(sessions[sessions.length - 1].checkInTime);
+  });
+
+  /** Last check-out of a finished session of the current day. */
+  readonly todayLastCheckOut = computed(() => {
+    const closed = this.todaySessions().filter((record) => !!record.checkOutTime);
+    if (closed.length === 0) {
+      return formatAttendanceTime(null);
+    }
+    return formatAttendanceTime(closed[0].checkOutTime);
+  });
+
   readonly isCheckedIn = computed(() => this.currentRecord() !== null);
   readonly pendingActionLabel = computed(() =>
     this.pendingAction === 'CheckOut' ? 'ثبت خروج' : 'ثبت ورود',
@@ -271,8 +339,8 @@ export class EmployeeAttendanceComponent implements OnInit {
 
   readonly todayStateLabel = computed(() => {
     if (this.isCheckedIn()) return 'در محل کار (حاضر)';
-    if (this.isCheckedOut()) {
-      return 'خروج ثبت شده';
+    if (this.todaySessions().length > 0) {
+      return 'خارج از محل کار';
     }
     return 'ورود ثبت نشده';
   });

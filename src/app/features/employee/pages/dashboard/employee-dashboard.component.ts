@@ -23,7 +23,11 @@ import {
   ScanAttendanceRequestDto,
 } from '../../models/employee-attendance.models';
 import { LeaveRequestDto, LeaveSummaryDto } from '../../models/leave-request.model';
-import { formatAttendanceTime, formatWorkDuration } from '../../../../shared/utils/attendance-status.util';
+import {
+  formatAttendanceTime,
+  formatWorkDuration,
+  resolveDurationMinutes,
+} from '../../../../shared/utils/attendance-status.util';
 import {
   getAttendanceErrorCode,
   getAttendanceErrorMessage,
@@ -129,18 +133,77 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
    * from the history, so a page refresh never loses a finalized attendance.
    */
   readonly todayAttendance = computed<AttendanceRecordDto | null>(() => {
-    const current = this.currentRecord();
-    if (current) {
-      return current;
+    const active = this.activeSession();
+    if (active) {
+      return active;
     }
 
+    const sessions = this.todaySessions();
+    if (sessions.length > 0) {
+      return sessions[0];
+    }
+
+    return this.currentRecord();
+  });
+
+  /**
+   * Every attendance session of the current day, newest first.
+   *
+   * The history of the API is the source, so a page refresh keeps every
+   * session. The open record from `GET /api/attendance/current` is added when
+   * the history does not contain it yet.
+   */
+  readonly todaySessions = computed<AttendanceRecordDto[]>(() => {
     const todayKey = this.localDateKey(new Date());
-    return (
-      this.history().find(
-        (record) => !!record.checkInTime && this.localDateKey(new Date(record.checkInTime)) === todayKey,
-      ) ?? null
+    const list = this.history().filter(
+      (record) => !!record.checkInTime && this.localDateKey(new Date(record.checkInTime)) === todayKey,
+    );
+
+    const open = this.currentRecord();
+    if (open && !list.some((record) => record.id === open.id)) {
+      list.push(open);
+    }
+
+    return list.sort(
+      (a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime(),
     );
   });
+
+  /** The session that is still open, if any. */
+  readonly activeSession = computed<AttendanceRecordDto | null>(
+    () => this.todaySessions().find((record) => !record.checkOutTime) ?? null,
+  );
+
+  /** Sessions of the current day that already have a check-out. */
+  readonly completedTodaySessions = computed<AttendanceRecordDto[]>(
+    () => this.todaySessions().filter((record) => !!record.checkOutTime),
+  );
+
+  /** Sum of the completed sessions of the current day, in minutes. */
+  readonly todayCompletedMinutes = computed(() =>
+    this.completedTodaySessions().reduce(
+      (total, record) =>
+        total +
+        (resolveDurationMinutes(record.checkInTime, record.checkOutTime, record.durationInMinutes) ?? 0),
+      0,
+    ),
+  );
+
+  /** One row per session of the current day, ready for the template. */
+  readonly sessionRows = computed(() =>
+    this.todaySessions().map((record) => {
+      const isOpen = !record.checkOutTime;
+      return {
+        id: record.id,
+        checkIn: formatAttendanceTime(record.checkInTime),
+        checkOut: formatAttendanceTime(record.checkOutTime),
+        isOpen,
+        duration: isOpen
+          ? this.liveWorkDuration()
+          : formatWorkDuration(record.checkInTime, record.checkOutTime, record.durationInMinutes),
+      };
+    }),
+  );
 
   readonly todayJalaliDate = signal<string>(this.persianDateService.getTodayFormatted());
 
@@ -337,24 +400,23 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     return name ? name.charAt(0) : 'ک';
   });
 
-  readonly hasActiveCheckIn = computed(() => {
-    const att = this.todayAttendance();
-    return !!att && !att.checkOutTime;
-  });
+  readonly hasActiveCheckIn = computed(() => !!this.activeSession());
 
-  readonly isCheckedOut = computed(() => !!this.todayAttendance()?.checkOutTime);
+  /** True when the day has finished sessions and none of them is still open. */
+  readonly isCheckedOut = computed(
+    () => !this.activeSession() && this.completedTodaySessions().length > 0,
+  );
 
   readonly currentTime = computed(() => {
     const date = this.now();
     return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   });
 
+  /** Total time of the finished sessions of the current day. */
   readonly todayWorkDuration = computed(() =>
-    formatWorkDuration(
-      this.todayAttendance()?.checkInTime,
-      this.todayAttendance()?.checkOutTime,
-      this.todayAttendance()?.durationInMinutes ?? null,
-    ),
+    this.completedTodaySessions().length === 0
+      ? '—'
+      : formatWorkDuration(null, null, this.todayCompletedMinutes()),
   );
 
   /**
@@ -365,17 +427,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
    * timestamps. An open record shows the live elapsed time.
    */
   readonly durationLabel = computed(() => {
-    const record = this.todayAttendance();
-    if (!record) {
-      return '—';
-    }
-    if (record.checkOutTime) {
-      return this.todayWorkDuration();
-    }
-    if (record.checkInTime) {
+    if (this.activeSession()) {
       return this.liveWorkDuration();
     }
-    return '—';
+    return this.todayWorkDuration();
   });
 
   readonly showCheckInSuccess = computed(
@@ -389,7 +444,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     return (
       !this.isLoadingAttendance() &&
       !this.attendanceError() &&
-      !this.isCheckedOut() &&
       !this.isAttendanceBlocked() &&
       !this.checkInSuccessVisible() &&
       this.viewState() !== 'submitting' &&
@@ -400,7 +454,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   });
 
   readonly attendanceButtonLabel = computed(() => {
-    if (this.isCheckedOut()) return 'خروج شما ثبت شد';
     if (this.showCheckInSuccess()) return 'حاضر هستید';
     if (this.hasActiveCheckIn()) return 'ثبت خروج';
     return 'ثبت ورود';
@@ -410,7 +463,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     if (this.viewState() === 'gettingLocation') return 'در حال بررسی موقعیت مکانی...';
     if (this.viewState() === 'submitting') return 'در حال ثبت تردد...';
     if (this.viewState() === 'scanner') return 'در انتظار اسکن QR محل کار';
-    if (this.isCheckedOut()) return 'خروج شما ثبت شد';
     if (this.showCheckInSuccess()) return 'حاضر هستید';
     if (this.hasActiveCheckIn() || (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn')) {
       return 'ثبت خروج';
@@ -426,32 +478,44 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       return confirmedCheckIn ? 'state-gps state-checkout' : 'state-gps state-checkin';
     }
     if (this.viewState() === 'scanner') return 'state-qr';
-    if (this.isCheckedOut()) return 'state-completed';
     if (this.showCheckInSuccess()) return 'state-present';
     if (confirmedCheckIn) return 'state-checkout';
     if (!this.isAttendanceActionAllowed()) return 'state-disabled';
     return 'state-checkin';
   });
 
-  readonly attendanceButtonState = computed<'checkin' | 'checkout' | 'completed'>(() => {
-    if (this.isCheckedOut()) return 'completed';
+  readonly attendanceButtonState = computed<'checkin' | 'checkout'>(() => {
     if (this.hasActiveCheckIn()) return 'checkout';
     return 'checkin';
   });
 
-  readonly todayCheckInTime = computed(() => formatAttendanceTime(this.todayAttendance()?.checkInTime));
+  /** First check-in of the current day. */
+  readonly todayCheckInTime = computed(() => {
+    const sessions = this.todaySessions();
+    if (sessions.length === 0) {
+      return formatAttendanceTime(null);
+    }
+    return formatAttendanceTime(sessions[sessions.length - 1].checkInTime);
+  });
 
-  readonly todayCheckOutTime = computed(() => formatAttendanceTime(this.todayAttendance()?.checkOutTime));
+  /** Last check-out of a finished session of the current day. */
+  readonly todayCheckOutTime = computed(() => {
+    const closed = this.completedTodaySessions();
+    if (closed.length === 0) {
+      return formatAttendanceTime(null);
+    }
+    return formatAttendanceTime(closed[0].checkOutTime);
+  });
 
   readonly attendanceStatusLabel = computed(() => {
-    if (this.isCheckedOut()) return 'خروج ثبت شده';
     if (this.hasActiveCheckIn()) return 'حاضر (ورود ثبت شده)';
+    if (this.completedTodaySessions().length > 0) return 'خروج ثبت شده';
     return 'در انتظار ثبت ورود';
   });
 
   readonly attendanceStatusTone = computed<BadgeTone>(() => {
-    if (this.isCheckedOut()) return 'neutral';
     if (this.hasActiveCheckIn()) return 'success';
+    if (this.completedTodaySessions().length > 0) return 'info';
     return 'warning';
   });
 

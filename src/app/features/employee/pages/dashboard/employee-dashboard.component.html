@@ -102,9 +102,7 @@
           </div>
 
           <p class="power-hint min-h-4">
-            @if (attendanceButtonState() === 'completed') {
-              ثبت تردد امروز پایان یافته است
-            } @else if (isAttendanceBlocked()) {
+            @if (isAttendanceBlocked()) {
               ثبت تردد در مرخصی مجاز نیست
             } @else if (viewState() === 'gettingLocation') {
               در حال دریافت موقعیت مکانی...
@@ -118,6 +116,8 @@
               شما در محل کار حاضر هستید
             } @else if (attendanceError()) {
               وضعیت حضور دریافت نشد
+            } @else if (isCheckedOut()) {
+              خروج ثبت شد؛ می‌توانید دوباره ورود ثبت کنید
             } @else {
               ورود امروز ثبت نشده است
             }
@@ -180,6 +180,42 @@
               </span>
             </div>
           </div>
+
+          <!-- Today's sessions: the open session first, then the finished ones -->
+          @if (sessionRows().length > 0) {
+            <div class="rounded-2xl bg-white px-3.5 py-3 ring-1 ring-slate-100">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-medium text-slate-400">جلسات امروز</span>
+                <span class="text-[10px] font-semibold text-slate-500">
+                  {{ sessionRows().length | persianDigits }} جلسه
+                </span>
+              </div>
+              <ul class="mt-1.5 divide-y divide-slate-100">
+                @for (row of sessionRows(); track row.id) {
+                  <li class="flex items-center justify-between gap-2 py-1.5 text-[11px]">
+                    <span class="text-slate-500">
+                      <bdi dir="ltr" class="font-semibold text-slate-700">{{
+                        row.checkIn | persianDigits
+                      }}</bdi>
+                      -
+                      <bdi dir="ltr" class="font-semibold text-slate-700">{{
+                        row.checkOut | persianDigits
+                      }}</bdi>
+                    </span>
+                    <span
+                      class="shrink-0 font-semibold"
+                      [ngClass]="row.isOpen ? 'text-emerald-600' : 'text-slate-600'"
+                    >
+                      {{ row.duration | persianDigits }}
+                      @if (row.isOpen) {
+                        <span class="font-medium text-emerald-600">(در جریان)</span>
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
 
           <!-- Workplace and attendance method -->
           <div class="rounded-2xl bg-slate-50/80 px-3.5 py-3">
