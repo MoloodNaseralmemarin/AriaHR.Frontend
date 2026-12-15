@@ -31,9 +31,15 @@
 .power-stage.state-checkout,
 .power-stage.state-gps.state-checkout {
   --accent: #10b981;
-  --accent-ink: #059669;
+  --accent-ink: #047857;
   --accent-tint: rgba(16, 185, 129, 0.16);
   --ring-tint: rgba(16, 185, 129, 0.24);
+}
+
+/* Active check-in: soft green background behind the running timer. */
+.power-stage.state-checkout .power-face {
+  background-color: #ecfdf5;
+  background-blend-mode: multiply;
 }
 
 /* Completed or disabled: neutral, clearly inactive. */
