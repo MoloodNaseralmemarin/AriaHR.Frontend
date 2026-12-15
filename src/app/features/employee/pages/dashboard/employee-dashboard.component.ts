@@ -478,7 +478,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       return confirmedCheckIn ? 'state-gps state-checkout' : 'state-gps state-checkin';
     }
     if (this.viewState() === 'scanner') return 'state-qr';
-    if (this.showCheckInSuccess()) return 'state-present';
     if (confirmedCheckIn) return 'state-checkout';
     if (!this.isAttendanceActionAllowed()) return 'state-disabled';
     return 'state-checkin';
@@ -1073,8 +1072,35 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           this.canRetry.set(false);
           this.viewState.set('success');
           if (response?.data?.attendanceAction === 'CheckIn') {
+            // Apply the confirmed check-in right away so the timer and the
+            // green state start without waiting for the follow-up refresh.
+            const checkInTime = response.data?.registeredAtUtc ?? new Date().toISOString();
+            this.currentRecord.set({
+              id: response.data?.attendanceId ?? `checkin-${Date.now()}`,
+              organizationId: '',
+              employeeId: '',
+              checkInTime,
+              checkOutTime: null,
+              workLocationId: response.data?.workLocationId ?? request.workLocationId,
+              method: '',
+              status: response.data?.attendanceStatus ?? 'Present',
+              isWithinGeofence: true,
+              createdAtUtc: checkInTime,
+            });
+            this.syncWorkTimer();
             this.showCheckInConfirmation();
           } else {
+            // Close the open record immediately so the inactive state returns
+            // as soon as the backend confirms the check-out.
+            const existing = this.currentRecord();
+            if (existing) {
+              this.currentRecord.set({
+                ...existing,
+                checkOutTime: response.data?.registeredAtUtc ?? new Date().toISOString(),
+                status: response.data?.attendanceStatus ?? 'Completed',
+              });
+            }
+            this.syncWorkTimer();
             this.clearCheckInConfirmation();
           }
           this.loadAttendance();
