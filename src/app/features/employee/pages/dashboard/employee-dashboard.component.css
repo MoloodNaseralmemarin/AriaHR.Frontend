@@ -31,7 +31,7 @@
 .power-stage.state-checkout,
 .power-stage.state-gps.state-checkout {
   --accent: #10b981;
-  --accent-ink: #047857;
+  --accent-ink: #065f46;
   --accent-tint: rgba(16, 185, 129, 0.16);
   --ring-tint: rgba(16, 185, 129, 0.24);
 }
