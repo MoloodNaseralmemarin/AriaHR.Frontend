@@ -211,6 +211,17 @@ export class TrustedDeviceFlowService {
     }
   }
 
+  /**
+   * On the first successful check-in the device is considered bound/active
+   * without manager approval.
+   */
+  markActiveOnFirstCheckIn(): void {
+    const current = this.device();
+    if (current && current.status !== 'Active' && current.status !== 'Revoked') {
+      this.updateStatus(current.deviceId, 'Active');
+    }
+  }
+
   private applyErrorStatus(error: unknown): void {
     const code = getAttendanceErrorCode(error);
     if (code === 'DEVICE_REVOKED') {

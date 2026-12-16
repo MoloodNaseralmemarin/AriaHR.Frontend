@@ -954,6 +954,9 @@ export class EmployeeAttendanceComponent implements OnInit {
           }
 
           this.lastResult.set(response);
+          if (response?.data?.attendanceAction === 'CheckIn') {
+            this.trustedDeviceFlow?.markActiveOnFirstCheckIn?.();
+          }
           this.scannedQrToken = null;
           this.pendingPosition = null;
           this.pendingAction = null;

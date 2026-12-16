@@ -48,6 +48,23 @@ const CODE_MESSAGES: Readonly<Record<string, string>> = {
   CHALLENGE_INVALID: 'چالش امنیتی منقضی یا استفاده شده است. لطفاً دوباره تلاش کنید.',
   SIGNATURE_INVALID: 'امضای دستگاه تأیید نشد. لطفاً یک بار دیگر تلاش کنید.',
 
+  // Device binding on attendance (no manager approval)
+  DEVICE_MISMATCH: 'این حساب کاربری به دستگاه دیگری متصل است. برای ثبت تردد، لطفاً از دستگاه ثبت‌شده خود استفاده کنید.',
+  DIFFERENT_DEVICE: 'این حساب کاربری به دستگاه دیگری متصل است. برای ثبت تردد، لطفاً از دستگاه ثبت‌شده خود استفاده کنید.',
+  ANOTHER_DEVICE_BOUND: 'این حساب کاربری به دستگاه دیگری متصل است. برای ثبت تردد، لطفاً از دستگاه ثبت‌شده خود استفاده کنید.',
+  DEVICE_ALREADY_BOUND: 'این حساب کاربری به دستگاه دیگری متصل است. برای ثبت تردد، لطفاً از دستگاه ثبت‌شده خود استفاده کنید.',
+  ACCOUNT_BOUND_TO_DIFFERENT_DEVICE: 'این حساب کاربری به دستگاه دیگری متصل است. برای ثبت تردد، لطفاً از دستگاه ثبت‌شده خود استفاده کنید.',
+  DEVICE_NOT_MATCHING: 'این حساب کاربری به دستگاه دیگری متصل است. برای ثبت تردد، لطفاً از دستگاه ثبت‌شده خود استفاده کنید.',
+  BOUND_DEVICE_MISMATCH: 'این حساب کاربری به دستگاه دیگری متصل است. برای ثبت تردد، لطفاً از دستگاه ثبت‌شده خود استفاده کنید.',
+  DEVICE_BINDING_MISMATCH: 'این حساب کاربری به دستگاه دیگری متصل است. برای ثبت تردد، لطفاً از دستگاه ثبت‌شده خود استفاده کنید.',
+  CHECKOUT_DEVICE_MISMATCH: 'برای ثبت خروج، باید از همان دستگاهی استفاده کنید که ورود خود را با آن ثبت کرده‌اید.',
+  CHECK_OUT_DEVICE_MISMATCH: 'برای ثبت خروج، باید از همان دستگاهی استفاده کنید که ورود خود را با آن ثبت کرده‌اید.',
+  DEVICE_MISMATCH_ON_CHECKOUT: 'برای ثبت خروج، باید از همان دستگاهی استفاده کنید که ورود خود را با آن ثبت کرده‌اید.',
+  DIFFERENT_DEVICE_FOR_CHECKOUT: 'برای ثبت خروج، باید از همان دستگاهی استفاده کنید که ورود خود را با آن ثبت کرده‌اید.',
+  CHECKOUT_FROM_DIFFERENT_DEVICE: 'برای ثبت خروج، باید از همان دستگاهی استفاده کنید که ورود خود را با آن ثبت کرده‌اید.',
+  CHECK_OUT_FROM_DIFFERENT_DEVICE: 'برای ثبت خروج، باید از همان دستگاهی استفاده کنید که ورود خود را با آن ثبت کرده‌اید.',
+  NOT_SAME_DEVICE_CHECKOUT: 'برای ثبت خروج، باید از همان دستگاهی استفاده کنید که ورود خود را با آن ثبت کرده‌اید.',
+
   // Other server answers kept from the previous contract
   ATTENDANCE_BLOCKED_BY_APPROVED_LEAVE: 'امکان ثبت تردد در بازه مرخصی تأییدشده وجود ندارد.',
   ATTENDANCE_REGISTERED: 'تردد شما با موفقیت ثبت شد.',
@@ -62,6 +79,21 @@ const DEVICE_ERROR_CODES: ReadonlySet<string> = new Set([
   'DEVICE_REVOKED',
   'CHALLENGE_INVALID',
   'SIGNATURE_INVALID',
+  'DEVICE_MISMATCH',
+  'DIFFERENT_DEVICE',
+  'ANOTHER_DEVICE_BOUND',
+  'DEVICE_ALREADY_BOUND',
+  'ACCOUNT_BOUND_TO_DIFFERENT_DEVICE',
+  'DEVICE_NOT_MATCHING',
+  'BOUND_DEVICE_MISMATCH',
+  'DEVICE_BINDING_MISMATCH',
+  'CHECKOUT_DEVICE_MISMATCH',
+  'CHECK_OUT_DEVICE_MISMATCH',
+  'DEVICE_MISMATCH_ON_CHECKOUT',
+  'DIFFERENT_DEVICE_FOR_CHECKOUT',
+  'CHECKOUT_FROM_DIFFERENT_DEVICE',
+  'CHECK_OUT_FROM_DIFFERENT_DEVICE',
+  'NOT_SAME_DEVICE_CHECKOUT',
 ]);
 
 /** True when the code belongs to the trusted-device attendance flow. */
