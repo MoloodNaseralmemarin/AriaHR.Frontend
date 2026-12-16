@@ -34,7 +34,9 @@ import {
   isRetryableAttendanceError,
   reloadsWorkLocationsOnError,
   resolveAttendanceErrorMessage,
+  resolveAttendanceFailureMessage,
 } from '../../utils/attendance-error.util';
+import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
 import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
@@ -43,6 +45,7 @@ import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/s
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
+import { TrustedDevicePanelComponent } from '../../components/trusted-device-panel/trusted-device-panel.component';
 
 export type AttendanceViewState =
   | 'loading'
@@ -90,6 +93,7 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
     EmptyStateComponent,
     SkeletonLoaderComponent,
     QrScannerComponent,
+    TrustedDevicePanelComponent,
   ],
   templateUrl: './employee-dashboard.component.html',
   styleUrl: './employee-dashboard.component.css',
@@ -101,6 +105,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   private readonly leaveRequestService = inject(LeaveRequestService);
   private readonly persianDateService = inject(PersianDateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly trustedDeviceFlow = inject(TrustedDeviceFlowService, { optional: true });
 
   readonly todayFormattedDate = this.persianDateService.getTodayFormatted();
 
@@ -1047,13 +1052,46 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       this.currentIdempotencyKey = request.idempotencyKey ?? null;
     }
 
+    this.sendAttendance(request, position, false);
+  }
+
+  /** Adds trusted-device fields when Active; client failures fall back to no fields. */
+  private sendAttendance(
+    baseRequest: ScanAttendanceRequestDto,
+    position: GeolocationPosition,
+    challengeRetried: boolean,
+  ): void {
+    const flow = this.trustedDeviceFlow;
+    if (!flow || !flow.hasActiveDevice()) {
+      this.executeAttendanceRequest(baseRequest, position, challengeRetried);
+      return;
+    }
+
+    void flow
+      .createAttendanceProof()
+      .then((proof) => {
+        const request = proof ? { ...baseRequest, ...proof } : baseRequest;
+        this.executeAttendanceRequest(request, position, challengeRetried);
+      })
+      .catch(() => this.executeAttendanceRequest(baseRequest, position, challengeRetried));
+  }
+
+  private executeAttendanceRequest(
+    request: ScanAttendanceRequestDto,
+    position: GeolocationPosition,
+    challengeRetried: boolean,
+  ): void {
     this.attendanceService
       .scanAttendance(request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
           if (!response?.success) {
-            this.handleFailure(response?.code ?? null, response?.message ?? null);
+            const code = response?.code ?? null;
+            if (this.maybeRetryChallenge(code, request, position, challengeRetried)) {
+              return;
+            }
+            this.handleFailure(code, response?.message ?? null);
             this.loadAttendance();
             return;
           }
@@ -1111,18 +1149,39 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           }
         },
         error: (error) => {
-          this.handleFailure(getAttendanceErrorCode(error), resolveAttendanceErrorMessage(error));
+          const code = getAttendanceErrorCode(error);
+          if (this.maybeRetryChallenge(code, request, position, challengeRetried)) {
+            return;
+          }
+          this.handleFailure(code, resolveAttendanceErrorMessage(error));
           this.loadAttendance();
         },
       });
   }
 
+  /** CHALLENGE_INVALID: request a new challenge and retry exactly once. */
+  private maybeRetryChallenge(
+    code: string | null,
+    request: ScanAttendanceRequestDto,
+    position: GeolocationPosition,
+    challengeRetried: boolean,
+  ): boolean {
+    if (code !== 'CHALLENGE_INVALID' || !request.deviceId || challengeRetried) {
+      return false;
+    }
+    const baseRequest: ScanAttendanceRequestDto = { ...request };
+    delete baseRequest.deviceId;
+    delete baseRequest.challengeId;
+    delete baseRequest.signature;
+    this.sendAttendance(baseRequest, position, true);
+    return true;
+  }
+
   private handleFailure(code: string | null, fallbackMessage: string | null): void {
-    this.errorMessage.set(
-      getAttendanceErrorMessage(code) ??
-        fallbackMessage ??
-        'ثبت تردد انجام نشد. لطفاً دوباره تلاش کنید.',
-    );
+    this.errorMessage.set(resolveAttendanceFailureMessage(code, fallbackMessage));
+    if (code === 'DEVICE_REVOKED') {
+      this.trustedDeviceFlow?.markRevoked();
+    }
 
     switch (code) {
       case 'OUTSIDE_ALLOWED_RADIUS':
@@ -1155,6 +1214,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         this.qrPhase.set('error');
         break;
       case 'IDEMPOTENCY_KEY_REUSED':
+        this.currentIdempotencyKey = null;
+        break;
+      case 'DEVICE_REQUIRED':
+      case 'DEVICE_REVOKED':
         this.currentIdempotencyKey = null;
         break;
       default:

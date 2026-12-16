@@ -41,12 +41,52 @@ const CODE_MESSAGES: Readonly<Record<string, string>> = {
   EMPLOYEE_NOT_AUTHORIZED: 'حساب شما به این مرکز دسترسی ندارد.',
   EMPLOYEE_NOT_FOUND: 'برای حساب شما اطلاعات کارمندی ثبت نشده است.',
 
+  // Trusted device
+  DEVICE_REQUIRED: 'اطلاعات دستگاه ناقص است. صفحه را به‌روزرسانی کنید و دوباره تلاش کنید.',
+  DEVICE_NOT_TRUSTED: 'این دستگاه تأیید نشده است. دستگاه باید توسط مدیر مرکز فعال شود.',
+  DEVICE_REVOKED: 'دسترسی این دستگاه لغو شده است. لطفاً دستگاه را دوباره ثبت کنید.',
+  CHALLENGE_INVALID: 'چالش امنیتی منقضی یا استفاده شده است. لطفاً دوباره تلاش کنید.',
+  SIGNATURE_INVALID: 'امضای دستگاه تأیید نشد. لطفاً یک بار دیگر تلاش کنید.',
+
   // Other server answers kept from the previous contract
   ATTENDANCE_BLOCKED_BY_APPROVED_LEAVE: 'امکان ثبت تردد در بازه مرخصی تأییدشده وجود ندارد.',
   ATTENDANCE_REGISTERED: 'تردد شما با موفقیت ثبت شد.',
   SHIFT_VALIDATION_FAILED: 'زمان ثبت تردد با شیفت کاری شما هم‌خوانی ندارد.',
   INVALID_REQUEST: 'اطلاعات ارسالی نامعتبر است. لطفاً دوباره تلاش کنید.',
 };
+
+/** Device codes: the server message wins when it exists. */
+const DEVICE_ERROR_CODES: ReadonlySet<string> = new Set([
+  'DEVICE_REQUIRED',
+  'DEVICE_NOT_TRUSTED',
+  'DEVICE_REVOKED',
+  'CHALLENGE_INVALID',
+  'SIGNATURE_INVALID',
+]);
+
+/** True when the code belongs to the trusted-device attendance flow. */
+export function isDeviceAttendanceError(code: string | null | undefined): boolean {
+  return !!code && DEVICE_ERROR_CODES.has(code);
+}
+
+/**
+ * Message for an attendance failure: server message first for device codes,
+ * then the known Persian message per code, then any server text.
+ */
+export function resolveAttendanceFailureMessage(
+  code: string | null,
+  serverMessage: string | null,
+): string {
+  const trimmedServer = serverMessage?.trim() || null;
+  if (isDeviceAttendanceError(code) && trimmedServer) {
+    return trimmedServer;
+  }
+  return (
+    getAttendanceErrorMessage(code) ??
+    trimmedServer ??
+    'ثبت تردد انجام نشد. لطفاً دوباره تلاش کنید.'
+  );
+}
 
 /** Codes whose only sensible next step is a fresh GPS reading and a retry. */
 const RETRYABLE_CODES: ReadonlySet<string> = new Set([
@@ -56,6 +96,8 @@ const RETRYABLE_CODES: ReadonlySet<string> = new Set([
   'LOCATION_UNAVAILABLE',
   'LOCATION_COORDINATES_INVALID',
   'LOCATION_TIMESTAMP_INVALID',
+  'CHALLENGE_INVALID',
+  'SIGNATURE_INVALID',
 ]);
 
 /** Codes that mean the selected work location is no longer usable. */
@@ -118,10 +160,30 @@ export function reloadsWorkLocationsOnError(code: string | null | undefined): bo
  * returned.
  */
 export function resolveAttendanceErrorMessage(error: unknown): string {
-  const known = getAttendanceErrorMessage(getAttendanceErrorCode(error));
+  const code = getAttendanceErrorCode(error);
+  const parsed = parseApiError(error);
+  if (isDeviceAttendanceError(code)) {
+    return resolveAttendanceFailureMessage(code, extractServerMessage(error));
+  }
+  const known = getAttendanceErrorMessage(code);
   if (known) {
     return known;
   }
 
-  return parseApiError(error).message;
+  return parsed.message;
+}
+
+/** Raw server message field when it is a non-empty string. */
+function extractServerMessage(error: unknown): string | null {
+  const body = (error as { error?: unknown } | null)?.error;
+  if (!body || typeof body !== 'object') {
+    return null;
+  }
+  const record = body as { message?: unknown; detail?: unknown; title?: unknown };
+  for (const candidate of [record.message, record.detail, record.title]) {
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return null;
 }
