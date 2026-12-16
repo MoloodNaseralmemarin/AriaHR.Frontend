@@ -31,6 +31,7 @@ import {
   ScanAttendanceRequestDto,
 } from '../../models/employee-attendance.models';
 import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
+import { TrustedDevicePanelComponent } from '../../components/trusted-device-panel/trusted-device-panel.component';
 import { AttendanceCircleComponent } from '../../../../shared/components/attendance-circle/attendance-circle.component';
 import {
   getAttendanceErrorCode,
@@ -38,7 +39,9 @@ import {
   isRetryableAttendanceError,
   reloadsWorkLocationsOnError,
   resolveAttendanceErrorMessage,
+  resolveAttendanceFailureMessage,
 } from '../../utils/attendance-error.util';
+import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
 import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
 
 export type AttendanceViewState =
@@ -110,6 +113,7 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
     SkeletonLoaderComponent,
     QrScannerComponent,
     AttendanceCircleComponent,
+    TrustedDevicePanelComponent,
   ],
   templateUrl: './employee-attendance.component.html',
   styleUrls: ['./employee-attendance.component.css'],
@@ -119,6 +123,7 @@ export class EmployeeAttendanceComponent implements OnInit {
   private readonly attendanceService = inject(AttendanceService);
   private readonly persianDateService = inject(PersianDateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly trustedDeviceFlow = inject(TrustedDeviceFlowService, { optional: true });
 
   readonly viewState = signal<AttendanceViewState>('loading');
   readonly errorMessage = signal<string | null>(null);
@@ -900,17 +905,50 @@ export class EmployeeAttendanceComponent implements OnInit {
       this.currentIdempotencyKey = request.idempotencyKey ?? null;
     }
 
+    this.sendAttendance(request, position, false);
+  }
+
+  /**
+   * Adds trusted-device signing fields when an Active device exists.
+   * Any client-side signing failure falls back to sending no device fields.
+   */
+  private sendAttendance(
+    baseRequest: ScanAttendanceRequestDto,
+    position: GeolocationPosition,
+    challengeRetried: boolean,
+  ): void {
+    const flow = this.trustedDeviceFlow;
+    if (!flow || !flow.hasActiveDevice()) {
+      this.executeAttendanceRequest(baseRequest, position, challengeRetried);
+      return;
+    }
+
+    void flow
+      .createAttendanceProof()
+      .then((proof) => {
+        const request = proof ? { ...baseRequest, ...proof } : baseRequest;
+        this.executeAttendanceRequest(request, position, challengeRetried);
+      })
+      .catch(() => this.executeAttendanceRequest(baseRequest, position, challengeRetried));
+  }
+
+  private executeAttendanceRequest(
+    request: ScanAttendanceRequestDto,
+    position: GeolocationPosition,
+    challengeRetried: boolean,
+  ): void {
     this.attendanceService
       .scanAttendance(request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
           if (!response?.success) {
+            const code = response?.code ?? null;
+            if (this.maybeRetryChallenge(code, request, position, challengeRetried)) {
+              return;
+            }
             // Never treat an unsuccessful envelope as a success state.
-            this.handleFailure(
-              response?.code ?? null,
-              response?.message ?? null,
-            );
+            this.handleFailure(code, response?.message ?? null);
             this.loadAttendance();
             return;
           }
@@ -931,11 +969,33 @@ export class EmployeeAttendanceComponent implements OnInit {
           this.loadAttendance();
         },
         error: (error) => {
+          const code = getAttendanceErrorCode(error);
+          if (this.maybeRetryChallenge(code, request, position, challengeRetried)) {
+            return;
+          }
           // Keep the idempotency key and scanned token so a retry reuses them.
-          this.handleFailure(getAttendanceErrorCode(error), resolveAttendanceErrorMessage(error));
+          this.handleFailure(code, resolveAttendanceErrorMessage(error));
           this.loadAttendance();
         },
       });
+  }
+
+  /** CHALLENGE_INVALID: request a new challenge and retry exactly once. */
+  private maybeRetryChallenge(
+    code: string | null,
+    request: ScanAttendanceRequestDto,
+    position: GeolocationPosition,
+    challengeRetried: boolean,
+  ): boolean {
+    if (code !== 'CHALLENGE_INVALID' || !request.deviceId || challengeRetried) {
+      return false;
+    }
+    const baseRequest: ScanAttendanceRequestDto = { ...request };
+    delete baseRequest.deviceId;
+    delete baseRequest.challengeId;
+    delete baseRequest.signature;
+    this.sendAttendance(baseRequest, position, true);
+    return true;
   }
 
   /**
@@ -943,11 +1003,10 @@ export class EmployeeAttendanceComponent implements OnInit {
    * status and the follow-up the employee must take.
    */
   private handleFailure(code: string | null, fallbackMessage: string | null): void {
-    this.errorMessage.set(
-      getAttendanceErrorMessage(code) ??
-        fallbackMessage ??
-        'ثبت تردد انجام نشد. لطفاً دوباره تلاش کنید.',
-    );
+    this.errorMessage.set(resolveAttendanceFailureMessage(code, fallbackMessage));
+    if (code === 'DEVICE_REVOKED') {
+      this.trustedDeviceFlow?.markRevoked();
+    }
 
     switch (code) {
       case 'OUTSIDE_ALLOWED_RADIUS':
@@ -981,6 +1040,10 @@ export class EmployeeAttendanceComponent implements OnInit {
         break;
       case 'IDEMPOTENCY_KEY_REUSED':
         // The server already holds this key; the next action needs a new one.
+        this.currentIdempotencyKey = null;
+        break;
+      case 'DEVICE_REQUIRED':
+      case 'DEVICE_REVOKED':
         this.currentIdempotencyKey = null;
         break;
       default:

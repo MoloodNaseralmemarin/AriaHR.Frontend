@@ -100,6 +100,10 @@ export interface ScanAttendanceRequestDto {
   idempotencyKey?: string;
   deviceInfo?: string;
   notes?: string;
+  /** Trusted-device signing fields; send all three or none. */
+  deviceId?: string;
+  challengeId?: string;
+  signature?: string;
 }
 
 /** `AttendanceScanData` embedded in the scan response. */
@@ -142,6 +146,10 @@ export interface CheckInRequestDto {
   deviceInfo?: string | null;
   ipAddress?: string | null;
   notes?: string | null;
+  /** Trusted-device signing fields; send all three or none. */
+  deviceId?: string;
+  challengeId?: string;
+  signature?: string;
 }
 
 /**
@@ -158,6 +166,10 @@ export interface CheckOutRequestDto {
   deviceInfo?: string | null;
   ipAddress?: string | null;
   notes?: string | null;
+  /** Trusted-device signing fields; send all three or none. */
+  deviceId?: string;
+  challengeId?: string;
+  signature?: string;
 }
 
 /** Body of `PATCH /api/attendance/{id}/status` (`UpdateAttendanceStatusRequest`). */
