@@ -908,6 +908,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   private acquireLocation(): void {
+    if (this.viewState() === 'gettingLocation' || this.viewState() === 'submitting') {
+      return;
+    }
+
     this.viewState.set('gettingLocation');
     this.gpsVerified.set(false);
     this.gpsAccuracyInMeters.set(null);
@@ -922,10 +926,38 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
+    const handleSuccess = (position: GeolocationPosition): void => {
+      try {
+        const accuracy = Number(position?.coords?.accuracy);
+        if (!Number.isFinite(accuracy) || accuracy < 0) {
+          this.pendingPosition = null;
+          this.gpsVerified.set(false);
+          this.gpsPhase.set('invalid');
+          this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
+          this.canRetry.set(true);
+          this.viewState.set('error');
+          return;
+        }
+
+        const allowedRadius = this.selectedWorkLocation()?.allowedRadiusInMeters;
+        const maxAccuracy =
+          typeof allowedRadius === 'number' && Number.isFinite(allowedRadius) && allowedRadius > 0
+            ? Math.min(allowedRadius, 1000)
+            : 1000;
+        if (accuracy > maxAccuracy) {
+          this.pendingPosition = null;
+          this.gpsVerified.set(false);
+          this.gpsPhase.set('lowAccuracy');
+          this.errorMessage.set('موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
+          this.canRetry.set(true);
+          this.viewState.set('error');
+          return;
+        }
+
         const validation = validateGeolocationReading(position);
         if (!validation.valid) {
+          this.pendingPosition = null;
+          this.gpsVerified.set(false);
           this.gpsPhase.set('invalid');
           this.errorMessage.set(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
           this.canRetry.set(true);
@@ -937,7 +969,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         this.pendingAction = this.isCheckedIn() ? 'CheckOut' : 'CheckIn';
         this.gpsVerified.set(true);
         this.gpsPhase.set('verified');
-        this.gpsAccuracyInMeters.set(Math.round(position.coords.accuracy * 10) / 10);
+        this.gpsAccuracyInMeters.set(Math.round(accuracy * 10) / 10);
 
         if (this.requiresQrCode()) {
           this.currentIdempotencyKey = createIdempotencyKey();
@@ -949,14 +981,24 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         // GPS-only locations submit automatically after a valid reading.
         this.currentIdempotencyKey = createIdempotencyKey();
         this.submitAttendance(position);
-      },
-      (error) => {
+      } catch {
+        this.pendingPosition = null;
+        this.gpsVerified.set(false);
+        this.gpsPhase.set('invalid');
+        this.errorMessage.set('موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
+        this.canRetry.set(true);
+        this.viewState.set('error');
+      }
+    };
+
+    const handleError = (error: GeolocationPositionError): void => {
+      try {
         let msg = 'دسترسی به موقعیت مکانی فعال نیست. برای ثبت ورود، دسترسی موقعیت مکانی را فعال کنید.';
 
-        if (error.code === error.TIMEOUT) {
+        if (error?.code === 3) {
           this.gpsPhase.set('timeout');
           msg = 'زمان دریافت موقعیت مکانی به پایان رسید. لطفاً دوباره تلاش کنید.';
-        } else if (error.code === error.POSITION_UNAVAILABLE) {
+        } else if (error?.code === 2) {
           this.gpsPhase.set('unavailable');
           msg = 'موقعیت مکانی شما یافت نشد. لطفاً GPS گوشی خود را روشن کنید.';
         } else {
@@ -966,13 +1008,26 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         this.errorMessage.set(msg);
         this.canRetry.set(true);
         this.viewState.set('error');
-      },
-      {
+      } catch {
+        this.gpsPhase.set('unavailable');
+        this.errorMessage.set('موقعیت مکانی در دسترس نیست. لطفاً دوباره تلاش کنید.');
+        this.canRetry.set(true);
+        this.viewState.set('error');
+      }
+    };
+
+    try {
+      navigator.geolocation.getCurrentPosition(handleSuccess, handleError, {
         enableHighAccuracy: true,
         timeout: 15000,
         maximumAge: 0,
-      },
-    );
+      });
+    } catch {
+      this.gpsPhase.set('unavailable');
+      this.errorMessage.set('قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.');
+      this.canRetry.set(true);
+      this.viewState.set('error');
+    }
   }
 
   private workLocationIdForAction(action: 'CheckIn' | 'CheckOut'): string | null {
@@ -986,7 +1041,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   private submitAttendance(position: GeolocationPosition): void {
-    if (this.viewState() === 'submitting') {
+    if (this.viewState() === 'submitting' || this.viewState() === 'gettingLocation') {
       return;
     }
 
@@ -1008,6 +1063,31 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const accuracy = Number(position.coords.accuracy);
+    if (!Number.isFinite(accuracy) || accuracy < 0) {
+      this.pendingPosition = null;
+      this.gpsPhase.set('invalid');
+      this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
+      this.canRetry.set(true);
+      this.viewState.set('error');
+      return;
+    }
+
+    const allowedRadius = this.selectedWorkLocation()?.allowedRadiusInMeters;
+    const maxAccuracy =
+      typeof allowedRadius === 'number' && Number.isFinite(allowedRadius) && allowedRadius > 0
+        ? Math.min(allowedRadius, 1000)
+        : 1000;
+    if (accuracy > maxAccuracy) {
+      this.pendingPosition = null;
+      this.gpsVerified.set(false);
+      this.gpsPhase.set('lowAccuracy');
+      this.errorMessage.set('موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
+      this.canRetry.set(true);
+      this.viewState.set('error');
+      return;
+    }
+
     const validation = validateGeolocationReading(position);
     if (!validation.valid) {
       this.pendingPosition = null;
@@ -1021,16 +1101,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.pendingPosition = position;
     this.gpsOutsideRadius.set(false);
     this.viewState.set('submitting');
-
-    const accuracy = Number(position.coords.accuracy);
-    if (!Number.isFinite(accuracy) || accuracy < 0) {
-      this.pendingPosition = null;
-      this.gpsPhase.set('invalid');
-      this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
-      this.canRetry.set(true);
-      this.viewState.set('error');
-      return;
-    }
 
     const request: ScanAttendanceRequestDto = {
       workLocationId,
