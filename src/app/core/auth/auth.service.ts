@@ -99,7 +99,21 @@ export class AuthService {
   }
 
   /** Verifies an OTP code for a given mobile number via AuthApiService. */
-  verifyOtp(mobileNumber: string, code: string): Observable<OtpVerifyResponse> {
+  verifyOtp(
+    mobileNumber: string,
+    code: string,
+    deviceId?: string | { deviceId?: string; deviceInfo?: string },
+    deviceInfo?: string,
+  ): Observable<OtpVerifyResponse> {
+    let resolvedDeviceId: string | undefined;
+    let resolvedDeviceInfo: string | undefined;
+    if (typeof deviceId === 'string') {
+      resolvedDeviceId = deviceId;
+      resolvedDeviceInfo = deviceInfo;
+    } else if (deviceId && typeof deviceId === 'object') {
+      resolvedDeviceId = deviceId.deviceId;
+      resolvedDeviceInfo = deviceId.deviceInfo ?? deviceInfo;
+    }
     const normalizedCode = code ? code.trim() : '';
     const normalizedPhone = mobileNumber ? mobileNumber.trim() : '';
 
@@ -118,7 +132,13 @@ export class AuthService {
     }
 
     return this.authApiService
-      .verifyOtp({ phoneNumber: normalizedPhone, code: normalizedCode, otpCode: normalizedCode })
+      .verifyOtp({
+        phoneNumber: normalizedPhone,
+        code: normalizedCode,
+        otpCode: normalizedCode,
+        deviceId: resolvedDeviceId,
+        deviceInfo: resolvedDeviceInfo,
+      })
       .pipe(
         map((res: VerifyOtpResponseDto) => {
           const isSuccess = res.success !== false;

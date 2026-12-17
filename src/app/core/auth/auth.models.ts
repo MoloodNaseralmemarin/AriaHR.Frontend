@@ -14,6 +14,8 @@ export interface VerifyOtpDto {
   readonly phoneNumber: string;
   readonly code: string;
   readonly otpCode?: string;
+  readonly deviceId?: string;
+  readonly deviceInfo?: string;
 }
 
 /** Strongly typed authenticated user information returned by /api/auth/me. */

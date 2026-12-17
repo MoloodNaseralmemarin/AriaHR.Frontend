@@ -14,6 +14,7 @@ import {
 import { Router } from '@angular/router';
 
 import { AuthService, OtpVerifyResponse } from '../../../../core/auth/auth.service';
+import { TrustedDeviceFlowService } from '../../../employee/services/trusted-device-flow.service';
 import {
   isValidIranianMobile,
   maskMobileNumber,
@@ -41,6 +42,7 @@ function extractRawDigits(raw: string): string[] {
 export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly trustedDeviceFlow = inject(TrustedDeviceFlowService, { optional: true });
 
   @ViewChildren('otpInput') otpInputs!: QueryList<ElementRef<HTMLInputElement>>;
 
@@ -302,7 +304,7 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
     });
   }
 
-  onSubmit(event?: Event): void {
+  async onSubmit(event?: Event): Promise<void> {
     event?.preventDefault();
 
     if (this.isSubmitDisabled() || this.submitState() === 'loading') return;
@@ -320,7 +322,18 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
     this.submitState.set('loading');
     this.errorMessage.set('');
 
-    this.authService.verifyOtp(currentPhone, this.fullCode()).subscribe({
+    let deviceId: string | undefined;
+    const flow = this.trustedDeviceFlow;
+    if (flow) {
+      try {
+        const device = await flow.ensureDevice();
+        deviceId = device?.deviceId;
+      } catch {
+        deviceId = undefined;
+      }
+    }
+
+    this.authService.verifyOtp(currentPhone, this.fullCode(), deviceId).subscribe({
       next: (res: OtpVerifyResponse) => {
         if (res.success) {
           const targetRoute = this.authService.getDefaultDashboardRoute();
