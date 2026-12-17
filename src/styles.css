@@ -57,6 +57,12 @@ body {
   background-color: #f8fafc;
   color: #1e293b;
   -webkit-font-smoothing: antialiased;
+  /* Allow the document to grow with its content so pages scroll naturally;
+     the splash screen's inline `height: 100%` would otherwise clip overflow. */
+  height: auto;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /*

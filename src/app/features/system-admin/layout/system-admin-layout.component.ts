@@ -13,7 +13,7 @@ import { SystemAdminBottomNavComponent } from '../components/system-admin-bottom
       <app-system-admin-sidebar-nav></app-system-admin-sidebar-nav>
 
       <div class="flex min-h-screen w-full flex-1 flex-col">
-        <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-3 sm:px-6 md:pb-8">
+        <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 md:pb-8">
           <router-outlet></router-outlet>
         </main>
       </div>
