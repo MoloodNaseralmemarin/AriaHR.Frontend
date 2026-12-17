@@ -161,10 +161,23 @@ export class AttendanceComponent implements OnInit {
   }
 
   loadAttendance(): void {
+    // Prevent overlapping requests from rapid double submits / re-init.
+    if (this.isLoading()) {
+      return;
+    }
+
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
     const organizationId = this.authService.userDetails()?.organizationId ?? undefined;
+
+    // Never send an invalid organization id; fail fast with a clear message.
+    if (!organizationId || organizationId === '0') {
+      this.records.set([]);
+      this.errorMessage.set('شناسه سازمان معتبر نیست. لطفاً دوباره وارد حساب خود شوید.');
+      this.isLoading.set(false);
+      return;
+    }
 
     this.attendanceService
       .getOrganizationAttendance({

@@ -89,7 +89,9 @@ export class AttendanceService {
   ): Observable<AttendanceRecordDto[]> {
     let params = buildDateRangeParams(query);
 
-    if (query.organizationId) {
+    // Only forward a non-empty, non-zero organization id; an invalid value
+    // (null/empty/'0') would make the backend reject the whole request.
+    if (query.organizationId && query.organizationId !== '0') {
       params = params.set('organizationId', query.organizationId);
     }
     if (query.employeeId) {

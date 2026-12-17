@@ -117,7 +117,7 @@ export class DeviceReplacementRequestsComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   readonly requests = signal<DeviceReplacementRequestDto[]>([]);
-  readonly loading = signal(false);
+  readonly loading = signal(true);
   readonly processingId = signal<string | null>(null);
   readonly rejectingId = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
@@ -128,6 +128,14 @@ export class DeviceReplacementRequestsComponent implements OnInit {
   }
 
   load(): void {
+    // Only managers may view pending replacement requests.
+    const role = this.authService.getUserRole();
+    if (role !== 'CenterManager' && role !== 'SystemAdmin') {
+      this.loading.set(false);
+      this.errorMessage.set('شما دسترسی لازم برای مشاهده این درخواست‌ها را ندارید.');
+      return;
+    }
+
     this.loading.set(true);
     this.errorMessage.set(null);
     this.replacementService.getPending().subscribe({

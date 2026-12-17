@@ -248,6 +248,16 @@ export class DashboardComponent implements OnInit {
     const today = toApiDate(new Date());
     const organizationId = this.authService.userDetails()?.organizationId ?? undefined;
 
+    // Attendance needs a valid organization id; never send an invalid one.
+    if (!organizationId || organizationId === '0') {
+      this.employeeSource.set([]);
+      this.attendanceSource.set([]);
+      this.leaveSource.set([]);
+      this.employeesError.set('شناسه سازمان معتبر نیست. لطفاً دوباره وارد حساب خود شوید.');
+      this.employeesLoading.set(false);
+      return;
+    }
+
     forkJoin({
       employees: this.employeeService.getEmployees(),
       attendance: this.attendanceService.getOrganizationAttendance({
