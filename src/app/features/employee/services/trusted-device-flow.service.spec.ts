@@ -134,85 +134,57 @@ describe('TrustedDeviceFlowService (Isolated Unit Tests)', () => {
     expect(service.device()?.deviceId).toBe('dev-new');
   });
 
-  it('creates a proof from a fresh challenge and signs the lowercase challengeId, not the nonce', async () => {
+  it('creates a proof containing only the persistent deviceId (no challenge or signature)', async () => {
     storage.set(STORAGE_KEY, JSON.stringify(storedDevice()));
-    mockTrustedDeviceService.challenge.mockReturnValue(
-      of({
-        challengeId: 'ABCDEF01-2345-6789-ABCD-EF0123456789',
-        nonce: 'nonce-value',
-      }),
-    );
     const service = createService();
 
     const proof = await service.createAttendanceProof();
 
-    expect(mockTrustedDeviceService.challenge).toHaveBeenCalledWith(
-      'dev-1',
-      { purpose: 'Attendance', ttlSeconds: 60 },
-      expect.anything(),
-    );
-    expect(mockKeyService.signChallenge).toHaveBeenCalledWith(
-      privateKey,
-      'RS256',
-      'abcdef01-2345-6789-abcd-ef0123456789',
-    );
-    expect(mockKeyService.signChallenge.mock.calls[0][2]).not.toContain('nonce');
-    expect(proof).toEqual({
-      deviceId: 'dev-1',
-      challengeId: 'abcdef01-2345-6789-abcd-ef0123456789',
-      signature: 'signature-base64',
-    });
+    expect(mockTrustedDeviceService.challenge).not.toHaveBeenCalled();
+    expect(mockKeyService.signChallenge).not.toHaveBeenCalled();
+    expect(proof).toEqual({ deviceId: 'dev-1' });
   });
 
-  it('requests a new challenge for every proof', async () => {
+  it('returns the same deviceId for every proof without re-challenging', async () => {
     storage.set(STORAGE_KEY, JSON.stringify(storedDevice()));
-    mockTrustedDeviceService.challenge
-      .mockReturnValueOnce(of({ challengeId: 'challenge-1', nonce: 'n1' }))
-      .mockReturnValueOnce(of({ challengeId: 'challenge-2', nonce: 'n2' }));
     const service = createService();
 
     const first = await service.createAttendanceProof();
     const second = await service.createAttendanceProof();
 
-    expect(mockTrustedDeviceService.challenge).toHaveBeenCalledTimes(2);
-    expect(first?.challengeId).toBe('challenge-1');
-    expect(second?.challengeId).toBe('challenge-2');
-  });
-
-  it('returns null (fallback) when no device is registered or it is revoked', async () => {
-    const empty = createService();
-    expect(await empty.createAttendanceProof()).toBeNull();
-
-    storage.set(STORAGE_KEY, JSON.stringify(storedDevice({ status: 'Revoked' })));
-    const revoked = createService();
-    expect(await revoked.createAttendanceProof()).toBeNull();
+    expect(first?.deviceId).toBe('dev-1');
+    expect(second?.deviceId).toBe('dev-1');
     expect(mockTrustedDeviceService.challenge).not.toHaveBeenCalled();
   });
 
-  it('returns null (fallback) when the challenge or signing fails on the client', async () => {
-    storage.set(STORAGE_KEY, JSON.stringify(storedDevice()));
-    mockTrustedDeviceService.challenge.mockReturnValue(
-      throwError(() => ({ status: 500, error: { detail: 'server down' } })),
-    );
-    const service = createService();
-    expect(await service.createAttendanceProof()).toBeNull();
-
-    mockTrustedDeviceService.challenge.mockReturnValue(of({ challengeId: 'challenge-1' }));
-    mockKeyService.signChallenge.mockRejectedValue(new Error('crypto failed'));
-    expect(await service.createAttendanceProof()).toBeNull();
-  });
-
-  it('returns null and marks the device Revoked on DEVICE_REVOKED', async () => {
-    storage.set(STORAGE_KEY, JSON.stringify(storedDevice()));
-    mockTrustedDeviceService.challenge.mockReturnValue(
-      throwError(() => ({ status: 403, error: { code: 'DEVICE_REVOKED' } })),
-    );
+  it('auto-registers a device on first proof when none is stored', async () => {
     const service = createService();
 
     const proof = await service.createAttendanceProof();
 
-    expect(proof).toBeNull();
-    expect(service.device()?.status).toBe('Revoked');
+    expect(mockKeyService.generateAndStore).toHaveBeenCalled();
+    expect(mockKeyService.savePrivateKey).toHaveBeenCalled();
+    expect(proof?.deviceId).toBe('thumb-1');
+  });
+
+  it('returns null when the device is revoked', async () => {
+    storage.set(STORAGE_KEY, JSON.stringify(storedDevice({ status: 'Revoked' })));
+    const service = createService();
+    expect(await service.createAttendanceProof()).toBeNull();
+    expect(mockTrustedDeviceService.challenge).not.toHaveBeenCalled();
+  });
+
+  it('returns null when the private key is missing', async () => {
+    storage.set(STORAGE_KEY, JSON.stringify(storedDevice()));
+    mockKeyService.getPrivateKey.mockResolvedValue(null);
+    const service = createService();
+    expect(await service.createAttendanceProof()).toBeNull();
+  });
+
+  it('returns null when device registration fails', async () => {
+    mockKeyService.generateAndStore.mockRejectedValue(new Error('crypto failed'));
+    const service = createService();
+    expect(await service.createAttendanceProof()).toBeNull();
   });
 
   it('checkStatus activates the device on a successful challenge and keeps Pending when not trusted', async () => {

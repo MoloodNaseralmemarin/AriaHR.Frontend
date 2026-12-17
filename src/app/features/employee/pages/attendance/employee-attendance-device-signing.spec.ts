@@ -116,15 +116,13 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
       hasActiveDevice: vi.fn().mockReturnValue(true),
       createAttendanceProof: vi.fn().mockResolvedValue({
         deviceId: 'dev-1',
-        challengeId: 'challenge-1',
-        signature: 'sig-1',
       }),
       markRevoked: vi.fn(),
     };
     mockValidReading();
   });
 
-  it('sends deviceId, challengeId and signature when the device is Active', async () => {
+  it('sends deviceId when the device is Active', async () => {
     const component = prepare();
 
     component.onConfirmAttendance();
@@ -133,8 +131,8 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
     expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(1);
     const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
     expect(payload.deviceId).toBe('dev-1');
-    expect(payload.challengeId).toBe('challenge-1');
-    expect(payload.signature).toBe('sig-1');
+    expect(payload.challengeId).toBeUndefined();
+    expect(payload.signature).toBeUndefined();
     expect(payload.workLocationId).toBe('wl-gps');
     expect(component.viewState()).toBe('success');
   });
@@ -148,8 +146,6 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
 
     const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
     expect(payload.deviceId).toBeUndefined();
-    expect(payload.challengeId).toBeUndefined();
-    expect(payload.signature).toBeUndefined();
     expect(component.viewState()).toBe('success');
   });
 
@@ -163,36 +159,13 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
     expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(1);
     const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
     expect(payload.deviceId).toBeUndefined();
-    expect(payload.challengeId).toBeUndefined();
-    expect(payload.signature).toBeUndefined();
     expect(component.viewState()).toBe('success');
   });
 
-  it('does not request a proof when the device is not Active', async () => {
-    mockFlow.hasActiveDevice.mockReturnValue(false);
-    const component = prepare();
-
-    component.onConfirmAttendance();
-    await flush();
-
-    expect(mockFlow.createAttendanceProof).not.toHaveBeenCalled();
-    const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
-    expect(payload.deviceId).toBeUndefined();
-    expect(component.viewState()).toBe('success');
-  });
-
-  it('retries exactly once with a fresh challenge on CHALLENGE_INVALID', async () => {
+  it('retries exactly once on CHALLENGE_INVALID', async () => {
     mockFlow.createAttendanceProof
-      .mockResolvedValueOnce({
-        deviceId: 'dev-1',
-        challengeId: 'challenge-1',
-        signature: 'sig-1',
-      })
-      .mockResolvedValueOnce({
-        deviceId: 'dev-1',
-        challengeId: 'challenge-2',
-        signature: 'sig-2',
-      });
+      .mockResolvedValueOnce({ deviceId: 'dev-1' })
+      .mockResolvedValueOnce({ deviceId: 'dev-1' });
     mockAttendanceService.scanAttendance
       .mockReturnValueOnce(
         throwError(() => ({
@@ -209,17 +182,16 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
 
     expect(mockFlow.createAttendanceProof).toHaveBeenCalledTimes(2);
     expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(2);
-    expect(mockAttendanceService.scanAttendance.mock.calls[0][0].challengeId).toBe('challenge-1');
-    expect(mockAttendanceService.scanAttendance.mock.calls[1][0].challengeId).toBe('challenge-2');
-    expect(mockAttendanceService.scanAttendance.mock.calls[1][0].signature).toBe('sig-2');
+    expect(mockAttendanceService.scanAttendance.mock.calls[0][0].deviceId).toBe('dev-1');
+    expect(mockAttendanceService.scanAttendance.mock.calls[1][0].deviceId).toBe('dev-1');
     expect(component.viewState()).toBe('success');
   });
 
   it('stops after one retry when CHALLENGE_INVALID repeats', async () => {
     mockFlow.createAttendanceProof
-      .mockResolvedValueOnce({ deviceId: 'dev-1', challengeId: 'challenge-1', signature: 'sig-1' })
-      .mockResolvedValueOnce({ deviceId: 'dev-1', challengeId: 'challenge-2', signature: 'sig-2' })
-      .mockResolvedValue({ deviceId: 'dev-1', challengeId: 'challenge-3', signature: 'sig-3' });
+      .mockResolvedValueOnce({ deviceId: 'dev-1' })
+      .mockResolvedValueOnce({ deviceId: 'dev-1' })
+      .mockResolvedValue({ deviceId: 'dev-1' });
     mockAttendanceService.scanAttendance.mockReturnValue(
       throwError(() => ({
         status: 403,

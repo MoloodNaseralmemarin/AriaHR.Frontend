@@ -24,6 +24,7 @@ import { AttendanceService } from '../../../employee/services/attendance.service
 import { AttendanceRecordDto } from '../../../employee/models/employee-attendance.models';
 import { LeaveRequestService } from '../../../employee/services/leave-request.service';
 import { LeaveRequestDto } from '../../../employee/models/leave-request.model';
+import { DeviceReplacementRequestsComponent } from '../../components/device-replacement-requests/device-replacement-requests.component';
 import { NotificationService as NotificationsApiService } from '../../../notifications/services/notification.service';
 import { NotificationMessage } from '../../../notifications/models/notification.models';
 
@@ -50,6 +51,7 @@ const NOTIFICATION_PREVIEW_SIZE = 3;
     SummaryCardComponent,
     StatusBadgeComponent,
     PersianDigitsPipe,
+    DeviceReplacementRequestsComponent,
   ],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.css'],

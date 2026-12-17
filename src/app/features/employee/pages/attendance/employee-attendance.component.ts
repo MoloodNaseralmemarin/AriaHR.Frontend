@@ -918,7 +918,7 @@ export class EmployeeAttendanceComponent implements OnInit {
     challengeRetried: boolean,
   ): void {
     const flow = this.trustedDeviceFlow;
-    if (!flow || !flow.hasActiveDevice()) {
+    if (!flow) {
       this.executeAttendanceRequest(baseRequest, position, challengeRetried);
       return;
     }

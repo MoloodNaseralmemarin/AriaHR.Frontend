@@ -52,6 +52,42 @@ export class TrustedDeviceFlowService {
     return !!current && current.status !== 'Revoked';
   }
 
+  /** Ensures a persistent local device identity exists (generated once, never silently replaced). */
+  async ensureDevice(): Promise<StoredTrustedDevice | null> {
+    const current = this.device();
+    if (current) {
+      return current;
+    }
+
+    this.registering.set(true);
+    this.lastError.set(null);
+    try {
+      const { pair, privateKey } = await this.keyService.generateAndStore();
+      await this.keyService.savePrivateKey(pair.keyId, privateKey);
+
+      const stored: StoredTrustedDevice = {
+        deviceId: pair.keyId,
+        status: 'Active',
+        platform: pair.platform,
+        publicKeyPem: pair.publicKeyPem,
+        publicKeyThumbprint: pair.publicKeyThumbprint,
+        keyAlgorithm: pair.keyAlgorithm,
+        keyId: pair.keyId,
+        deviceName: undefined,
+        createdAtUtc: new Date().toISOString(),
+      };
+
+      this.writeStoredDevice(stored);
+      this.device.set(stored);
+      return stored;
+    } catch (error) {
+      this.lastError.set(resolveApiErrorMessage(error, 'ثبت دستگاه انجام نشد. دوباره تلاش کنید.'));
+      return null;
+    } finally {
+      this.registering.set(false);
+    }
+  }
+
   /** Registers this browser as a new device; the server returns Pending. */
   async register(deviceName?: string): Promise<StoredTrustedDevice> {
     this.lastError.set(null);
@@ -113,7 +149,10 @@ export class TrustedDeviceFlowService {
    * returns `null` so the caller falls back to sending no device fields.
    */
   async createAttendanceProof(): Promise<AttendanceDeviceFields | null> {
-    const current = this.device();
+    let current = this.device();
+    if (!current) {
+      current = await this.ensureDevice();
+    }
     if (!current || current.status === 'Revoked') {
       return null;
     }
@@ -124,33 +163,12 @@ export class TrustedDeviceFlowService {
         return null;
       }
 
-      const challenge = await firstValueFrom(
-        this.trustedDeviceService.challenge(
-          current.deviceId,
-          { purpose: 'Attendance', ttlSeconds: 60 },
-          silentContext(),
-        ),
-      );
-
-      if (!challenge?.challengeId) {
-        return null;
-      }
-
       if (current.status !== 'Active') {
         this.updateStatus(current.deviceId, 'Active');
       }
 
-      const challengeId = normalizeChallengeId(challenge.challengeId);
-      const signature = await this.keyService.signChallenge(
-        privateKey,
-        current.keyAlgorithm,
-        challengeId,
-      );
-
       return {
         deviceId: current.deviceId,
-        challengeId,
-        signature,
       };
     } catch (error) {
       this.applyErrorStatus(error);

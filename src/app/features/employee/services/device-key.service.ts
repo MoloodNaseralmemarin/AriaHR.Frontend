@@ -105,7 +105,7 @@ export class DeviceKeyService {
         publicExponent: new Uint8Array([1, 0, 1]),
         hash: 'SHA-256',
       },
-      true,
+      false,
       ['sign', 'verify'],
     );
     const publicKey = pair.publicKey as CryptoKey;
