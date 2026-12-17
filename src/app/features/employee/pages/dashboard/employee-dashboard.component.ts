@@ -859,7 +859,11 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   onConfirmAttendance(): void {
-    if (!this.pendingPosition) {
+    if (
+      this.viewState() === "submitting" ||
+      this.viewState() === "gettingLocation" ||
+      !this.pendingPosition
+    ) {
       return;
     }
     this.submitAttendance(this.pendingPosition);
@@ -980,6 +984,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
         // GPS-only locations submit automatically after a valid reading.
         this.currentIdempotencyKey = createIdempotencyKey();
+        // Leave the GPS-acquisition state before submitting, otherwise
+        // submitAttendance guard treats this as a duplicate and the UI stays
+        // stuck on "در حال بررسی موقعیت مکانی".
+        this.viewState.set("confirming");
         this.submitAttendance(position);
       } catch {
         this.pendingPosition = null;
