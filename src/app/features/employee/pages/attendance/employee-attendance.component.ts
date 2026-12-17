@@ -31,7 +31,6 @@ import {
   ScanAttendanceRequestDto,
 } from '../../models/employee-attendance.models';
 import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
-import { TrustedDevicePanelComponent } from '../../components/trusted-device-panel/trusted-device-panel.component';
 import { AttendanceCircleComponent } from '../../../../shared/components/attendance-circle/attendance-circle.component';
 import {
   getAttendanceErrorCode,
@@ -113,7 +112,6 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
     SkeletonLoaderComponent,
     QrScannerComponent,
     AttendanceCircleComponent,
-    TrustedDevicePanelComponent,
   ],
   templateUrl: './employee-attendance.component.html',
   styleUrls: ['./employee-attendance.component.css'],
@@ -954,9 +952,6 @@ export class EmployeeAttendanceComponent implements OnInit {
           }
 
           this.lastResult.set(response);
-          if (response?.data?.attendanceAction === 'CheckIn') {
-            this.trustedDeviceFlow?.markActiveOnFirstCheckIn?.();
-          }
           this.scannedQrToken = null;
           this.pendingPosition = null;
           this.pendingAction = null;

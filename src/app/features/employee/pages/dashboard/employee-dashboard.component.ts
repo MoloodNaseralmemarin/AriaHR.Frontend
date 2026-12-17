@@ -45,7 +45,6 @@ import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/s
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
-import { TrustedDevicePanelComponent } from '../../components/trusted-device-panel/trusted-device-panel.component';
 
 export type AttendanceViewState =
   | 'loading'
@@ -93,7 +92,6 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
     EmptyStateComponent,
     SkeletonLoaderComponent,
     QrScannerComponent,
-    TrustedDevicePanelComponent,
   ],
   templateUrl: './employee-dashboard.component.html',
   styleUrl: './employee-dashboard.component.css',
@@ -1062,7 +1060,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     challengeRetried: boolean,
   ): void {
     const flow = this.trustedDeviceFlow;
-    if (!flow || !flow.hasActiveDevice()) {
+    if (!flow) {
       this.executeAttendanceRequest(baseRequest, position, challengeRetried);
       return;
     }
@@ -1097,9 +1095,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           }
 
           this.lastResult.set(response);
-          if (response?.data?.attendanceAction === 'CheckIn') {
-            this.trustedDeviceFlow?.markActiveOnFirstCheckIn?.();
-          }
+
           this.scannedQrToken = null;
           this.pendingPosition = null;
           this.pendingAction = null;

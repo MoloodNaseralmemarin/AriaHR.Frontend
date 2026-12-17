@@ -9,7 +9,6 @@ import { StatusBadgeComponent } from '../../../../shared/components/status-badge
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
-import { TrustedDeviceManagerComponent } from '../../components/trusted-device-manager/trusted-device-manager.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import {
@@ -52,7 +51,6 @@ interface AttendanceRow {
     JalaliDatePickerComponent,
     PersianDigitsPipe,
     JalaliPipe,
-    TrustedDeviceManagerComponent,
   ],
   templateUrl: './attendance.component.html',
   styleUrls: ['./attendance.component.css'],

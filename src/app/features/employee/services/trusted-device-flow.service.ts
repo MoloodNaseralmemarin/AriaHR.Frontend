@@ -1,12 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpContext } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { SILENT_API_ERROR } from '../../../core/http/api-error.interceptor';
 import { resolveApiErrorMessage } from '../../../core/http/api-error.util';
-import { DeviceKeyService, normalizeChallengeId } from './device-key.service';
-import { TrustedDeviceService } from './trusted-device.service';
+import { DeviceKeyService } from './device-key.service';
 import { getAttendanceErrorCode } from '../utils/attendance-error.util';
 import {
   AttendanceDeviceFields,
@@ -15,10 +11,6 @@ import {
 } from '../models/trusted-device.models';
 
 const STORAGE_PREFIX = 'aria_hr_trusted_device_';
-function silentContext(): HttpContext {
-  return new HttpContext().set(SILENT_API_ERROR, true);
-}
-
 /**
  * Coordinates trusted-device registration and attendance signing.
  *
@@ -28,7 +20,6 @@ function silentContext(): HttpContext {
  */
 @Injectable({ providedIn: 'root' })
 export class TrustedDeviceFlowService {
-  private readonly trustedDeviceService = inject(TrustedDeviceService);
   private readonly keyService = inject(DeviceKeyService);
   private readonly authService = inject(AuthService);
 
@@ -88,60 +79,6 @@ export class TrustedDeviceFlowService {
     }
   }
 
-  /** Registers this browser as a new device; the server returns Pending. */
-  async register(deviceName?: string): Promise<StoredTrustedDevice> {
-    this.lastError.set(null);
-    this.registering.set(true);
-
-    let keyId: string | null = null;
-    try {
-      const { pair, privateKey } = await this.keyService.generateAndStore();
-      keyId = pair.keyId;
-      await this.keyService.savePrivateKey(pair.keyId, privateKey);
-
-      const response = await firstValueFrom(
-        this.trustedDeviceService.register(
-          {
-            platform: pair.platform,
-            publicKey: pair.publicKeyPem,
-            keyAlgorithm: pair.keyAlgorithm,
-            publicKeyThumbprint: pair.publicKeyThumbprint,
-            deviceName: deviceName?.trim() || undefined,
-          },
-          silentContext(),
-        ),
-      );
-
-      if (!response?.id) {
-        throw new Error('پاسخ سرور شناسه دستگاه را برنگرداند.');
-      }
-
-      const stored: StoredTrustedDevice = {
-        deviceId: response.id,
-        status: normalizeStatus(response.status) ?? 'Pending',
-        platform: pair.platform,
-        publicKeyPem: pair.publicKeyPem,
-        publicKeyThumbprint: pair.publicKeyThumbprint,
-        keyAlgorithm: pair.keyAlgorithm,
-        keyId: pair.keyId,
-        deviceName: deviceName?.trim() || undefined,
-        createdAtUtc: new Date().toISOString(),
-      };
-
-      this.writeStoredDevice(stored);
-      this.device.set(stored);
-      return stored;
-    } catch (error) {
-      if (keyId) {
-        await this.keyService.deletePrivateKey(keyId);
-      }
-      this.lastError.set(resolveApiErrorMessage(error, 'ثبت دستگاه انجام نشد. دوباره تلاش کنید.'));
-      throw error;
-    } finally {
-      this.registering.set(false);
-    }
-  }
-
   /**
    * Builds the three signing fields for one attendance call.
    *
@@ -163,10 +100,6 @@ export class TrustedDeviceFlowService {
         return null;
       }
 
-      if (current.status !== 'Active') {
-        this.updateStatus(current.deviceId, 'Active');
-      }
-
       return {
         deviceId: current.deviceId,
       };
@@ -176,67 +109,10 @@ export class TrustedDeviceFlowService {
     }
   }
 
-  /**
-   * Asks the server for a challenge to learn the current device status.
-   * A 200 means the device is Active; DEVICE_REVOKED means it was revoked.
-   */
-  async checkStatus(quiet = false): Promise<void> {
-    const current = this.device();
-    if (!current) {
-      return;
-    }
-    this.checking.set(true);
-    if (!quiet) {
-      this.lastError.set(null);
-    }
-
-    try {
-      await firstValueFrom(
-        this.trustedDeviceService.challenge(
-          current.deviceId,
-          { purpose: 'Attendance', ttlSeconds: 60 },
-          silentContext(),
-        ),
-      );
-      this.updateStatus(current.deviceId, 'Active');
-    } catch (error) {
-      const code = getAttendanceErrorCode(error);
-      if (code === 'DEVICE_REVOKED') {
-        this.updateStatus(current.deviceId, 'Revoked');
-        if (!quiet) {
-          this.lastError.set('این دستگاه لغو شده است. لطفاً دستگاه را دوباره ثبت کنید.');
-        }
-      } else if (code === 'DEVICE_NOT_TRUSTED') {
-        const latest = this.device();
-        if (latest?.status === 'Active') {
-          this.updateStatus(current.deviceId, 'Deactivated');
-        }
-        if (!quiet) {
-          this.lastError.set('دستگاه هنوز توسط مدیر مرکز فعال نشده است.');
-        }
-      } else if (!quiet) {
-        this.lastError.set(resolveApiErrorMessage(error, 'بررسی وضعیت دستگاه انجام نشد.'));
-      }
-    } finally {
-      this.checking.set(false);
-    }
-  }
-
   markRevoked(): void {
     const current = this.device();
     if (current) {
       this.updateStatus(current.deviceId, 'Revoked');
-    }
-  }
-
-  /**
-   * On the first successful check-in the device is considered bound/active
-   * without manager approval.
-   */
-  markActiveOnFirstCheckIn(): void {
-    const current = this.device();
-    if (current && current.status !== 'Active' && current.status !== 'Revoked') {
-      this.updateStatus(current.deviceId, 'Active');
     }
   }
 
@@ -279,7 +155,7 @@ export class TrustedDeviceFlowService {
       }
       return {
         ...parsed,
-        status: normalizeStatus(parsed.status) ?? 'Pending',
+        status: parsed.status === 'Revoked' ? 'Revoked' : 'Active',
       };
     } catch {
       return null;
@@ -298,17 +174,3 @@ export class TrustedDeviceFlowService {
   }
 }
 
-function normalizeStatus(value: unknown): TrustedDeviceStatus | null {
-  switch (value) {
-    case 'Pending':
-      return 'Pending';
-    case 'Active':
-      return 'Active';
-    case 'Deactivated':
-      return 'Deactivated';
-    case 'Revoked':
-      return 'Revoked';
-    default:
-      return null;
-  }
-}
