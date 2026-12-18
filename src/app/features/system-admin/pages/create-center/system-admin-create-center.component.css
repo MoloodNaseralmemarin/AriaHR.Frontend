@@ -108,13 +108,15 @@
   justify-content: center;
   gap: 10px;
   height: 48px;
+  padding: 0 20px;
   border: 0;
   border-radius: 13px;
   background: #2563eb;
   color: white;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 .submit:disabled {
@@ -147,13 +149,15 @@
   align-items: center;
   justify-content: center;
   height: 48px;
+  padding: 0 20px;
   border: 1px solid #cbd5e1;
   border-radius: 13px;
   background: white;
   color: #334155;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 .secondary:disabled {
@@ -256,7 +260,7 @@
   .submit,
   .secondary {
     height: 48px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .back {
     font-size: 13px;

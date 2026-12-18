@@ -78,7 +78,7 @@
     <p class="text-sm font-medium text-slate-800 mb-4">{{ errorMsg() }}</p>
     <button
       (click)="loadData()"
-      class="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 shadow-2xs hover:bg-rose-50 transition cursor-pointer"
+      class="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-rose-200 bg-white px-5 text-sm font-semibold text-rose-700 shadow-2xs hover:bg-rose-50 transition cursor-pointer"
     >
       تلاش مجدد
     </button>
@@ -105,7 +105,7 @@
           [class.text-white]="selectedStatusFilter() === 'all'"
           [class.bg-slate-100]="selectedStatusFilter() !== 'all'"
           [class.text-slate-600]="selectedStatusFilter() !== 'all'"
-          class="rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer hover:bg-blue-500 hover:text-white"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer hover:bg-blue-500 hover:text-white"
         >
           همه
         </button>
@@ -115,7 +115,7 @@
           [class.text-white]="selectedStatusFilter() === 'pending'"
           [class.bg-slate-100]="selectedStatusFilter() !== 'pending'"
           [class.text-slate-600]="selectedStatusFilter() !== 'pending'"
-          class="rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
         >
           در انتظار بررسی
         </button>
@@ -125,7 +125,7 @@
           [class.text-white]="selectedStatusFilter() === 'approved'"
           [class.bg-slate-100]="selectedStatusFilter() !== 'approved'"
           [class.text-slate-600]="selectedStatusFilter() !== 'approved'"
-          class="rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
         >
           تأیید شده
         </button>
@@ -135,7 +135,7 @@
           [class.text-white]="selectedStatusFilter() === 'rejected'"
           [class.bg-slate-100]="selectedStatusFilter() !== 'rejected'"
           [class.text-slate-600]="selectedStatusFilter() !== 'rejected'"
-          class="rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
         >
           رد شده
         </button>
@@ -150,7 +150,7 @@
           [class.text-white]="selectedTypeFilter() === 'all'"
           [class.bg-slate-100]="selectedTypeFilter() !== 'all'"
           [class.text-slate-600]="selectedTypeFilter() !== 'all'"
-          class="rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
         >
           همه
         </button>
@@ -160,7 +160,7 @@
           [class.text-white]="selectedTypeFilter() === 'daily'"
           [class.bg-slate-100]="selectedTypeFilter() !== 'daily'"
           [class.text-slate-600]="selectedTypeFilter() !== 'daily'"
-          class="rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
         >
           روزانه
         </button>
@@ -170,7 +170,7 @@
           [class.text-white]="selectedTypeFilter() === 'hourly'"
           [class.bg-slate-100]="selectedTypeFilter() !== 'hourly'"
           [class.text-slate-600]="selectedTypeFilter() !== 'hourly'"
-          class="rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
         >
           ساعتی
         </button>
@@ -182,7 +182,7 @@
       <p class="text-sm text-slate-600">هیچ درخواستی با فیلترهای انتخاب شده یافت نشد.</p>
       <button
         (click)="resetFilters()"
-        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+        class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
       >
         حذف فیلترها
       </button>
@@ -232,7 +232,7 @@
                 <div class="flex items-center justify-center gap-2">
                   <button
                     (click)="openDetails(req)"
-                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50 transition cursor-pointer"
+                    class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-bold text-blue-600 hover:bg-blue-50 transition cursor-pointer"
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -244,7 +244,7 @@
                     *ngIf="req.status === 'pending'"
                     (click)="cancelRequest(req)"
                     [disabled]="cancellingId() === req.id"
-                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                    class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
                   >
                     <span>{{ cancellingId() === req.id ? 'در حال لغو...' : 'لغو درخواست' }}</span>
                   </button>
@@ -293,7 +293,7 @@
           <div class="pt-2 flex flex-col gap-2">
             <button
               (click)="openDetails(req)"
-              class="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              class="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
             >
               <span>مشاهده جزئیات</span>
             </button>
@@ -301,7 +301,7 @@
               *ngIf="req.status === 'pending'"
               (click)="cancelRequest(req)"
               [disabled]="cancellingId() === req.id"
-              class="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
+              class="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-rose-200 bg-rose-50 px-5 text-sm font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
             >
               <span>{{ cancellingId() === req.id ? 'در حال لغو...' : 'لغو درخواست' }}</span>
             </button>
@@ -332,7 +332,7 @@
             </div>
             <button
               (click)="closeDrawer()"
-              class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
+              class="inline-flex h-10 w-10 items-center justify-center rounded-lg p-0 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18" />
@@ -446,13 +446,13 @@
               *ngIf="selectedRequest()?.status === 'pending'"
               (click)="cancelRequest(selectedRequest()!)"
               [disabled]="cancellingId() === selectedRequest()?.id"
-              class="w-full rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
+              class="inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-xl border border-rose-200 bg-rose-50 px-5 text-sm font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
             >
               {{ cancellingId() === selectedRequest()?.id ? 'در حال لغو...' : 'لغو درخواست' }}
             </button>
             <button
               (click)="closeDrawer()"
-              class="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+              class="inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
             >
               بستن
             </button>

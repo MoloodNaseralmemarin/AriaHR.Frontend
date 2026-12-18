@@ -154,7 +154,7 @@
           (click)="requestStatusChange(shift)"
           [disabled]="!!togglingId()"
           [attr.aria-label]="(shift.isActive ? 'غیرفعال کردن ' : 'فعال کردن ') + shift.name"
-          class="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50"
+          class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-xs font-medium transition-colors disabled:opacity-50"
           [ngClass]="shift.isActive
             ? 'text-rose-600 hover:bg-rose-50'
             : 'text-emerald-600 hover:bg-emerald-50'"
@@ -169,7 +169,7 @@
           [disabled]="!!deletingId()"
           [attr.aria-label]="'حذف ' + shift.name"
           title="حذف"
-          class="inline-flex items-center justify-center rounded-xl px-2.5 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-3.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50"
         >
           <span *ngIf="deletingId() === shift.id" class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
           <svg *ngIf="deletingId() !== shift.id" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>

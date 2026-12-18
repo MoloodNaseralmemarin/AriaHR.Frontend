@@ -197,7 +197,7 @@
               <button
                 type="button"
                 (click)="removeImage()"
-                class="absolute -top-1 -right-1 rounded-full bg-rose-500 p-1 text-white hover:bg-rose-600 transition shadow"
+                class="absolute -top-1 -right-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-rose-500 p-0 text-white hover:bg-rose-600 transition shadow"
                 title="حذف تصویر"
               >
                 <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -243,14 +243,14 @@
         <button
           type="button"
           (click)="cancel()"
-          class="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+          class="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
         >
           انصراف
         </button>
         <button
           type="submit"
           [disabled]="isSubmitting()"
-          class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-xs font-medium text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition"
+          class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition"
         >
           <span *ngIf="isSubmitting()">در حال ذخیره...</span>
           <span *ngIf="!isSubmitting()">{{ isEditMode() ? 'بروزرسانی کارمند' : 'ثبت کارمند' }}</span>

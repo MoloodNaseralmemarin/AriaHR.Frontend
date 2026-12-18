@@ -89,7 +89,7 @@
         *ngFor="let filter of filters"
         type="button"
         (click)="setFilter(filter.value)"
-        class="rounded-lg px-3 py-1.5 text-xs font-medium transition-all whitespace-nowrap"
+        class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition-all whitespace-nowrap"
         [ngClass]="activeFilter() === filter.value
           ? 'bg-white text-slate-800 shadow-sm'
           : 'text-slate-500 hover:text-slate-800'"
@@ -206,7 +206,7 @@
                     type="button"
                     (click)="requestToggleActive(emp)"
                     [disabled]="processingId() === emp.id"
-                    class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-emerald-600 transition disabled:opacity-50"
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg p-0 text-slate-500 hover:bg-slate-100 hover:text-emerald-600 transition disabled:opacity-50"
                     [title]="emp.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'"
                     [attr.aria-label]="(emp.isActive ? 'غیرفعال‌سازی ' : 'فعال‌سازی ') + getFullName(emp)"
                   >
@@ -216,7 +216,7 @@
                     type="button"
                     (click)="requestDelete(emp)"
                     [disabled]="processingId() === emp.id"
-                    class="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition disabled:opacity-50"
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg p-0 text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition disabled:opacity-50"
                     title="حذف"
                     [attr.aria-label]="'حذف ' + getFullName(emp)"
                   >

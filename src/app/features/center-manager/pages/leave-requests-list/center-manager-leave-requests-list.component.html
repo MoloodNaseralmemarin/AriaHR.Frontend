@@ -55,7 +55,7 @@
       <button
         type="button"
         (click)="loadRequests()"
-        class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 transition-colors"
+        class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-rose-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-rose-700 transition-colors"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
         تلاش مجدد
@@ -76,7 +76,7 @@
           [class.text-white]="selectedStatusFilter() === 'all'"
           [class.bg-slate-100]="selectedStatusFilter() !== 'all'"
           [class.text-slate-600]="selectedStatusFilter() !== 'all'"
-          class="rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors"
         >
           همه ({{ summary().totalCount | persianDigits }})
         </button>
@@ -87,7 +87,7 @@
           [class.text-white]="selectedStatusFilter() === 'pending'"
           [class.bg-slate-100]="selectedStatusFilter() !== 'pending'"
           [class.text-slate-600]="selectedStatusFilter() !== 'pending'"
-          class="rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors"
         >
           در انتظار بررسی ({{ summary().pendingCount | persianDigits }})
         </button>
@@ -98,7 +98,7 @@
           [class.text-white]="selectedStatusFilter() === 'approved'"
           [class.bg-slate-100]="selectedStatusFilter() !== 'approved'"
           [class.text-slate-600]="selectedStatusFilter() !== 'approved'"
-          class="rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors"
         >
           تأیید شده ({{ summary().approvedCount | persianDigits }})
         </button>
@@ -109,7 +109,7 @@
           [class.text-white]="selectedStatusFilter() === 'rejected'"
           [class.bg-slate-100]="selectedStatusFilter() !== 'rejected'"
           [class.text-slate-600]="selectedStatusFilter() !== 'rejected'"
-          class="rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors"
         >
           رد شده ({{ summary().rejectedCount | persianDigits }})
         </button>

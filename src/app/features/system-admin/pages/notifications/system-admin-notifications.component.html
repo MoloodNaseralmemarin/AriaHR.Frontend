@@ -8,7 +8,7 @@
       actions
       type="button"
       (click)="openCompose()"
-      class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 sm:text-sm cursor-pointer"
+      class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 cursor-pointer"
     >
       <span>✉</span>
       <span>ارسال پیام جدید</span>
@@ -72,8 +72,8 @@
         (click)="setActiveTab('inbox')"
         [class]="
           activeTab() === 'inbox'
-            ? 'rounded-lg bg-white px-4 py-1.5 text-xs font-bold text-slate-900 shadow-2xs'
-            : 'rounded-lg px-4 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900'
+            ? 'inline-flex h-9 items-center rounded-lg bg-white px-4 text-sm font-bold text-slate-900 shadow-2xs'
+            : 'inline-flex h-9 items-center rounded-lg px-4 text-sm font-semibold text-slate-600 hover:text-slate-900'
         "
       >
         صندوق ورودی
@@ -85,8 +85,8 @@
         (click)="setActiveTab('sent')"
         [class]="
           activeTab() === 'sent'
-            ? 'rounded-lg bg-white px-4 py-1.5 text-xs font-bold text-slate-900 shadow-2xs'
-            : 'rounded-lg px-4 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900'
+            ? 'inline-flex h-9 items-center rounded-lg bg-white px-4 text-sm font-bold text-slate-900 shadow-2xs'
+            : 'inline-flex h-9 items-center rounded-lg px-4 text-sm font-semibold text-slate-600 hover:text-slate-900'
         "
       >
         پیام‌های ارسالی
@@ -114,8 +114,8 @@
             (click)="setReadFilter('all')"
             [class]="
               readFilter() === 'all'
-                ? 'rounded-lg bg-white px-3 py-1 text-xs font-semibold text-slate-800 shadow-2xs'
-                : 'px-3 py-1 text-xs font-medium text-slate-500'
+                ? 'inline-flex h-9 items-center rounded-lg bg-white px-3.5 text-sm font-semibold text-slate-800 shadow-2xs'
+                : 'inline-flex h-9 items-center px-3.5 text-sm font-medium text-slate-500'
             "
           >
             همه
@@ -125,8 +125,8 @@
             (click)="setReadFilter('unread')"
             [class]="
               readFilter() === 'unread'
-                ? 'rounded-lg bg-white px-3 py-1 text-xs font-semibold text-blue-700 shadow-2xs'
-                : 'px-3 py-1 text-xs font-medium text-slate-500'
+                ? 'inline-flex h-9 items-center rounded-lg bg-white px-3.5 text-sm font-semibold text-blue-700 shadow-2xs'
+                : 'inline-flex h-9 items-center px-3.5 text-sm font-medium text-slate-500'
             "
           >
             خوانده‌نشده
@@ -153,7 +153,7 @@
       <button
         type="button"
         (click)="loadMessages()"
-        class="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+        class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-rose-600 px-5 text-sm font-semibold text-white hover:bg-rose-700"
       >
         تلاش مجدد
       </button>
@@ -235,7 +235,7 @@
           <button
             type="button"
             (click)="closeDetails()"
-            class="cursor-pointer rounded-xl p-2 text-lg text-slate-400 transition hover:bg-slate-200"
+            class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl p-0 text-lg text-slate-400 transition hover:bg-slate-200"
             aria-label="بستن جزئیات پیام"
           >
             ✕
@@ -357,7 +357,7 @@
             <button
               type="button"
               (click)="requestCancel(message)"
-              class="cursor-pointer rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+              class="inline-flex h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-rose-200 bg-white px-5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
             >
               لغو پیام
             </button>
@@ -366,7 +366,7 @@
               (click)="openEdit(message)"
               [disabled]="!canEditMessage(message)"
               [attr.title]="canEditMessage(message) ? null : editBlockedReason(message)"
-              class="cursor-pointer rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              class="inline-flex h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               ویرایش پیام
             </button>
@@ -387,7 +387,7 @@
           <button
             type="button"
             (click)="closeCompose()"
-            class="cursor-pointer rounded-xl p-1.5 text-lg text-slate-400 transition hover:bg-slate-200"
+            class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl p-0 text-lg text-slate-400 transition hover:bg-slate-200"
             aria-label="بستن فرم پیام"
           >
             ✕
@@ -481,7 +481,7 @@
                   type="button"
                   (click)="selectAllRecipients()"
                   [disabled]="selectableRecipientCount() === 0"
-                  class="cursor-pointer font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                  class="inline-flex h-9 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 font-semibold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   انتخاب همه
                 </button>
@@ -489,7 +489,7 @@
                   type="button"
                   (click)="clearRecipientSelection()"
                   [disabled]="selectedRecipientCount() === 0"
-                  class="cursor-pointer text-slate-500 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                  class="inline-flex h-9 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 text-slate-500 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   پاک‌سازی انتخاب
                 </button>
@@ -515,7 +515,7 @@
               } @else if (recipientOptionsError()) {
                 <div class="flex items-center justify-between gap-2 rounded-lg bg-rose-50 p-2 text-[11px] text-rose-700">
                   <span>{{ recipientOptionsError() }}</span>
-                  <button type="button" (click)="retryRecipientOptions()" class="cursor-pointer font-semibold underline">
+                  <button type="button" (click)="retryRecipientOptions()" class="inline-flex h-9 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 font-semibold underline">
                     تلاش مجدد
                   </button>
                 </div>
@@ -635,14 +635,14 @@
             <button
               type="button"
               (click)="closeCompose()"
-              class="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              class="inline-flex h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
             >
               انصراف
             </button>
             <button
               type="submit"
               [disabled]="composeForm.invalid || isSubmitting() || selectedRecipientCount() === 0"
-              class="cursor-pointer rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              class="inline-flex h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {{ isSubmitting() ? 'در حال ذخیره...' : composeMode() === 'edit' ? 'ذخیره تغییرات' : 'ارسال پیام' }}
             </button>

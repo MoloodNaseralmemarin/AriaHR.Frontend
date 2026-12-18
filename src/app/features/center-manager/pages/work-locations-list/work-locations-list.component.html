@@ -55,7 +55,7 @@
             type="button"
             (click)="statusFilter.set('all')"
             [attr.aria-pressed]="statusFilter() === 'all'"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+            class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-semibold transition"
             [ngClass]="statusFilter() === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
           >
             همه ({{ workLocations().length | persianDigits }})
@@ -64,7 +64,7 @@
             type="button"
             (click)="statusFilter.set('active')"
             [attr.aria-pressed]="statusFilter() === 'active'"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+            class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-semibold transition"
             [ngClass]="statusFilter() === 'active' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
           >
             فعال ({{ activeCount() | persianDigits }})
@@ -73,7 +73,7 @@
             type="button"
             (click)="statusFilter.set('inactive')"
             [attr.aria-pressed]="statusFilter() === 'inactive'"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+            class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-semibold transition"
             [ngClass]="statusFilter() === 'inactive' ? 'bg-white text-slate-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
           >
             غیرفعال ({{ inactiveCount() | persianDigits }})
@@ -181,7 +181,7 @@
                       type="button"
                       (click)="requestStatusToggle(item)"
                       [disabled]="!!updatingId()"
-                      class="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                      class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
                       [ngClass]="
                         item.isActive
                           ? 'text-amber-700 hover:bg-amber-50'
@@ -240,7 +240,7 @@
             <div class="flex items-center gap-2">
               <a
                 [routerLink]="['/center-manager/work-locations', item.id, 'edit']"
-                class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                class="inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M12 20h9"></path>
@@ -252,7 +252,7 @@
                 type="button"
                 (click)="requestStatusToggle(item)"
                 [disabled]="!!updatingId()"
-                class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                class="inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
                 [ngClass]="
                   item.isActive
                     ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
