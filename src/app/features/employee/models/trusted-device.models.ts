@@ -38,8 +38,8 @@ export interface DeviceChallengeResponseDto {
 /** Optional signing fields accepted by check-in, check-out and scan. */
 export interface AttendanceDeviceFields {
   deviceId: string;
-  challengeId: string;
-  signature: string;
+  challengeId?: string;
+  signature?: string;
 }
 
 /** Locally stored registration metadata of this browser/device. */

@@ -29,10 +29,16 @@ export class AuthApiService {
 
   /** Verifies an OTP code for a given phone number. */
   verifyOtp(request: VerifyOtpDto): Observable<VerifyOtpResponseDto> {
-    const payload = {
+    const payload: Record<string, unknown> = {
       phoneNumber: request.phoneNumber,
       code: request.code ?? request.otpCode ?? '',
     };
+    if (request.deviceId) {
+      payload['deviceId'] = request.deviceId;
+    }
+    if (request.deviceInfo) {
+      payload['deviceInfo'] = request.deviceInfo;
+    }
     return this.http.post<VerifyOtpResponseDto>(
       `${this.baseUrl}/api/auth/verify-otp`,
       payload

@@ -13,8 +13,6 @@
     </div>
   </header>
 
-  <app-trusted-device-panel></app-trusted-device-panel>
-
   <!-- Today's attendance -->
   <section
     class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.35)]"
@@ -31,7 +29,7 @@
           (click)="onRefreshAll()"
           [disabled]="viewState() === 'loading' || refreshingWorkLocations()"
           aria-label="به‌روزرسانی وضعیت حضور"
-          class="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
+          class="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <svg
             width="15"
@@ -295,11 +293,11 @@
           }
           <div class="mt-2 flex flex-wrap gap-2">
             @if (canRetry()) {
-              <button type="button" (click)="onRetry()" class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700">
+              <button type="button" (click)="onRetry()" class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-rose-600 px-3.5 text-xs font-semibold text-white transition hover:bg-rose-700">
                 تلاش مجدد
               </button>
             }
-            <button type="button" (click)="onViewTodayStatus()" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">
+            <button type="button" (click)="onViewTodayStatus()" class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">
               بازگشت
             </button>
           </div>
@@ -312,7 +310,7 @@
           @if (lastResult()?.data?.workLocationName) {
             <p class="mt-0.5 text-[11px] text-emerald-700">{{ lastResult()?.data?.workLocationName }}</p>
           }
-          <button type="button" (click)="onViewTodayStatus()" class="mt-2 rounded-lg px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
+          <button type="button" (click)="onViewTodayStatus()" class="mt-2 inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
             مشاهده وضعیت امروز
           </button>
         </div>

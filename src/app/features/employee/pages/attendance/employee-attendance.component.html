@@ -52,7 +52,7 @@
         (click)="onRefreshAll()"
         [disabled]="viewState() === 'loading' || refreshingWorkLocations()"
         aria-label="به‌روزرسانی وضعیت تردد و تنظیمات محل کار"
-        class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-xs transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+        class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-xs transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <svg
           width="15"
@@ -71,8 +71,6 @@
       </button>
     </div>
   </header>
-
-  <app-trusted-device-panel></app-trusted-device-panel>
 
   @if (attendanceLoadFailed()) {
     <div
@@ -190,7 +188,7 @@
       <button
         type="button"
         (click)="onRefreshHistory()"
-        class="text-[11px] font-semibold text-blue-600 transition hover:text-blue-700"
+        class="inline-flex h-9 items-center justify-center rounded-lg px-2 text-xs font-semibold text-blue-600 transition hover:text-blue-700 whitespace-nowrap"
       >
         به‌روزرسانی
       </button>

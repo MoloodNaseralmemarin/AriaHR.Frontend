@@ -24,6 +24,7 @@ import { AttendanceService } from '../../../employee/services/attendance.service
 import { AttendanceRecordDto } from '../../../employee/models/employee-attendance.models';
 import { LeaveRequestService } from '../../../employee/services/leave-request.service';
 import { LeaveRequestDto } from '../../../employee/models/leave-request.model';
+import { DeviceReplacementRequestsComponent } from '../../components/device-replacement-requests/device-replacement-requests.component';
 import { NotificationService as NotificationsApiService } from '../../../notifications/services/notification.service';
 import { NotificationMessage } from '../../../notifications/models/notification.models';
 
@@ -50,6 +51,7 @@ const NOTIFICATION_PREVIEW_SIZE = 3;
     SummaryCardComponent,
     StatusBadgeComponent,
     PersianDigitsPipe,
+    DeviceReplacementRequestsComponent,
   ],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.css'],
@@ -245,6 +247,16 @@ export class DashboardComponent implements OnInit {
 
     const today = toApiDate(new Date());
     const organizationId = this.authService.userDetails()?.organizationId ?? undefined;
+
+    // Attendance needs a valid organization id; never send an invalid one.
+    if (!organizationId || organizationId === '0') {
+      this.employeeSource.set([]);
+      this.attendanceSource.set([]);
+      this.leaveSource.set([]);
+      this.employeesError.set('شناسه سازمان معتبر نیست. لطفاً دوباره وارد حساب خود شوید.');
+      this.employeesLoading.set(false);
+      return;
+    }
 
     forkJoin({
       employees: this.employeeService.getEmployees(),

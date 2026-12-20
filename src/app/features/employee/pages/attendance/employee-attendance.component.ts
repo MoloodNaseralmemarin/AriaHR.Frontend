@@ -31,7 +31,6 @@ import {
   ScanAttendanceRequestDto,
 } from '../../models/employee-attendance.models';
 import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
-import { TrustedDevicePanelComponent } from '../../components/trusted-device-panel/trusted-device-panel.component';
 import { AttendanceCircleComponent } from '../../../../shared/components/attendance-circle/attendance-circle.component';
 import {
   getAttendanceErrorCode,
@@ -113,7 +112,6 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
     SkeletonLoaderComponent,
     QrScannerComponent,
     AttendanceCircleComponent,
-    TrustedDevicePanelComponent,
   ],
   templateUrl: './employee-attendance.component.html',
   styleUrls: ['./employee-attendance.component.css'],
@@ -604,7 +602,11 @@ export class EmployeeAttendanceComponent implements OnInit {
    * first; the QR scanner only exists for a location that requires it.
    */
   onStartScan(): void {
-    if (this.viewState() === 'submitting' || this.viewState() === 'loading') {
+    if (
+      this.viewState() === 'submitting' ||
+      this.viewState() === 'loading' ||
+      this.viewState() === 'gettingLocation'
+    ) {
       return;
     }
     if (!this.selectedWorkLocation()) {
@@ -743,6 +745,10 @@ export class EmployeeAttendanceComponent implements OnInit {
    * A fresh reading is always requested here; a stale one is never reused.
    */
   private acquireLocation(): void {
+    if (this.viewState() === 'gettingLocation' || this.viewState() === 'submitting') {
+      return;
+    }
+
     this.viewState.set('gettingLocation');
     this.gpsVerified.set(false);
     this.gpsAccuracyInMeters.set(null);
@@ -760,10 +766,38 @@ export class EmployeeAttendanceComponent implements OnInit {
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
+    const handleSuccess = (position: GeolocationPosition): void => {
+      try {
+        const accuracy = Number(position?.coords?.accuracy);
+        if (!Number.isFinite(accuracy) || accuracy < 0) {
+          this.pendingPosition = null;
+          this.gpsVerified.set(false);
+          this.gpsPhase.set('invalid');
+          this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
+          this.canRetry.set(true);
+          this.viewState.set('error');
+          return;
+        }
+
+        const allowedRadius = this.selectedWorkLocation()?.allowedRadiusInMeters;
+        const maxAccuracy =
+          typeof allowedRadius === 'number' && Number.isFinite(allowedRadius) && allowedRadius > 0
+            ? Math.min(allowedRadius, 1000)
+            : 1000;
+        if (accuracy > maxAccuracy) {
+          this.pendingPosition = null;
+          this.gpsVerified.set(false);
+          this.gpsPhase.set('lowAccuracy');
+          this.errorMessage.set('موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
+          this.canRetry.set(true);
+          this.viewState.set('error');
+          return;
+        }
+
         const validation = validateGeolocationReading(position);
         if (!validation.valid) {
+          this.pendingPosition = null;
+          this.gpsVerified.set(false);
           this.gpsPhase.set('invalid');
           this.errorMessage.set(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
           this.canRetry.set(true);
@@ -775,7 +809,7 @@ export class EmployeeAttendanceComponent implements OnInit {
         this.pendingAction = this.isCheckedIn() ? 'CheckOut' : 'CheckIn';
         this.gpsVerified.set(true);
         this.gpsPhase.set('verified');
-        this.gpsAccuracyInMeters.set(Math.round(position.coords.accuracy * 10) / 10);
+        this.gpsAccuracyInMeters.set(Math.round(accuracy * 10) / 10);
 
         if (this.requiresQrCode()) {
           // GPS validated: only now is the camera allowed to start.
@@ -787,15 +821,25 @@ export class EmployeeAttendanceComponent implements OnInit {
 
         this.currentIdempotencyKey = createIdempotencyKey();
         this.viewState.set('confirming');
-      },
-      (error) => {
+      } catch {
+        this.pendingPosition = null;
+        this.gpsVerified.set(false);
+        this.gpsPhase.set('invalid');
+        this.errorMessage.set('موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
+        this.canRetry.set(true);
+        this.viewState.set('error');
+      }
+    };
+
+    const handleError = (error: GeolocationPositionError): void => {
+      try {
         let msg =
           'دسترسی به موقعیت مکانی فعال نیست. برای ثبت حضور، دسترسی موقعیت مکانی را فعال کنید.';
 
-        if (error.code === error.TIMEOUT) {
+        if (error?.code === 3) {
           this.gpsPhase.set('timeout');
           msg = 'زمان دریافت موقعیت مکانی به پایان رسید. لطفاً دوباره تلاش کنید.';
-        } else if (error.code === error.POSITION_UNAVAILABLE) {
+        } else if (error?.code === 2) {
           this.gpsPhase.set('unavailable');
           msg = 'موقعیت مکانی شما یافت نشد. لطفاً GPS گوشی خود را روشن کنید.';
         } else {
@@ -805,13 +849,29 @@ export class EmployeeAttendanceComponent implements OnInit {
         this.errorMessage.set(msg);
         this.canRetry.set(true);
         this.viewState.set('error');
-      },
-      {
+      } catch {
+        this.gpsPhase.set('unavailable');
+        this.errorMessage.set('موقعیت مکانی در دسترس نیست. لطفاً دوباره تلاش کنید.');
+        this.canRetry.set(true);
+        this.viewState.set('error');
+      }
+    };
+
+    try {
+      navigator.geolocation.getCurrentPosition(handleSuccess, handleError, {
         enableHighAccuracy: true,
         timeout: 15000,
         maximumAge: 0,
-      },
-    );
+      });
+    } catch {
+      this.gpsPhase.set('unavailable');
+      this.errorMessage.set(
+        getAttendanceErrorMessage('LOCATION_UNAVAILABLE') ??
+          'قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.',
+      );
+      this.canRetry.set(true);
+      this.viewState.set('error');
+    }
   }
 
   /** Work location of the request: the open check-in's location for a check-out. */
@@ -826,7 +886,7 @@ export class EmployeeAttendanceComponent implements OnInit {
   }
 
   private submitAttendance(position: GeolocationPosition): void {
-    if (this.viewState() === 'submitting') {
+    if (this.viewState() === 'submitting' || this.viewState() === 'gettingLocation') {
       return;
     }
 
@@ -859,6 +919,31 @@ export class EmployeeAttendanceComponent implements OnInit {
     }
 
     // Validate the reading locally before hitting the backend (backend is final authority).
+    const accuracy = Number(position.coords.accuracy);
+    if (!Number.isFinite(accuracy) || accuracy < 0) {
+      this.pendingPosition = null;
+      this.gpsPhase.set('invalid');
+      this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
+      this.canRetry.set(true);
+      this.viewState.set('error');
+      return;
+    }
+
+    const allowedRadius = this.selectedWorkLocation()?.allowedRadiusInMeters;
+    const maxAccuracy =
+      typeof allowedRadius === 'number' && Number.isFinite(allowedRadius) && allowedRadius > 0
+        ? Math.min(allowedRadius, 1000)
+        : 1000;
+    if (accuracy > maxAccuracy) {
+      this.pendingPosition = null;
+      this.gpsVerified.set(false);
+      this.gpsPhase.set('lowAccuracy');
+      this.errorMessage.set('موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
+      this.canRetry.set(true);
+      this.viewState.set('error');
+      return;
+    }
+
     const validation = validateGeolocationReading(position);
     if (!validation.valid) {
       this.pendingPosition = null;
@@ -872,19 +957,6 @@ export class EmployeeAttendanceComponent implements OnInit {
     this.pendingPosition = position;
     this.gpsOutsideRadius.set(false);
     this.viewState.set('submitting');
-
-    // The backend requires both a GPS accuracy value and the reading timestamp,
-    // and rejects stale or imprecise readings. Never fall back to 0 (the most
-    // permissive value) when the reading is malformed: fail closed instead.
-    const accuracy = Number(position.coords.accuracy);
-    if (!Number.isFinite(accuracy) || accuracy < 0) {
-      this.pendingPosition = null;
-      this.gpsPhase.set('invalid');
-      this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
-      this.canRetry.set(true);
-      this.viewState.set('error');
-      return;
-    }
 
     const request: ScanAttendanceRequestDto = {
       workLocationId,
@@ -918,7 +990,7 @@ export class EmployeeAttendanceComponent implements OnInit {
     challengeRetried: boolean,
   ): void {
     const flow = this.trustedDeviceFlow;
-    if (!flow || !flow.hasActiveDevice()) {
+    if (!flow) {
       this.executeAttendanceRequest(baseRequest, position, challengeRetried);
       return;
     }
@@ -954,9 +1026,6 @@ export class EmployeeAttendanceComponent implements OnInit {
           }
 
           this.lastResult.set(response);
-          if (response?.data?.attendanceAction === 'CheckIn') {
-            this.trustedDeviceFlow?.markActiveOnFirstCheckIn?.();
-          }
           this.scannedQrToken = null;
           this.pendingPosition = null;
           this.pendingAction = null;

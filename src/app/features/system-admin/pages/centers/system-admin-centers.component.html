@@ -47,9 +47,9 @@
     </div>
 
     <div class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1">
-      <button type="button" (click)="filter.set('all')" class="rounded-lg px-3 py-1.5 text-xs font-medium transition" [ngClass]="filter() === 'all' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">همه</button>
-      <button type="button" (click)="filter.set('active')" class="rounded-lg px-3 py-1.5 text-xs font-medium transition" [ngClass]="filter() === 'active' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">فعال</button>
-      <button type="button" (click)="filter.set('inactive')" class="rounded-lg px-3 py-1.5 text-xs font-medium transition" [ngClass]="filter() === 'inactive' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">غیرفعال</button>
+      <button type="button" (click)="filter.set('all')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'all' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">همه</button>
+      <button type="button" (click)="filter.set('active')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'active' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">فعال</button>
+      <button type="button" (click)="filter.set('inactive')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'inactive' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">غیرفعال</button>
     </div>
   </div>
 
@@ -61,7 +61,7 @@
       <button
         type="button"
         (click)="loadOrganizations()"
-        class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 transition"
+        class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-rose-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-rose-700 transition"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6"/><path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8M22 12.5a10 10 0 0 1-18.8 4.3L2.5 16"/></svg>
         تلاش مجدد
@@ -136,7 +136,7 @@
                     type="button"
                     (click)="requestStatusChange(center)"
                     [disabled]="!!updatingId()"
-                    class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                    class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
                     [ngClass]="
                       center.isActive
                         ? 'text-amber-700 hover:bg-amber-50'
@@ -223,7 +223,7 @@
               type="button"
               (click)="requestStatusChange(center)"
               [disabled]="!!updatingId()"
-              class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+              class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
               [ngClass]="
                 center.isActive
                   ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'

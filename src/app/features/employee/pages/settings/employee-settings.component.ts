@@ -5,11 +5,12 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { AccountInfoCardComponent } from '../../../../shared/components/account-info-card/account-info-card.component';
 import { SystemHealthCardComponent } from '../../../../shared/components/system-health-card/system-health-card.component';
+import { EmployeeDeviceManagementComponent } from '../../components/device-management/employee-device-management.component';
 
 @Component({
   selector: 'app-employee-settings',
   standalone: true,
-  imports: [CommonModule, PageHeaderComponent, AccountInfoCardComponent, SystemHealthCardComponent],
+  imports: [CommonModule, PageHeaderComponent, AccountInfoCardComponent, SystemHealthCardComponent, EmployeeDeviceManagementComponent],
   template: `
     <div class="space-y-6">
       <!-- Standardized Page Header -->
@@ -31,6 +32,9 @@ import { SystemHealthCardComponent } from '../../../../shared/components/system-
 
         <!-- Technical & Operational System Info (shared card across the three dashboards) -->
         <app-system-health-card></app-system-health-card>
+
+        <!-- Device management -->
+        <app-employee-device-management></app-employee-device-management>
       </div>
     </div>
   `,

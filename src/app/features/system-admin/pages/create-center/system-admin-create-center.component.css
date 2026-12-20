@@ -51,14 +51,34 @@
 .form-card select,
 .form-card textarea {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   border: 1px solid #cbd5e1;
   border-radius: 12px;
   background: white;
-  padding: 12px;
+  padding: 12px 14px;
   color: #1e293b;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 48px;
   outline: 0;
+}
+
+.form-card select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 14px center;
+  padding-left: 40px;
+  cursor: pointer;
+}
+
+.form-card select option {
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.6;
 }
 .form-card input:focus,
 .form-card select:focus,
@@ -88,18 +108,37 @@
   justify-content: center;
   gap: 10px;
   height: 48px;
+  padding: 0 20px;
   border: 0;
   border-radius: 13px;
   background: #2563eb;
   color: white;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 .submit:disabled {
   background: #94a3b8;
   cursor: not-allowed;
+}
+.submit:active:not(:disabled) {
+  background: #1d4ed8;
+  transform: scale(0.99);
+}
+.submit:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.secondary:active:not(:disabled) {
+  background: #f1f5f9;
+  transform: scale(0.99);
+}
+.secondary:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 .submit span {
   font-size: 18px;
@@ -110,13 +149,15 @@
   align-items: center;
   justify-content: center;
   height: 48px;
+  padding: 0 20px;
   border: 1px solid #cbd5e1;
   border-radius: 13px;
   background: white;
   color: #334155;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 .secondary:disabled {
@@ -191,4 +232,43 @@
   font-size: 11px;
   font-weight: 400;
   line-height: 1.8;
+}
+
+/* Mobile refinements */
+@media (max-width: 480px) {
+  .form-card {
+    padding: 14px;
+    border-radius: 16px;
+    gap: 14px;
+  }
+  .form-card label {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .form-card input,
+  .form-card select,
+  .form-card textarea {
+    font-size: 14px;
+    padding: 12px 14px;
+    min-height: 48px;
+    border-radius: 10px;
+  }
+  .actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .submit,
+  .secondary {
+    height: 48px;
+    font-size: 14px;
+  }
+  .back {
+    font-size: 13px;
+  }
+  .space-y-5 h1 {
+    font-size: 20px;
+  }
+  .subtitle {
+    font-size: 12px;
+  }
 }

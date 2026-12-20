@@ -23,14 +23,15 @@ describe('OrganizationType Enum and Helpers', () => {
     expect(ORGANIZATION_TYPE_LABELS[OrganizationType.Pharmacy]).toBe('داروخانه');
   });
 
-  it('should provide options array with all 5 organization types', () => {
-    expect(ORGANIZATION_TYPE_OPTIONS).toHaveLength(5);
+  it('should provide options array with all 6 organization types', () => {
+    expect(ORGANIZATION_TYPE_OPTIONS).toHaveLength(6);
     expect(ORGANIZATION_TYPE_OPTIONS).toEqual([
       { value: 1, label: 'کلینیک' },
       { value: 2, label: 'مرکز تصویربرداری' },
       { value: 3, label: 'مطب' },
       { value: 4, label: 'آزمایشگاه' },
       { value: 5, label: 'داروخانه' },
+      { value: 6, label: 'محل کار' },
     ]);
   });
 

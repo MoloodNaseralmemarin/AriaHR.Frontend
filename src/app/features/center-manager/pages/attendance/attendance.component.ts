@@ -9,7 +9,6 @@ import { StatusBadgeComponent } from '../../../../shared/components/status-badge
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
-import { TrustedDeviceManagerComponent } from '../../components/trusted-device-manager/trusted-device-manager.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import {
@@ -52,7 +51,6 @@ interface AttendanceRow {
     JalaliDatePickerComponent,
     PersianDigitsPipe,
     JalaliPipe,
-    TrustedDeviceManagerComponent,
   ],
   templateUrl: './attendance.component.html',
   styleUrls: ['./attendance.component.css'],
@@ -163,10 +161,23 @@ export class AttendanceComponent implements OnInit {
   }
 
   loadAttendance(): void {
+    // Prevent overlapping requests from rapid double submits / re-init.
+    if (this.isLoading()) {
+      return;
+    }
+
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
     const organizationId = this.authService.userDetails()?.organizationId ?? undefined;
+
+    // Never send an invalid organization id; fail fast with a clear message.
+    if (!organizationId || organizationId === '0') {
+      this.records.set([]);
+      this.errorMessage.set('شناسه سازمان معتبر نیست. لطفاً دوباره وارد حساب خود شوید.');
+      this.isLoading.set(false);
+      return;
+    }
 
     this.attendanceService
       .getOrganizationAttendance({
