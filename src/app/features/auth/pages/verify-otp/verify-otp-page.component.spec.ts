@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VerifyOtpPageComponent } from './verify-otp-page.component';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { TrustedDeviceFlowService } from '../../../employee/services/trusted-device-flow.service';
 import { Router, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
@@ -25,6 +26,10 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       imports: [VerifyOtpPageComponent],
       providers: [
         { provide: AuthService, useValue: mockAuthService },
+        {
+          provide: TrustedDeviceFlowService,
+          useValue: { ensureDevice: vi.fn().mockResolvedValue(null) },
+        },
         provideRouter([]),
       ],
     }).compileComponents();
@@ -91,7 +96,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     });
   });
 
-  it('Test A & Fresh Entry: should auto-verify when typing 2565 fresh from index 0 to 3', () => {
+  it('Test A & Fresh Entry: should auto-verify when typing 2565 fresh from index 0 to 3', async () => {
     const inputs: HTMLInputElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('input')
     );
@@ -104,13 +109,14 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       fixture.detectChanges();
     }
 
+    await fixture.whenStable();
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565');
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565', undefined);
     // A successful verification clears the boxes while navigating to the dashboard.
     expect(component.digits()).toEqual(['', '', '', '']);
   });
 
-  it('Test B & Persian OTP: should accept Persian digits and verify the normalized ASCII payload', () => {
+  it('Test B & Persian OTP: should accept Persian digits and verify the normalized ASCII payload', async () => {
     const inputs: HTMLInputElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('input')
     );
@@ -123,12 +129,13 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       fixture.detectChanges();
     }
 
+    await fixture.whenStable();
     // Any digit script is accepted and normalized to ASCII for the API payload.
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565');
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565', undefined);
     expect(component.digits()).toEqual(['', '', '', '']);
   });
 
-  it('should accept Arabic-Indic digits typed into the boxes', () => {
+  it('should accept Arabic-Indic digits typed into the boxes', async () => {
     const inputs: HTMLInputElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('input')
     );
@@ -141,11 +148,12 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       fixture.detectChanges();
     }
 
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '7890');
+    await fixture.whenStable();
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '7890', undefined);
     expect(component.digits()).toEqual(['', '', '', '']);
   });
 
-  it('Test C & D: should NOT auto-verify while editing after a failed OTP verification', () => {
+  it('Test C & D: should NOT auto-verify while editing after a failed OTP verification', async () => {
     mockAuthService.verifyOtp.mockReturnValueOnce(of({ success: false, message: 'کد اشتباه است' }));
 
     const inputs: HTMLInputElement[] = Array.from(
@@ -161,8 +169,9 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       fixture.detectChanges();
     }
 
+    await fixture.whenStable();
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '1234');
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '1234', undefined);
     expect(component.submitState()).toBe('error');
     expect(component.hasFailedAttempt()).toBe(true);
 
@@ -198,7 +207,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     expect(mockAuthService.verifyOtp).not.toHaveBeenCalled();
   });
 
-  it('Test E: should verify edited OTP when pressing Enter key or clicking submit button', () => {
+  it('Test E: should verify edited OTP when pressing Enter key or clicking submit button', async () => {
     mockAuthService.verifyOtp.mockReturnValueOnce(of({ success: false, message: 'کد اشتباه است' }));
 
     const inputs: HTMLInputElement[] = Array.from(
@@ -213,6 +222,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       fixture.detectChanges();
     }
 
+    await fixture.whenStable();
     mockAuthService.verifyOtp.mockClear();
     mockAuthService.verifyOtp.mockReturnValue(of({ success: true }));
 
@@ -227,9 +237,10 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     // Pressing Enter key triggers verification exactly once
     inputs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '1534');
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '1534', undefined);
   });
 
   it('Test F & Backspace: should move focus LEFT and clear digits correctly', () => {
@@ -270,7 +281,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     expect(document.activeElement).toBe(inputs[0]);
   });
 
-  it('Test H & Paste: pasting Persian ۲۵۶۵ fills boxes in LTR order [2, 5, 6, 5] and triggers verify once', () => {
+  it('Test H & Paste: pasting Persian ۲۵۶۵ fills boxes in LTR order [2, 5, 6, 5] and triggers verify once', async () => {
     const inputs: HTMLInputElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('input')
     );
@@ -283,9 +294,10 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
 
     inputs[0].dispatchEvent(pasteEvent);
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565');
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565', undefined);
     expect(component.digits()).toEqual(['', '', '', '']);
   });
 
@@ -332,7 +344,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     });
   });
 
-  it('should prevent duplicate verification requests when submit button is clicked multiple times while loading', () => {
+  it('should prevent duplicate verification requests when submit button is clicked multiple times while loading', async () => {
     const responseSubject = new Subject<any>();
     mockAuthService.verifyOtp.mockReturnValue(responseSubject.asObservable());
 
@@ -347,6 +359,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     fixture.detectChanges();
     submitBtn.click();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
   });
