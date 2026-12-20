@@ -178,6 +178,15 @@ export interface UpdateAttendanceStatusRequestDto {
   notes?: string | null;
 }
 
+/** Query of `GET /api/reports/attendance/incomplete`. Dates are `yyyy-MM-dd`. */
+export interface IncompleteAttendanceQuery {
+  organizationId?: string;
+  date?: string;
+  startDate?: string;
+  endDate?: string;
+  employeeId?: string;
+}
+
 /** Query of `GET /api/attendance/my` and `GET /api/attendance`. Dates are `yyyy-MM-dd`. */
 export interface AttendanceDateRangeQuery {
   startDate?: string;
