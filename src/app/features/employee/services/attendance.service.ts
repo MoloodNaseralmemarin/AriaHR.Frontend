@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
@@ -10,6 +10,7 @@ import {
   AttendanceWorkLocationDto,
   CheckInRequestDto,
   CheckOutRequestDto,
+  IncompleteAttendanceQuery,
   OrganizationAttendanceQuery,
   ScanAttendanceRequestDto,
   UpdateAttendanceStatusRequestDto,
@@ -108,6 +109,38 @@ export class AttendanceService {
     request: UpdateAttendanceStatusRequestDto
   ): Observable<AttendanceRecordDto> {
     return this.http.patch<AttendanceRecordDto>(`${this.apiUrl}/${id}/status`, request);
+  }
+
+  /**
+   * Incomplete attendance report (CenterManager / SystemAdmin).
+   * GET /api/reports/attendance/incomplete
+   */
+  getIncompleteAttendance(
+    query: IncompleteAttendanceQuery = {},
+    context?: HttpContext
+  ): Observable<AttendanceRecordDto[]> {
+    let params = new HttpParams();
+
+    if (query.organizationId) {
+      params = params.set('organizationId', query.organizationId);
+    }
+    if (query.date) {
+      params = params.set('date', query.date);
+    }
+    if (query.startDate) {
+      params = params.set('startDate', query.startDate);
+    }
+    if (query.endDate) {
+      params = params.set('endDate', query.endDate);
+    }
+    if (query.employeeId) {
+      params = params.set('employeeId', query.employeeId);
+    }
+
+    return this.http.get<AttendanceRecordDto[]>(
+      `${environment.apiUrl}/api/reports/attendance/incomplete`,
+      { params, context }
+    );
   }
 }
 
