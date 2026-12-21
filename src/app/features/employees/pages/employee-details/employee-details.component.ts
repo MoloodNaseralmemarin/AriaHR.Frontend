@@ -140,6 +140,10 @@ export class EmployeeDetailsComponent implements OnInit, OnDestroy {
     this.clearProfileImage();
   }
 
+  onProfileImageError(): void {
+    this.clearProfileImage();
+  }
+
   private clearProfileImage(): void {
     const current = this.profileImageUrl();
     if (current && typeof URL !== 'undefined') {

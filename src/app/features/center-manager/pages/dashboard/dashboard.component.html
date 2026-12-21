@@ -180,9 +180,13 @@
             @for (employee of previewEmployeeRows(); track employee.id) {
               <li class="flex items-center justify-between gap-3 rounded-xl px-1 py-2">
                 <div class="flex min-w-0 items-center gap-2.5">
-                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700" aria-hidden="true">
-                    {{ employee.initials }}
-                  </span>
+                  @if (getDashboardImageUrl(employee.id); as url) {
+                    <img [src]="url" [alt]="'تصویر پروفایل ' + employee.fullName" class="h-8 w-8 shrink-0 rounded-full object-cover border border-slate-200" />
+                  } @else {
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700" aria-hidden="true">
+                      {{ employee.initials }}
+                    </span>
+                  }
                   <p class="truncate text-sm text-slate-700">{{ employee.fullName }}</p>
                 </div>
                 <div class="flex shrink-0 items-center gap-2">

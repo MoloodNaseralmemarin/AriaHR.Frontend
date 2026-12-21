@@ -33,6 +33,7 @@ export interface EmployeeTodayRow {
   id: string;
   fullName: string;
   initials: string;
+  profileImageUrl?: string | null;
   status: EmployeeTodayStatus;
   label: string;
   tone: BadgeTone;
@@ -161,6 +162,7 @@ export function buildEmployeeTodayRows(
       id: employee.id,
       fullName,
       initials: toInitials(employee.firstName, employee.lastName),
+      profileImageUrl: employee.profileImageUrl,
       status,
       label: meta.label,
       tone: meta.tone,

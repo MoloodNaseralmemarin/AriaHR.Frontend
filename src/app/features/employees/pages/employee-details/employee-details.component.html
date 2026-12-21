@@ -45,6 +45,7 @@
           [src]="profileImageUrl()!"
           [alt]="'تصویر پروفایل ' + getFullName(emp)"
           class="h-12 w-12 rounded-2xl border border-slate-200 object-cover"
+          (error)="onProfileImageError()"
         />
         <ng-template #initialsAvatar>
           <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 font-bold text-base">
@@ -104,10 +105,6 @@
             ({{ range }})
           </span>
         </span>
-      </div>
-      <div class="flex items-center justify-between px-6 py-4">
-        <span class="text-slate-500 font-medium">شناسه کاربر (UserId)</span>
-        <span class="font-mono text-xs text-slate-600">{{ emp.userId | persianDigits }}</span>
       </div>
       <div *ngIf="organizationName()" class="flex items-center justify-between px-6 py-4">
         <span class="text-slate-500 font-medium">نام سازمان</span>

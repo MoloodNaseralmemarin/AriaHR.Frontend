@@ -35,7 +35,6 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
               <p class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full inline-block">
                 {{ roleTitle() }}
               </p>
-              <p class="text-xs text-slate-500 pt-1">شناسه کاربری: <span class="font-mono">{{ (u.id || '---') | persianDigits }}</span></p>
             </div>
           </div>
 
