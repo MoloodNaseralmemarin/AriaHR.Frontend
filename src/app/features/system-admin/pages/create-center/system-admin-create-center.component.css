@@ -100,14 +100,16 @@
   display: flex;
   gap: 12px;
   margin-top: 4px;
+  align-items: stretch;
 }
 .submit {
-  flex: 1;
-  display: flex;
+  flex: 1 0 auto;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  height: 48px;
+  min-height: 48px;
+  min-width: 0;
   padding: 0 20px;
   border: 0;
   border-radius: 13px;
@@ -119,12 +121,15 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.submit:hover:not(:disabled) {
+  background: #1d4ed8;
+}
 .submit:disabled {
   background: #94a3b8;
   cursor: not-allowed;
 }
 .submit:active:not(:disabled) {
-  background: #1d4ed8;
+  background: #1e40af;
   transform: scale(0.99);
 }
 .submit:focus-visible {
@@ -142,13 +147,15 @@
 }
 .submit span {
   font-size: 18px;
+  line-height: 1;
 }
 .secondary {
-  flex: 1;
-  display: flex;
+  flex: 1 0 auto;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 48px;
+  min-height: 48px;
+  min-width: 0;
   padding: 0 20px;
   border: 1px solid #cbd5e1;
   border-radius: 13px;
@@ -159,6 +166,9 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+}
+.secondary:hover:not(:disabled) {
+  background: #f8fafc;
 }
 .secondary:disabled {
   opacity: 0.6;
@@ -256,10 +266,13 @@
   .actions {
     flex-direction: column;
     gap: 10px;
+    align-items: stretch;
   }
   .submit,
   .secondary {
-    height: 48px;
+    width: 100%;
+    flex: 0 0 auto;
+    min-height: 48px;
     font-size: 14px;
   }
   .back {

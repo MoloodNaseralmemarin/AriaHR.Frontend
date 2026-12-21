@@ -22,14 +22,15 @@
   }
 
   <app-page-header title="مراکز" subtitle="مدیریت و مشاهده تمامی مراکز درمانی، کلینیک‌ها و دفاتر زیرمجموعه">
-    <a
-      actions
-      routerLink="/system-admin/centers/create"
-      class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 transition"
-    >
+    <div actions class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <a
+        routerLink="/system-admin/centers/create"
+        class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:w-auto"
+      >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       ثبت مرکز جدید
     </a>
+    </div>
   </app-page-header>
 
   <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

@@ -24,7 +24,7 @@ interface BottomNavItem {
         *ngFor="let item of primaryItems()"
         [routerLink]="item.route"
         routerLinkActive="text-blue-600 font-semibold"
-        class="relative flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium text-slate-500 transition-colors"
+        class="relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 overflow-hidden px-1 py-2 text-[11px] font-medium text-slate-500 transition-colors whitespace-nowrap"
       >
         <span class="relative flex h-5 w-5 items-center justify-center">
           <svg *ngIf="item.icon === 'dashboard'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
@@ -39,14 +39,14 @@ interface BottomNavItem {
             {{ item.badge | persianDigits }}
           </span>
         </span>
-        {{ item.label }}
+        <span class="max-w-full truncate">{{ item.label }}</span>
       </a>
 
       <!-- 5th Item: "More" Menu Toggle -->
       <button
         type="button"
         (click)="openMoreDrawer()"
-        class="relative flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium text-slate-500 transition-colors hover:text-slate-700 cursor-pointer"
+        class="relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 overflow-hidden px-1 py-2 text-[11px] font-medium text-slate-500 transition-colors hover:text-slate-700 cursor-pointer whitespace-nowrap"
         aria-label="سایر بخش‌ها"
       >
         <span class="relative flex h-5 w-5 items-center justify-center">
@@ -56,7 +56,7 @@ interface BottomNavItem {
             <circle cx="5" cy="12" r="1"/>
           </svg>
         </span>
-        <span>بیشتر</span>
+        <span class="max-w-full truncate">بیشتر</span>
       </button>
     </nav>
 
