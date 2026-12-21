@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpContext } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,16 +14,17 @@ import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import {
-  formatAttendanceTime,
   getAttendanceStatusMeta,
   toApiDate,
 } from '../../../../shared/utils/attendance-status.util';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
-import { AttendanceService } from '../../../employee/services/attendance.service';
-import { AttendanceRecordDto } from '../../../employee/models/employee-attendance.models';
 import { EmployeeService } from '../../../employees/services/employee.service';
 import { WorkLocationService } from '../../services/work-location.service';
+import { ReportService } from '../../services/report.service';
+import {
+  IncompleteAttendanceReportItemDto,
+} from '../../models/report.models';
 import { parseApiError } from '../../../../core/http/api-error.util';
 import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
 import { validateAttendanceRange } from '../../utils/attendance-range.util';
@@ -33,7 +35,7 @@ interface EmployeeOption {
 }
 
 interface AttendanceRow {
-  record: AttendanceRecordDto;
+  record: IncompleteAttendanceReportItemDto;
   employeeName: string;
   avatarInitials: string;
   checkInDate: string;
@@ -42,7 +44,6 @@ interface AttendanceRow {
   statusTone: ReturnType<typeof getAttendanceStatusMeta>['tone'];
   method: string;
   locationName: string;
-  notes: string;
 }
 
 @Component({
@@ -50,6 +51,7 @@ interface AttendanceRow {
   standalone: true,
   imports: [
     CommonModule,
+    RouterLink,
     ReactiveFormsModule,
     PageHeaderComponent,
     StatusBadgeComponent,
@@ -64,7 +66,7 @@ interface AttendanceRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IncompleteAttendanceComponent implements OnInit {
-  private readonly attendanceService = inject(AttendanceService);
+  private readonly reportService = inject(ReportService);
   private readonly authService = inject(AuthService);
   private readonly persianDateService = inject(PersianDateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -75,7 +77,16 @@ export class IncompleteAttendanceComponent implements OnInit {
   readonly isLoading = signal(true);
   readonly errorMessage = signal<string | null>(null);
 
-  readonly records = signal<AttendanceRecordDto[]>([]);
+  readonly records = signal<IncompleteAttendanceReportItemDto[]>([]);
+  readonly totalCount = signal(0);
+  readonly pageNumber = signal(1);
+  readonly pageSize = signal(20);
+  readonly totalPages = computed(() =>
+    this.totalCount() === 0 || this.pageSize() <= 0
+      ? 0
+      : Math.ceil(this.totalCount() / this.pageSize())
+  );
+
   readonly searchTerm = signal('');
   readonly selectedEmployeeId = signal<string>('');
 
@@ -107,7 +118,7 @@ export class IncompleteAttendanceComponent implements OnInit {
 
   readonly rows = computed<AttendanceRow[]>(() =>
     this.records().map((record) => {
-      const employeeName = record.employeeFullName?.trim() || 'کارمند بدون نام';
+      const employeeName = `${record.firstName ?? ''} ${record.lastName ?? ''}`.trim() || 'کارمند بدون نام';
       const status = getAttendanceStatusMeta(record.status);
       const locationName =
         (record.workLocationId ? this.workLocationNames().get(record.workLocationId) : null) || '—';
@@ -115,13 +126,12 @@ export class IncompleteAttendanceComponent implements OnInit {
         record,
         employeeName,
         avatarInitials: toInitials(employeeName),
-        checkInDate: record.checkInTime || '',
-        checkInTime: formatAttendanceTime(record.checkInTime),
+        checkInDate: toIranDate(record.checkInTime),
+        checkInTime: toIranTime(record.checkInTime),
         statusLabel: status.label,
         statusTone: status.tone,
         method: record.method?.trim() || '—',
         locationName,
-        notes: record.notes?.trim() || '—',
       };
     })
   );
@@ -140,10 +150,9 @@ export class IncompleteAttendanceComponent implements OnInit {
   }
 
   private loadEmployeesAndLocations(): void {
+    // CenterManager has an organization in the session. SystemAdmin may have none,
+    // in which case the backend resolves the full accessible set.
     const organizationId = this.authService.userDetails()?.organizationId ?? undefined;
-    if (!organizationId) {
-      return;
-    }
 
     this.employeeService.getEmployees(organizationId).subscribe({
       next: (employees) => {
@@ -185,18 +194,18 @@ export class IncompleteAttendanceComponent implements OnInit {
 
     const query: {
       organizationId?: string;
-      date?: string;
       startDate?: string;
       endDate?: string;
+      page?: number;
+      pageSize?: number;
       employeeId?: string;
-    } = { organizationId };
-
-    if (startDate === endDate) {
-      query.date = startDate;
-    } else {
-      query.startDate = startDate;
-      query.endDate = endDate;
-    }
+    } = {
+      organizationId,
+      startDate,
+      endDate,
+      page: this.pageNumber(),
+      pageSize: this.pageSize(),
+    };
 
     const employeeId = this.selectedEmployeeId().trim();
     if (employeeId) {
@@ -205,13 +214,18 @@ export class IncompleteAttendanceComponent implements OnInit {
 
     const silentContext = new HttpContext().set(SILENT_API_ERROR, true);
 
-    this.attendanceService
+    this.reportService
       .getIncompleteAttendance(query, silentContext)
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.isLoading.set(false)))
       .subscribe({
-        next: (records) => this.records.set(records ?? []),
+        next: (response) => {
+          const page = response?.data;
+          this.records.set(page?.items ?? []);
+          this.totalCount.set(page?.totalCount ?? 0);
+        },
         error: (error) => {
           this.records.set([]);
+          this.totalCount.set(0);
           this.errorMessage.set(parseApiError(error).message);
         },
       });
@@ -233,6 +247,7 @@ export class IncompleteAttendanceComponent implements OnInit {
     this.rangeError.set(null);
     this.appliedStartDate.set(startDate);
     this.appliedEndDate.set(endDate);
+    this.pageNumber.set(1);
     this.loadAttendance();
   }
 
@@ -241,6 +256,7 @@ export class IncompleteAttendanceComponent implements OnInit {
     this.rangeError.set(null);
     this.appliedStartDate.set(this.today);
     this.appliedEndDate.set(this.today);
+    this.pageNumber.set(1);
     this.loadAttendance();
   }
 
@@ -250,6 +266,15 @@ export class IncompleteAttendanceComponent implements OnInit {
 
   onEmployeeChange(value: string): void {
     this.selectedEmployeeId.set(value);
+    this.pageNumber.set(1);
+    this.loadAttendance();
+  }
+
+  goToPage(page: number): void {
+    if (page < 1 || (this.totalPages() > 0 && page > this.totalPages())) {
+      return;
+    }
+    this.pageNumber.set(page);
     this.loadAttendance();
   }
 
@@ -266,4 +291,28 @@ function toInitials(name: string): string {
   const first = parts[0]?.charAt(0) ?? '';
   const second = parts.length > 1 ? (parts[1]?.charAt(0) ?? '') : '';
   return `${first}${second}`;
+}
+
+function toIranDate(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+function toIranTime(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Tehran',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
 }

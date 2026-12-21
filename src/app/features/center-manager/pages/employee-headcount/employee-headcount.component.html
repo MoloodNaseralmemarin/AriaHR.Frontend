@@ -1,0 +1,42 @@
+<div>
+  <a routerLink="/center-manager/reports" class="mb-3 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700" aria-label="بازگشت به داشبورد گزارش‌ها">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+    بازگشت به گزارش‌ها
+  </a>
+  <app-page-header title="گزارش تعداد کارکنان" subtitle="تعداد کل، فعال و غیرفعال کارکنان"></app-page-header>
+
+  @if (isLoading()) {
+    <app-skeleton-loader variant="row" [count]="3"></app-skeleton-loader>
+  }
+
+  @if (!isLoading() && errorMessage()) {
+    <app-empty-state
+      title="دریافت اطلاعات با مشکل مواجه شد."
+      [description]="errorMessage() ?? ''"
+      actionLabel="تلاش مجدد"
+      [isError]="true"
+      (action)="onRetry()"
+    ></app-empty-state>
+  }
+
+  @if (!isLoading() && !errorMessage() && report()) {
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">تعداد کل کارکنان</p>
+        <p class="mt-2 text-2xl font-bold text-slate-800">{{ report()!.totalCount | persianDigits }}</p>
+      </div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">کارکنان فعال</p>
+        <p class="mt-2 text-2xl font-bold text-emerald-600">{{ report()!.activeCount | persianDigits }}</p>
+      </div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">کارکنان غیرفعال</p>
+        <p class="mt-2 text-2xl font-bold text-slate-500">{{ report()!.inactiveCount | persianDigits }}</p>
+      </div>
+    </div>
+  }
+
+  @if (!isLoading() && !errorMessage() && !report()) {
+    <app-empty-state title="داده‌ای برای نمایش وجود ندارد" description="گزارش تعداد کارکنان در دسترس نیست."></app-empty-state>
+  }
+</div>
