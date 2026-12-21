@@ -1,0 +1,112 @@
+<div>
+  <a routerLink="/center-manager/reports" class="mb-3 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700" aria-label="بازگشت به داشبورد گزارش‌ها">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+    بازگشت به گزارش‌ها
+  </a>
+  <app-page-header title="دایرکتوری کارکنان" subtitle="لیست کارکنان با صفحه‌بندی سمت سرور"></app-page-header>
+
+  @if (isLoading()) {
+    <app-skeleton-loader variant="row" [count]="8"></app-skeleton-loader>
+  }
+
+  @if (!isLoading() && errorMessage()) {
+    <app-empty-state
+      title="دریافت اطلاعات با مشکل مواجه شد."
+      [description]="errorMessage() ?? ''"
+      actionLabel="تلاش مجدد"
+      [isError]="true"
+      (action)="onRetry()"
+    ></app-empty-state>
+  }
+
+  @if (!isLoading() && !errorMessage() && items().length === 0) {
+    <app-empty-state title="رکوردی برای نمایش وجود ندارد" description="کارمندی در این صفحه یافت نشد."></app-empty-state>
+  }
+
+  @if (!isLoading() && !errorMessage() && items().length > 0) {
+    <!-- Desktop table -->
+    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
+      <div class="overflow-x-auto">
+        <table class="w-full text-start text-sm">
+          <caption class="sr-only">دایرکتوری کارکنان</caption>
+          <thead>
+            <tr class="border-b border-slate-100 bg-slate-50/70 text-xs text-slate-500">
+              <th class="px-4 py-3 text-start font-medium">تصویر</th>
+              <th class="px-4 py-3 text-start font-medium">نام و نام خانوادگی</th>
+              <th class="px-4 py-3 text-start font-medium">کد پرسنلی</th>
+              <th class="px-4 py-3 text-start font-medium">وضعیت</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.employeeId) {
+              <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+                <td class="px-4 py-3">
+                  @if (getImageUrl(item); as url) {
+                    <img [src]="url" [alt]="'تصویر پروفایل ' + getFullName(item)" class="h-10 w-10 rounded-full object-cover" />
+                  } @else {
+                    <div class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">
+                      {{ getInitials(item) }}
+                    </div>
+                  }
+                </td>
+                <td class="px-4 py-3 font-medium text-slate-700">{{ getFullName(item) }}</td>
+                <td class="px-4 py-3 text-slate-600">{{ item.personnelCode | persianDigits }}</td>
+                <td class="px-4 py-3">
+                  <app-status-badge [label]="item.isActive ? 'فعال' : 'غیرفعال'" [tone]="item.isActive ? 'success' : 'neutral'"></app-status-badge>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Mobile cards -->
+    <div class="grid grid-cols-1 gap-3 md:hidden">
+      @for (item of items(); track item.employeeId) {
+        <div class="rounded-2xl border border-slate-200 bg-white p-4">
+          <div class="flex items-center gap-3">
+            @if (getImageUrl(item); as url) {
+              <img [src]="url" [alt]="'تصویر پروفایل ' + getFullName(item)" class="h-12 w-12 rounded-full object-cover" />
+            } @else {
+              <div class="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">
+                {{ getInitials(item) }}
+              </div>
+            }
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-slate-800">{{ getFullName(item) }}</p>
+              <p class="truncate text-xs text-slate-500">{{ item.personnelCode | persianDigits }}</p>
+            </div>
+            <app-status-badge [label]="item.isActive ? 'فعال' : 'غیرفعال'" [tone]="item.isActive ? 'success' : 'neutral'"></app-status-badge>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (totalPages() > 1) {
+      <div class="mt-4 flex items-center justify-center gap-2">
+        <button
+          type="button"
+          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+          [disabled]="pageNumber() <= 1"
+          aria-label="صفحه قبلی"
+          (click)="goToPage(pageNumber() - 1)"
+        >
+          قبلی
+        </button>
+        <span class="text-xs text-slate-500">
+          صفحه {{ pageNumber() | persianDigits }} از {{ totalPages() | persianDigits }}
+        </span>
+        <button
+          type="button"
+          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+          [disabled]="pageNumber() >= totalPages()"
+          aria-label="صفحه بعدی"
+          (click)="goToPage(pageNumber() + 1)"
+        >
+          بعدی
+        </button>
+      </div>
+    }
+  }
+</div>

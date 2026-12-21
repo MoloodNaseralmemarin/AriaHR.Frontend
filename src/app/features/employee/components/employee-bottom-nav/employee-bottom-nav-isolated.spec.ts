@@ -34,7 +34,7 @@ describe('Employee BottomNavComponent (isolated)', () => {
     expect(component.primaryItems().length).toBe(4);
     expect(component.primaryItems().map((i) => i.label)).toEqual([
       'داشبورد',
-      'حضور',
+      'محل کار',
       'مرخصی',
       'اعلان‌ها',
     ]);

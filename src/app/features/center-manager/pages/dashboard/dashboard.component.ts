@@ -1,4 +1,5 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -119,6 +120,9 @@ export class DashboardComponent implements OnInit {
 
   // ---- Employee preview (employees + attendance + leave APIs) ----
   private readonly employeeSource = signal<EmployeeResponseDto[]>([]);
+  readonly dashboardImageUrls = signal<Map<string, string>>(new Map());
+  private dashboardImageSubscriptions = new Subscription();
+  private dashboardImageRequestVersion = 0;
   private readonly attendanceSource = signal<AttendanceRecordDto[]>([]);
   private readonly leaveSource = signal<LeaveRequestDto[]>([]);
   readonly employeesLoading = signal(true);
@@ -150,6 +154,15 @@ export class DashboardComponent implements OnInit {
   readonly hasActionItems = computed(
     () => this.pendingLeaveRequestsCount() > 0 || this.unreadNotificationsCount() > 0
   );
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.dashboardImageSubscriptions.unsubscribe();
+      this.dashboardImageUrls().forEach((url) => {
+        if (typeof URL !== 'undefined') URL.revokeObjectURL(url);
+      });
+    });
+  }
 
   ngOnInit(): void {
     this.loadDashboardMetrics();
@@ -274,6 +287,7 @@ export class DashboardComponent implements OnInit {
           this.attendanceSource.set(attendance ?? []);
           this.leaveSource.set(leaves ?? []);
           this.employeesLoading.set(false);
+          this.loadDashboardImages(employees ?? []);
         },
         error: () => {
           this.employeeSource.set([]);
@@ -283,6 +297,43 @@ export class DashboardComponent implements OnInit {
           this.employeesLoading.set(false);
         },
       });
+  }
+
+  loadDashboardImages(employees: EmployeeResponseDto[]): void {
+    this.dashboardImageSubscriptions.unsubscribe();
+    this.dashboardImageSubscriptions = new Subscription();
+    this.dashboardImageUrls().forEach((url) => {
+      if (typeof URL !== 'undefined') URL.revokeObjectURL(url);
+    });
+    this.dashboardImageUrls.set(new Map());
+    this.dashboardImageRequestVersion += 1;
+    const version = this.dashboardImageRequestVersion;
+
+    employees.slice(0, EMPLOYEE_PREVIEW_SIZE).forEach((emp) => {
+      if (!emp.profileImageUrl) return;
+      const sub = this.employeeService.getProfileImage(emp.id).subscribe({
+        next: (blob) => {
+          if (version !== this.dashboardImageRequestVersion) return;
+          if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+          const url = URL.createObjectURL(blob);
+          this.dashboardImageUrls.update((current) => {
+            const next = new Map(current);
+            const previous = next.get(emp.id);
+            if (previous) URL.revokeObjectURL(previous);
+            next.set(emp.id, url);
+            return next;
+          });
+        },
+        error: () => {
+          // Keep initials fallback on failure.
+        },
+      });
+      this.dashboardImageSubscriptions.add(sub);
+    });
+  }
+
+  getDashboardImageUrl(employeeId: string): string | null {
+    return this.dashboardImageUrls().get(employeeId) ?? null;
   }
 
   notificationTime(createdAt: string): string {

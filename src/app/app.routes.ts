@@ -25,6 +25,8 @@ import { CreateShiftComponent as CenterManagerCreateShiftComponent } from './fea
 import { EditShiftComponent as CenterManagerEditShiftComponent } from './features/center-manager/pages/edit-shift/edit-shift.component';
 import { ReportsComponent as CenterManagerReportsComponent } from './features/center-manager/pages/reports/reports.component';
 import { IncompleteAttendanceComponent as CenterManagerIncompleteAttendanceComponent } from './features/center-manager/pages/incomplete-attendance/incomplete-attendance.component';
+import { EmployeeHeadcountComponent as CenterManagerEmployeeHeadcountComponent } from './features/center-manager/pages/employee-headcount/employee-headcount.component';
+import { EmployeeDirectoryComponent as CenterManagerEmployeeDirectoryComponent } from './features/center-manager/pages/employee-directory/employee-directory.component';
 import { NotificationsComponent as CenterManagerNotificationsComponent } from './features/center-manager/pages/notifications/notifications.component';
 import { SettingsComponent as CenterManagerSettingsComponent } from './features/center-manager/pages/settings/settings.component';
 import { LeaveRequestDetailsComponent as CenterManagerLeaveRequestDetailsComponent } from './features/center-manager/pages/leave-request-details/leave-request-details.component';
@@ -98,6 +100,8 @@ export const routes: Routes = [
       { path: 'leave-requests', component: CenterManagerLeaveRequestsListComponent },
       { path: 'leave-requests/:id', component: CenterManagerLeaveRequestDetailsComponent },
       { path: 'reports', component: CenterManagerReportsComponent },
+      { path: 'reports/employee-headcount', component: CenterManagerEmployeeHeadcountComponent },
+      { path: 'reports/employee-directory', component: CenterManagerEmployeeDirectoryComponent },
       { path: 'reports/incomplete-attendance', component: CenterManagerIncompleteAttendanceComponent },
       { path: 'notifications', component: CenterManagerNotificationsComponent },
       { path: 'settings', component: CenterManagerSettingsComponent },

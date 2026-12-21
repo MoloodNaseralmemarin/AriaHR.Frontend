@@ -1,4 +1,8 @@
 <div>
+  <a routerLink="/center-manager/reports" class="mb-3 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700" aria-label="بازگشت به داشبورد گزارش‌ها">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+    بازگشت به گزارش‌ها
+  </a>
   <app-page-header title="گزارش ترددهای ناقص" subtitle="لیست ترددهایی که خروج ثبت نشده است"></app-page-header>
 
   <!-- Date range -->
@@ -72,10 +76,11 @@
     }
     <div class="relative w-full sm:max-w-xs">
       <svg class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-      <input
+              <input
         type="text"
         [value]="searchTerm()"
         (input)="onSearchChange($any($event.target).value)"
+        aria-label="جستجوی نام کارمند"
         placeholder="جستجوی نام کارمند..."
         class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-3 ps-10 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
       />
@@ -112,6 +117,7 @@
     <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
       <div class="overflow-x-auto">
         <table class="w-full text-start text-sm">
+          <caption class="sr-only">گزارش ترددهای ناقص</caption>
           <thead>
             <tr class="border-b border-slate-100 bg-slate-50/70 text-xs text-slate-500">
               <th class="px-4 py-3 text-start font-medium">کارمند</th>
@@ -120,11 +126,10 @@
               <th class="px-4 py-3 text-start font-medium">وضعیت</th>
               <th class="px-4 py-3 text-start font-medium">روش ثبت</th>
               <th class="px-4 py-3 text-start font-medium">محل کار</th>
-              <th class="px-4 py-3 text-start font-medium">یادداشت</th>
             </tr>
           </thead>
           <tbody>
-            @for (row of filteredRows(); track row.record.id) {
+            @for (row of filteredRows(); track row.record.attendanceId) {
               <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
                 <td class="px-4 py-3">
                   <div class="flex items-center gap-2.5">
@@ -141,7 +146,6 @@
                 </td>
                 <td class="px-4 py-3 text-slate-600">{{ row.method }}</td>
                 <td class="px-4 py-3 text-slate-600">{{ row.locationName }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.notes }}</td>
               </tr>
             }
           </tbody>
@@ -151,7 +155,7 @@
 
     <!-- Mobile cards -->
     <div class="grid grid-cols-1 gap-3 md:hidden">
-      @for (row of filteredRows(); track row.record.id) {
+      @for (row of filteredRows(); track row.record.attendanceId) {
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
           <div class="flex items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
@@ -178,13 +182,35 @@
               <span>محل کار</span>
               <span>{{ row.locationName }}</span>
             </div>
-            <div class="flex items-center justify-between gap-2">
-              <span>یادداشت</span>
-              <span class="truncate">{{ row.notes }}</span>
-            </div>
           </div>
         </div>
       }
     </div>
+
+    @if (totalPages() > 1) {
+      <div class="mt-4 flex items-center justify-center gap-2">
+        <button
+          type="button"
+          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+          [disabled]="pageNumber() <= 1"
+          aria-label="صفحه قبلی"
+          (click)="goToPage(pageNumber() - 1)"
+        >
+          قبلی
+        </button>
+        <span class="text-xs text-slate-500">
+          صفحه {{ pageNumber() | persianDigits }} از {{ totalPages() | persianDigits }}
+        </span>
+        <button
+          type="button"
+          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+          [disabled]="pageNumber() >= totalPages()"
+          aria-label="صفحه بعدی"
+          (click)="goToPage(pageNumber() + 1)"
+        >
+          بعدی
+        </button>
+      </div>
+    }
   }
 </div>

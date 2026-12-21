@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -46,8 +47,20 @@ export class EmployeeListComponent implements OnInit {
   private readonly employeeService = inject(EmployeeService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly imageUrls = signal<Map<string, string>>(new Map());
+  private imageSubscriptions = new Subscription();
+  private imageRequestVersion = 0;
 
   readonly employees = signal<EmployeeResponseDto[]>([]);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.cancelImageRequests();
+      this.revokeImageUrls();
+    });
+  }
 
   readonly basePath = signal<string>('/center-manager/employees');
   readonly isLoading = signal(false);
@@ -132,8 +145,10 @@ export class EmployeeListComponent implements OnInit {
 
     this.employeeService.getEmployees().subscribe({
       next: (data) => {
-        this.employees.set(data || []);
+        const list = data || [];
+        this.employees.set(list);
         this.isLoading.set(false);
+        this.loadImages(list);
       },
       error: (err) => {
         this.errorMessage.set(parseApiError(err).message);
@@ -148,6 +163,63 @@ export class EmployeeListComponent implements OnInit {
 
   setFilter(filter: EmployeeFilter): void {
     this.activeFilter.set(filter);
+  }
+
+  loadImages(employees: EmployeeResponseDto[]): void {
+    this.cancelImageRequests();
+    this.revokeImageUrls();
+    this.imageRequestVersion += 1;
+    const version = this.imageRequestVersion;
+
+    employees.forEach((emp) => {
+      if (!emp.profileImageUrl) return;
+      const sub = this.employeeService.getProfileImage(emp.id).subscribe({
+        next: (blob) => {
+          if (version !== this.imageRequestVersion) return;
+          if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+          const url = URL.createObjectURL(blob);
+          this.imageUrls.update((current) => {
+            const next = new Map(current);
+            const previous = next.get(emp.id);
+            if (previous) {
+              URL.revokeObjectURL(previous);
+            }
+            next.set(emp.id, url);
+            return next;
+          });
+        },
+        error: () => {
+          // Keep initials fallback on failure.
+        },
+      });
+      this.imageSubscriptions.add(sub);
+    });
+  }
+
+  cancelImageRequests(): void {
+    this.imageSubscriptions.unsubscribe();
+    this.imageSubscriptions = new Subscription();
+  }
+
+  revokeImageUrls(): void {
+    const current = this.imageUrls();
+    current.forEach((url) => {
+      if (typeof URL !== 'undefined') URL.revokeObjectURL(url);
+    });
+    this.imageUrls.set(new Map());
+  }
+
+  getProfileImageUrl(emp: EmployeeResponseDto): string | null {
+    return this.imageUrls().get(emp.id) ?? null;
+  }
+
+  getInitials(emp: EmployeeResponseDto): string {
+    const name = this.getFullName(emp);
+    const parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '؟';
+    const first = parts[0]?.charAt(0) ?? '';
+    const second = parts.length > 1 ? parts[1]?.charAt(0) ?? '' : '';
+    return `${first}${second}`;
   }
 
   getFullName(emp: EmployeeResponseDto): string {
