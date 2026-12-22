@@ -1,5 +1,11 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
@@ -28,6 +34,18 @@ import {
 
 /** Longest value accepted by the two phone controls. */
 const PHONE_MAX_DIGITS = MAX_PHONE_DIGITS;
+
+/**
+ * Email is optional: empty, null or whitespace-only values are valid.
+ * Any other value must be a valid email address.
+ */
+function optionalEmailValidator(control: AbstractControl): ValidationErrors | null {
+  const value = control.value;
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    return null;
+  }
+  return Validators.email(control);
+}
 
 /** First non-empty message of a list, used to pick the toast text. */
 function firstMessage(messages: ReadonlyArray<string | undefined>): string | null {
@@ -77,7 +95,7 @@ export class SystemAdminCreateCenterComponent implements OnInit {
         Validators.maxLength(PHONE_MAX_DIGITS),
       ],
     ],
-    managerEmail: ['', [Validators.required, Validators.email]],
+    managerEmail: ['', [optionalEmailValidator]],
   });
 
   private step1ControlNames = [
@@ -128,8 +146,6 @@ export class SystemAdminCreateCenterComponent implements OnInit {
           return 'نام خانوادگی مدیر الزامی است.';
         case 'managerMobile':
           return 'شماره موبایل مدیر الزامی است.';
-        case 'managerEmail':
-          return 'ایمیل مدیر مرکز الزامی است.';
         default:
           return 'این فیلد الزامی است.';
       }
@@ -260,7 +276,7 @@ export class SystemAdminCreateCenterComponent implements OnInit {
       managerFirstName: formValues.managerFirstName.trim(),
       managerLastName: formValues.managerLastName.trim(),
       managerMobile: formValues.managerMobile.trim(),
-      managerEmail: formValues.managerEmail.trim(),
+      managerEmail: normalizeString(formValues.managerEmail),
       isActive: true,
     };
 
