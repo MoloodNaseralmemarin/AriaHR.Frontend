@@ -122,9 +122,12 @@ export class SystemAdminCentersComponent implements OnInit {
     return `مشاهده جزئیات ${org.name?.trim() || 'مرکز'}`;
   }
 
-  /** Opens the confirmation dialog instead of navigating away from the list. */
+  /**
+   * Opens the activation dialog for inactive centers. Deactivation is only
+   * available from the center details page, where a reason can be entered.
+   */
   requestStatusChange(org: OrganizationListItemDto): void {
-    if (this.updatingId()) return;
+    if (this.updatingId() || org.isActive) return;
     this.pendingStatus.set(org);
   }
 
@@ -134,28 +137,24 @@ export class SystemAdminCentersComponent implements OnInit {
     }
   }
 
-  /** Activates/deactivates in place, then updates only that row and its filter results. */
+  /** Activates an inactive center in place, then updates only that row and its filter results. */
   confirmStatusChange(): void {
     const org = this.pendingStatus();
-    if (!org || this.updatingId()) return;
+    if (!org || org.isActive || this.updatingId()) return;
 
-    const nextActive = !org.isActive;
     this.updatingId.set(org.id);
 
     this.organizationService
-      .updateOrganizationStatus(org.id, { isActive: nextActive, reason: null })
+      .updateOrganizationStatus(org.id, { isActive: true, reason: null })
       .pipe(finalize(() => this.updatingId.set(null)))
       .subscribe({
         next: (updated) => {
-          const isActive =
-            updated && typeof updated.isActive === 'boolean' ? updated.isActive : nextActive;
+          const isActive = updated && typeof updated.isActive === 'boolean' ? updated.isActive : true;
           this.organizations.update((list) =>
             list.map((item) => (item.id === org.id ? { ...item, isActive } : item))
           );
           this.pendingStatus.set(null);
-          this.notificationService.showSuccess(
-            isActive ? 'مرکز با موفقیت فعال شد.' : 'مرکز با موفقیت غیرفعال شد.'
-          );
+          this.notificationService.showSuccess('مرکز با موفقیت فعال شد.');
         },
         error: (error) => {
           // Keep the previous status; only report the failure.

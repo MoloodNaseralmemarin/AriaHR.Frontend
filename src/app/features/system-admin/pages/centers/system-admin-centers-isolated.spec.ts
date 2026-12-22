@@ -127,40 +127,52 @@ describe('SystemAdminCentersComponent (Isolated Tests)', () => {
     expect(component.organizations().length).toBe(2);
   });
 
-  it('should toggle a center status from the list only after confirmation', () => {
+  it('should activate an inactive center from the list only after confirmation', () => {
     component.ngOnInit();
-    const center = component.organizations()[0];
+    const inactiveCenter = component.organizations()[1];
 
-    component.requestStatusChange(center);
-    expect(component.pendingStatus()?.id).toBe(center.id);
+    component.requestStatusChange(inactiveCenter);
+    expect(component.pendingStatus()?.id).toBe(inactiveCenter.id);
     expect(mockOrgService.updateOrganizationStatus).not.toHaveBeenCalled();
 
     component.confirmStatusChange();
 
-    expect(mockOrgService.updateOrganizationStatus).toHaveBeenCalledWith(center.id, {
-      isActive: false,
+    expect(mockOrgService.updateOrganizationStatus).toHaveBeenCalledWith(inactiveCenter.id, {
+      isActive: true,
       reason: null,
     });
     expect(component.pendingStatus()).toBeNull();
     expect(mockNotificationService.showSuccess).toHaveBeenCalledWith(
-      'مرکز با موفقیت غیرفعال شد.'
+      'مرکز با موفقیت فعال شد.'
     );
 
-    component.filter.set('inactive');
-    expect(component.filteredOrganizations().some((org) => org.id === center.id)).toBe(true);
+    component.filter.set('active');
+    expect(component.filteredOrganizations().some((org) => org.id === inactiveCenter.id)).toBe(true);
+  });
+
+  it('should not deactivate an active center from the list', () => {
+    component.ngOnInit();
+    const activeCenter = component.organizations()[0];
+
+    component.requestStatusChange(activeCenter);
+
+    expect(component.pendingStatus()).toBeNull();
+    component.confirmStatusChange();
+    expect(mockOrgService.updateOrganizationStatus).not.toHaveBeenCalled();
+    expect(component.organizations()[0].isActive).toBe(true);
   });
 
   it('should keep the previous center status when the status API fails', () => {
     component.ngOnInit();
-    const center = component.organizations()[0];
+    const inactiveCenter = component.organizations()[1];
     mockOrgService.updateOrganizationStatus.mockReturnValue(
       throwError(() => ({ status: 403, error: { detail: 'شما دسترسی لازم را ندارید.' } }))
     );
 
-    component.requestStatusChange(center);
+    component.requestStatusChange(inactiveCenter);
     component.confirmStatusChange();
 
-    expect(component.organizations()[0].isActive).toBe(true);
+    expect(component.organizations()[1].isActive).toBe(false);
     expect(component.pendingStatus()).toBeNull();
     expect(mockNotificationService.showError).toHaveBeenCalledWith(
       'شما دسترسی لازم را ندارید.'

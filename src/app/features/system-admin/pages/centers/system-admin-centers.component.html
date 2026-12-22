@@ -1,20 +1,16 @@
 <div dir="rtl" class="space-y-6">
-  <!-- Status confirmation (shared dialog, same language as the logout dialog) -->
+  <!-- Activation confirmation. Deactivation is only available on the center details page. -->
   @if (pendingStatus(); as target) {
     <app-delete-confirmation
-      [title]="target.isActive ? 'غیرفعال کردن مرکز' : 'فعال کردن مرکز'"
+      title="فعال کردن مرکز"
       [description]="
-        target.isActive
-          ? 'با غیرفعال شدن «' +
-            (target.name || 'این مرکز') +
-            '»، دسترسی مدیر و کارکنان آن به سامانه محدود می‌شود. آیا ادامه می‌دهید؟'
-          : 'با فعال شدن «' +
-            (target.name || 'این مرکز') +
-            '»، دسترسی مدیر و کارکنان آن به سامانه بازگردانده می‌شود. آیا ادامه می‌دهید؟'
+        'با فعال شدن «' +
+        (target.name || 'این مرکز') +
+        '»، دسترسی مدیر و کارکنان آن به سامانه بازگردانده می‌شود. آیا ادامه می‌دهید؟'
       "
-      [confirmText]="target.isActive ? 'غیرفعال کن' : 'فعال کن'"
+      confirmText="فعال کن"
       cancelText="انصراف"
-      [tone]="target.isActive ? 'warning' : 'primary'"
+      tone="primary"
       [busy]="updatingId() === target.id"
       (confirm)="confirmStatusChange()"
       (cancel)="cancelStatusChange()"
@@ -133,25 +129,20 @@
                   ></app-status-badge>
                 </td>
                 <td class="px-5 py-4 text-left">
-                  <button
-                    type="button"
-                    (click)="requestStatusChange(center)"
-                    [disabled]="!!updatingId()"
-                    class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
-                    [ngClass]="
-                      center.isActive
-                        ? 'text-amber-700 hover:bg-amber-50'
-                        : 'text-emerald-700 hover:bg-emerald-50'
-                    "
-                    [attr.aria-label]="
-                      (center.isActive ? 'غیرفعال کردن ' : 'فعال کردن ') + (center.name || 'مرکز')
-                    "
-                  >
-                    @if (updatingId() === center.id) {
-                      <span class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
-                    }
-                    {{ center.isActive ? 'غیرفعال کردن' : 'فعال کردن' }}
-                  </button>
+                  @if (!center.isActive) {
+                    <button
+                      type="button"
+                      (click)="requestStatusChange(center)"
+                      [disabled]="!!updatingId()"
+                      class="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      [attr.aria-label]="'فعال کردن ' + (center.name || 'مرکز')"
+                    >
+                      @if (updatingId() === center.id) {
+                        <span class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
+                      }
+                      فعال کردن
+                    </button>
+                  }
                 </td>
               </tr>
             }
@@ -220,22 +211,19 @@
             >
               مشاهده جزئیات
             </a>
-            <button
-              type="button"
-              (click)="requestStatusChange(center)"
-              [disabled]="!!updatingId()"
-              class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
-              [ngClass]="
-                center.isActive
-                  ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                  : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-              "
-            >
-              @if (updatingId() === center.id) {
-                <span class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
-              }
-              {{ center.isActive ? 'غیرفعال کردن' : 'فعال کردن' }}
-            </button>
+            @if (!center.isActive) {
+              <button
+                type="button"
+                (click)="requestStatusChange(center)"
+                [disabled]="!!updatingId()"
+                class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-50 px-5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                @if (updatingId() === center.id) {
+                  <span class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
+                }
+                فعال کردن
+              </button>
+            }
           </div>
         </div>
       }
