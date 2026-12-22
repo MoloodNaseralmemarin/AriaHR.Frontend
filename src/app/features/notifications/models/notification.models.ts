@@ -18,6 +18,8 @@ export interface NotificationMessage {
   requiresAcknowledgment: boolean;
   isAcknowledged: boolean;
   acknowledgedAt?: string;
+  relatedEntityId?: string | null;
+  relatedEntityType?: string | null;
   recipientType?: 'Specific' | 'Organization' | 'All';
   recipientCount?: number;
   readCount?: number;

@@ -14,6 +14,11 @@ import {
   ScanAttendanceRequestDto,
   UpdateAttendanceStatusRequestDto,
 } from '../models/employee-attendance.models';
+import {
+  AttendanceCorrectionRequestDto,
+  ReviewAttendanceCorrectionRequestDto,
+  SubmitAttendanceCorrectionRequestDto,
+} from '../models/attendance-correction.models';
 
 /**
  * Feature API service for the Attendance module.
@@ -110,6 +115,53 @@ export class AttendanceService {
     request: UpdateAttendanceStatusRequestDto
   ): Observable<AttendanceRecordDto> {
     return this.http.patch<AttendanceRecordDto>(`${this.apiUrl}/${id}/status`, request);
+  }
+
+  /**
+   * Employee correction requests.
+   * GET /api/attendance/correction-requests/me
+   */
+  getMyCorrectionRequests(): Observable<AttendanceCorrectionRequestDto[]> {
+    return this.http.get<AttendanceCorrectionRequestDto[]>(`${this.apiUrl}/correction-requests/me`);
+  }
+
+  /**
+   * Pending correction requests for managers.
+   * GET /api/attendance/correction-requests/pending?organizationId=&centerId=
+   */
+  getPendingCorrectionRequests(
+    organizationId?: string,
+    centerId?: string
+  ): Observable<AttendanceCorrectionRequestDto[]> {
+    let params = new HttpParams();
+    if (organizationId) {
+      params = params.set('organizationId', organizationId);
+    }
+    if (centerId) {
+      params = params.set('centerId', centerId);
+    }
+    return this.http.get<AttendanceCorrectionRequestDto[]>(`${this.apiUrl}/correction-requests/pending`, { params });
+  }
+
+  /**
+   * Submit a correction request.
+   * POST /api/attendance/correction-requests
+   */
+  submitCorrectionRequest(
+    request: SubmitAttendanceCorrectionRequestDto
+  ): Observable<AttendanceCorrectionRequestDto> {
+    return this.http.post<AttendanceCorrectionRequestDto>(`${this.apiUrl}/correction-requests`, request);
+  }
+
+  /**
+   * Review (approve/reject/return) a correction request.
+   * POST /api/attendance/correction-requests/{id}/review
+   */
+  reviewCorrectionRequest(
+    id: string,
+    review: ReviewAttendanceCorrectionRequestDto
+  ): Observable<AttendanceCorrectionRequestDto> {
+    return this.http.post<AttendanceCorrectionRequestDto>(`${this.apiUrl}/correction-requests/${id}/review`, review);
   }
 
 }
