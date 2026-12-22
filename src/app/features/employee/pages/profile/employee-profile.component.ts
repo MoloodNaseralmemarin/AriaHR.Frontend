@@ -4,11 +4,12 @@ import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CurrentUserDto } from '../../../../core/auth/auth.models';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import { ProfileImageComponent } from '../../../../shared/components/profile-image/profile-image.component';
 
 @Component({
   selector: 'app-employee-profile',
   standalone: true,
-  imports: [CommonModule, PersianDigitsPipe],
+  imports: [CommonModule, PersianDigitsPipe, ProfileImageComponent],
   template: `
     <div class="space-y-6">
       <!-- Header -->
@@ -27,9 +28,12 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
         <!-- Profile Overview Card -->
         <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-6">
           <div class="flex flex-col sm:flex-row items-center sm:items-start gap-4 pb-6 border-b border-slate-100">
-            <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-2xl font-bold text-white shadow-md">
-              {{ avatarInitial() }}
-            </div>
+            <app-profile-image
+              [imageUrl]="user()?.profileImageUrl ?? null"
+              [initials]="avatarInitial()"
+              size="xl"
+              [alt]="fullName()"
+            ></app-profile-image>
             <div class="text-center sm:text-right space-y-1">
               <h2 class="text-lg font-bold text-slate-900">{{ fullName() }}</h2>
               <p class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full inline-block">

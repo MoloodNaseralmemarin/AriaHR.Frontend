@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpContext } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -90,8 +90,19 @@ export class IncompleteAttendanceComponent implements OnInit {
   readonly searchTerm = signal('');
   readonly selectedEmployeeId = signal<string>('');
 
-  readonly employees = signal<EmployeeOption[]>([]);
+    readonly employees = signal<EmployeeOption[]>([]);
   readonly workLocationNames = signal<Map<string, string>>(new Map());
+
+  readonly imageUrls = signal<Map<string, string>>(new Map());
+  private imageSubscriptions = new Subscription();
+  private imageRequestVersion = 0;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.cancelImageRequests();
+      this.revokeImageUrls();
+    });
+  }
 
   private readonly today = toApiDate(new Date());
   readonly appliedStartDate = signal(this.today);
@@ -218,12 +229,16 @@ export class IncompleteAttendanceComponent implements OnInit {
       .getIncompleteAttendance(query, silentContext)
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.isLoading.set(false)))
       .subscribe({
-        next: (response) => {
+                next: (response) => {
           const page = response?.data;
-          this.records.set(page?.items ?? []);
+          const items = page?.items ?? [];
+          this.records.set(items);
           this.totalCount.set(page?.totalCount ?? 0);
+          this.loadImages(items);
         },
         error: (error) => {
+          this.cancelImageRequests();
+          this.revokeImageUrls();
           this.records.set([]);
           this.totalCount.set(0);
           this.errorMessage.set(parseApiError(error).message);
@@ -268,6 +283,68 @@ export class IncompleteAttendanceComponent implements OnInit {
     this.selectedEmployeeId.set(value);
     this.pageNumber.set(1);
     this.loadAttendance();
+  }
+
+  loadImages(items: IncompleteAttendanceReportItemDto[]): void {
+    this.cancelImageRequests();
+    this.revokeImageUrls();
+    this.imageRequestVersion += 1;
+    const version = this.imageRequestVersion;
+
+    const uniqueEmployeeIds = new Set<string>();
+    items.forEach((item) => {
+      if (!item.profileImageUrl || uniqueEmployeeIds.has(item.employeeId)) return;
+      uniqueEmployeeIds.add(item.employeeId);
+      const sub = this.employeeService.getProfileImage(item.employeeId).subscribe({
+        next: (blob) => {
+          if (version !== this.imageRequestVersion) return;
+          if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+          const url = URL.createObjectURL(blob);
+          this.imageUrls.update((current) => {
+            const next = new Map(current);
+            const previous = next.get(item.employeeId);
+            if (previous) {
+              URL.revokeObjectURL(previous);
+            }
+            next.set(item.employeeId, url);
+            return next;
+          });
+        },
+        error: () => {
+          // Keep initials fallback on failure.
+        },
+      });
+      this.imageSubscriptions.add(sub);
+    });
+  }
+
+  cancelImageRequests(): void {
+    this.imageSubscriptions.unsubscribe();
+    this.imageSubscriptions = new Subscription();
+  }
+
+  revokeImageUrls(): void {
+    const current = this.imageUrls();
+    current.forEach((url) => {
+      if (typeof URL !== 'undefined') URL.revokeObjectURL(url);
+    });
+    this.imageUrls.set(new Map());
+  }
+
+  getProfileImageUrl(employeeId: string): string | null {
+    return this.imageUrls().get(employeeId) ?? null;
+  }
+
+  onImageError(employeeId: string): void {
+    this.imageUrls.update((current) => {
+      const next = new Map(current);
+      const url = next.get(employeeId);
+      if (url && typeof URL !== 'undefined') {
+        URL.revokeObjectURL(url);
+      }
+      next.delete(employeeId);
+      return next;
+    });
   }
 
   goToPage(page: number): void {

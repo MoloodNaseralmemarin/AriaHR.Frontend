@@ -5,6 +5,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { NotificationService } from '../../../notifications/services/notification.service';
 import { LogoutButtonComponent } from '../../../../shared/components/logout-button/logout-button.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import { ProfileImageComponent } from '../../../../shared/components/profile-image/profile-image.component';
 
 interface NavItem {
   label: string;
@@ -16,7 +17,7 @@ interface NavItem {
 @Component({
   selector: 'app-system-admin-sidebar-nav',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, LogoutButtonComponent, PersianDigitsPipe],
+  imports: [CommonModule, RouterLink, RouterLinkActive, LogoutButtonComponent, PersianDigitsPipe, ProfileImageComponent],
   template: `
     <aside
       class="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-l border-slate-200 bg-white md:flex"
@@ -60,9 +61,12 @@ interface NavItem {
       <div class="border-t border-slate-100 px-4 py-4 space-y-2">
         <div class="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">
-              {{ avatarInitial() }}
-            </div>
+            <app-profile-image
+              [imageUrl]="profileImageUrl()"
+              [initials]="avatarInitial()"
+              size="sm"
+              [alt]="userName()"
+            ></app-profile-image>
             <div class="min-w-0">
               <p class="truncate text-xs font-semibold text-slate-700">{{ userName() }}</p>
               <p class="truncate text-[11px] text-slate-400">مدیریت سامانه AriaHR</p>
@@ -100,6 +104,8 @@ export class SystemAdminSidebarNavComponent implements OnInit {
     }
     return 'م';
   });
+
+  readonly profileImageUrl = computed(() => this.authService.userDetails()?.profileImageUrl ?? null);
 
   readonly navItems = computed<NavItem[]>(() => [
     { label: 'داشبورد', route: '/system-admin/dashboard', icon: 'dashboard' },
