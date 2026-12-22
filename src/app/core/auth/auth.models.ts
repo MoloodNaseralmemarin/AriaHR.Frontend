@@ -27,6 +27,7 @@ export interface CurrentUserDto {
   readonly roles: string[];
   readonly organizationId: string | null;
   readonly organizationName?: string | null;
+  readonly profileImageUrl?: string | null;
 }
 
 /** User information returned upon successful authentication. */

@@ -133,9 +133,18 @@
               <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
                 <td class="px-4 py-3">
                   <div class="flex items-center gap-2.5">
-                    <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700">
-                      {{ row.avatarInitials }}
-                    </div>
+                    @if (getProfileImageUrl(row.record.employeeId); as url) {
+                      <img
+                        [src]="url"
+                        [alt]="row.employeeName"
+                        class="h-8 w-8 shrink-0 rounded-full object-cover border border-slate-200"
+                        (error)="onImageError(row.record.employeeId)"
+                      />
+                    } @else {
+                      <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-700">
+                        {{ row.avatarInitials }}
+                      </div>
+                    }
                     <p class="font-medium text-slate-700">{{ row.employeeName }}</p>
                   </div>
                 </td>
@@ -159,9 +168,18 @@
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
           <div class="flex items-center justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">
-                {{ row.avatarInitials }}
-              </div>
+              @if (getProfileImageUrl(row.record.employeeId); as url) {
+                <img
+                  [src]="url"
+                  [alt]="row.employeeName"
+                  class="h-10 w-10 shrink-0 rounded-full object-cover border border-slate-200"
+                  (error)="onImageError(row.record.employeeId)"
+                />
+              } @else {
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">
+                  {{ row.avatarInitials }}
+                </div>
+              }
               <div class="min-w-0">
                 <p class="truncate text-sm font-semibold text-slate-800">{{ row.employeeName }}</p>
                 <p class="truncate text-xs text-slate-500">{{ row.checkInDate | jalali: 'persian' }}</p>

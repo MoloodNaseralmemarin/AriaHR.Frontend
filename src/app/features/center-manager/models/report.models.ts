@@ -42,6 +42,7 @@ export interface IncompleteAttendanceReportItemDto {
   workLocationId: string | null;
   status: string;
   method: string;
+  profileImageUrl?: string | null;
 }
 
 export interface EmployeeDirectoryQuery {
