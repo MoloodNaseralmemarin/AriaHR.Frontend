@@ -552,6 +552,36 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     );
   });
 
+  it('shows the backend rejection message under the rejected field', () => {
+    const comp = createComponent();
+    comp.form.patchValue({
+      centerName: 'کلینیک سلامت',
+      centerCode: 'C-101',
+      centerType: '1',
+      managerFirstName: 'مریم',
+      managerLastName: 'حسینی',
+      managerMobile: '09129876543',
+      managerEmail: '',
+    });
+
+    mockOrganizationService.createOrganization.mockReturnValue(
+      throwError(() => ({
+        status: 400,
+        error: {
+          title: 'One or more validation errors occurred.',
+          errors: { ManagerEmail: ['ایمیل مدیر مرکز الزامی است.'] },
+        },
+      }))
+    );
+
+    comp.nextStep();
+    comp.onSubmit();
+
+    expect(comp.form.get('managerEmail')?.touched).toBe(true);
+    expect(comp.isControlInvalid('managerEmail')).toBe(true);
+    expect(comp.getControlError('managerEmail')).toBe('ایمیل مدیر الزامی است.');
+  });
+
   it('shows an email format error for an invalid email and clears it when emptied', () => {
     const comp = createComponent();
     comp.form.patchValue({

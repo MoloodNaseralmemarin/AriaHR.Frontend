@@ -127,9 +127,10 @@ export class SystemAdminCreateCenterComponent implements OnInit {
       return null;
     }
 
-    // A rejected value arrives as a toast; the control only stays highlighted.
+    // Show the backend sentence under the field too, so the reason stays
+    // visible even if the toast is missed or hidden.
     if (control.errors['serverError']) {
-      return null;
+      return String(control.errors['serverError']);
     }
 
     if (control.errors['required']) {
