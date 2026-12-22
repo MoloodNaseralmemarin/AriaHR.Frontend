@@ -504,4 +504,72 @@ describe('SystemAdminCreateCenterComponent (Isolated Unit Tests)', () => {
     expect(comp.saving()).toBe(false);
     expect(mockToast.showError).toHaveBeenCalledWith('امکان ثبت مرکز برای این سازمان وجود ندارد.');
   });
+
+  it('submits successfully without manager email and sends null', () => {
+    const comp = createComponent();
+    comp.form.patchValue({
+      centerName: 'کلینیک سلامت',
+      centerCode: 'C-101',
+      centerType: '1',
+      managerFirstName: 'مریم',
+      managerLastName: 'حسینی',
+      managerMobile: '09129876543',
+      managerEmail: '',
+    });
+
+    comp.nextStep();
+    expect(comp.form.get('managerEmail')?.valid).toBe(true);
+    comp.onSubmit();
+
+    expect(mockOrganizationService.createOrganization).toHaveBeenCalledWith(
+      expect.objectContaining({ managerEmail: null }),
+      expect.anything()
+    );
+    expect(comp.form.get('managerEmail')?.hasError('email')).toBe(false);
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/system-admin/centers']);
+  });
+
+  it('treats whitespace-only manager email as empty and sends null', () => {
+    const comp = createComponent();
+    comp.form.patchValue({
+      centerName: 'کلینیک سلامت',
+      centerCode: 'C-101',
+      centerType: '1',
+      managerFirstName: 'مریم',
+      managerLastName: 'حسینی',
+      managerMobile: '09129876543',
+      managerEmail: '   ',
+    });
+
+    comp.nextStep();
+    comp.onSubmit();
+
+    expect(comp.form.get('managerEmail')?.valid).toBe(true);
+    expect(comp.form.get('managerEmail')?.touched).toBe(true);
+    expect(mockOrganizationService.createOrganization).toHaveBeenCalledWith(
+      expect.objectContaining({ managerEmail: null }),
+      expect.anything()
+    );
+  });
+
+  it('shows an email format error for an invalid email and clears it when emptied', () => {
+    const comp = createComponent();
+    comp.form.patchValue({
+      centerName: 'کلینیک سلامت',
+      centerCode: 'C-101',
+      centerType: '1',
+      managerFirstName: 'مریم',
+      managerLastName: 'حسینی',
+      managerMobile: '09129876543',
+      managerEmail: 'invalid-email',
+    });
+
+    comp.form.get('managerEmail')?.markAsTouched();
+    expect(comp.form.get('managerEmail')?.hasError('email')).toBe(true);
+    expect(comp.getControlError('managerEmail')).toBe('فرمت ایمیل وارد شده معتبر نیست.');
+
+    comp.form.get('managerEmail')?.setValue('');
+    expect(comp.form.get('managerEmail')?.hasError('email')).toBe(false);
+    expect(comp.getControlError('managerEmail')).toBeNull();
+  });
 });

@@ -40,5 +40,5 @@ export interface CreateCenterPayload {
   managerFirstName: string;
   managerLastName: string;
   managerMobile: string;
-  managerEmail: string;
+  managerEmail?: string | null;
 }
