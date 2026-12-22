@@ -250,6 +250,21 @@
               </a>
             }
 
+            @if (pendingCorrectionRequestsCount() > 0) {
+              <a
+                routerLink="/center-manager/correction-requests"
+                class="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3 transition-colors hover:bg-slate-100"
+              >
+                <span class="flex items-center gap-2.5">
+                  <span class="flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-700">
+                    {{ pendingCorrectionRequestsCount() | persianDigits }}
+                  </span>
+                  <span class="text-sm text-slate-700">درخواست اصلاح حضور در انتظار بررسی</span>
+                </span>
+                <span class="shrink-0 text-xs font-semibold text-blue-600">بررسی</span>
+              </a>
+            }
+
             @if (unreadNotificationsCount() > 0) {
               <a
                 routerLink="/center-manager/notifications"

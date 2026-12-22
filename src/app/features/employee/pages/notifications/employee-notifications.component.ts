@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
@@ -200,6 +201,18 @@ type ReadFilter = 'all' | 'unread';
                 {{ selectedMessage()!.content | persianDigits }}
               </div>
 
+              @if (isAttendanceReminder(selectedMessage())) {
+                <div class="rounded-2xl border border-blue-200 bg-blue-50/50 p-4">
+                  <button
+                    type="button"
+                    (click)="goToAttendance()"
+                    class="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition cursor-pointer"
+                  >
+                    رفتن به داشبورد حضور و غیاب
+                  </button>
+                </div>
+              }
+
               <!-- Explicit Acknowledgment Section -->
               @if (selectedMessage()!.requiresAcknowledgment) {
                 <div class="rounded-2xl border p-4 space-y-3 bg-amber-50/30 border-amber-200">
@@ -243,6 +256,7 @@ type ReadFilter = 'all' | 'unread';
 })
 export class EmployeeNotificationsComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
+  private readonly router = inject(Router);
 
   readonly activeFilter = signal<ReadFilter>('all');
   readonly searchQuery = signal<string>('');
@@ -328,6 +342,15 @@ export class EmployeeNotificationsComponent implements OnInit {
 
   closeDetails(): void {
     this.selectedMessage.set(null);
+  }
+
+  isAttendanceReminder(msg: NotificationMessage | null): boolean {
+    return !!msg && (msg.relatedEntityType === 'AttendanceReminderDispatch' || (msg.title || '').includes('یادآوری'));
+  }
+
+  goToAttendance(): void {
+    this.closeDetails();
+    this.router.navigate(['/employee/attendance']);
   }
 
   acknowledgeReceipt(): void {

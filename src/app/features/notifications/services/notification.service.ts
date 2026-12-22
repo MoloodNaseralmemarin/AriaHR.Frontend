@@ -226,6 +226,8 @@ export class NotificationService {
       record['isAcknowledged'] ?? record['IsAcknowledged'] ?? false
     );
     const acknowledgedAt = record['acknowledgedAtUtc'] ?? record['AcknowledgedAtUtc'] ?? record['acknowledgedAt'] ?? record['AcknowledgedAt'];
+    const relatedEntityId = record['relatedEntityId'] ?? record['RelatedEntityId'] ?? record['relatedEntityID'] ?? record['RelatedEntityID'];
+    const relatedEntityType = record['relatedEntityType'] ?? record['RelatedEntityType'];
 
     const rawRecipientCount = record['recipientCount'] ?? record['RecipientCount'];
     const rawRecUserIds = record['recipientUserIds'] ?? record['RecipientUserIds'];
@@ -253,6 +255,8 @@ export class NotificationService {
       requiresAcknowledgment,
       isAcknowledged,
       acknowledgedAt: acknowledgedAt ? String(acknowledgedAt) : undefined,
+      relatedEntityId: relatedEntityId ? String(relatedEntityId) : null,
+      relatedEntityType: relatedEntityType ? String(relatedEntityType) : null,
       recipientType:
         (record['recipientOrganizationId'] || record['RecipientOrganizationId'])
           ? 'Organization'

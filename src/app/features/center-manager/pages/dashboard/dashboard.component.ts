@@ -144,6 +144,7 @@ export class DashboardComponent implements OnInit {
   // ---- Notification preview (inbox API) ----
   readonly notifications = signal<NotificationMessage[]>([]);
   readonly unreadNotificationsCount = signal(0);
+  readonly pendingCorrectionRequestsCount = signal(0);
   readonly notificationsLoading = signal(true);
   readonly notificationsError = signal<string | null>(null);
 
@@ -152,7 +153,10 @@ export class DashboardComponent implements OnInit {
     () => this.metrics()?.pendingLeaveRequestsCount ?? 0
   );
   readonly hasActionItems = computed(
-    () => this.pendingLeaveRequestsCount() > 0 || this.unreadNotificationsCount() > 0
+    () =>
+      this.pendingLeaveRequestsCount() > 0 ||
+      this.unreadNotificationsCount() > 0 ||
+      this.pendingCorrectionRequestsCount() > 0
   );
 
   constructor() {
@@ -168,6 +172,7 @@ export class DashboardComponent implements OnInit {
     this.loadDashboardMetrics();
     this.loadTodayShifts();
     this.loadNotifications();
+    this.loadPendingCorrectionRequests();
     this.loadEmployeeContext();
   }
 
@@ -234,6 +239,20 @@ export class DashboardComponent implements OnInit {
           this.unreadNotificationsCount.set(0);
           this.notificationsError.set('دریافت اعلان‌ها انجام نشد.');
           this.notificationsLoading.set(false);
+        },
+      });
+  }
+
+  loadPendingCorrectionRequests(): void {
+    this.attendanceService
+      .getPendingCorrectionRequests()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (requests) => {
+          this.pendingCorrectionRequestsCount.set((requests ?? []).length);
+        },
+        error: () => {
+          this.pendingCorrectionRequestsCount.set(0);
         },
       });
   }

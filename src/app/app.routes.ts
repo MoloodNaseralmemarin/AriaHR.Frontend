@@ -31,6 +31,7 @@ import { NotificationsComponent as CenterManagerNotificationsComponent } from '.
 import { SettingsComponent as CenterManagerSettingsComponent } from './features/center-manager/pages/settings/settings.component';
 import { LeaveRequestDetailsComponent as CenterManagerLeaveRequestDetailsComponent } from './features/center-manager/pages/leave-request-details/leave-request-details.component';
 import { CenterManagerLeaveRequestsListComponent } from './features/center-manager/pages/leave-requests-list/center-manager-leave-requests-list.component';
+import { CorrectionRequestsReviewComponent } from './features/center-manager/pages/correction-requests/correction-requests-review.component';
 
 // Employee Components
 import { EmployeeLayoutComponent } from './features/employee/layout/employee-layout.component';
@@ -40,6 +41,7 @@ import { LeaveRequestsListComponent } from './features/employee/pages/leave-requ
 import { LeaveRequestFormComponent } from './features/employee/pages/leave-request-form/leave-request-form.component';
 import { EmployeeProfileComponent } from './features/employee/pages/profile/employee-profile.component';
 import { EmployeeNotificationsComponent } from './features/employee/pages/notifications/employee-notifications.component';
+import { EmployeeCorrectionRequestsComponent } from './features/employee/pages/correction-requests/employee-correction-requests.component';
 import { EmployeeSettingsComponent } from './features/employee/pages/settings/employee-settings.component';
 
 export const routes: Routes = [
@@ -99,6 +101,7 @@ export const routes: Routes = [
       },
       { path: 'leave-requests', component: CenterManagerLeaveRequestsListComponent },
       { path: 'leave-requests/:id', component: CenterManagerLeaveRequestDetailsComponent },
+      { path: 'correction-requests', component: CorrectionRequestsReviewComponent },
       { path: 'reports', component: CenterManagerReportsComponent },
       { path: 'reports/employee-headcount', component: CenterManagerEmployeeHeadcountComponent },
       { path: 'reports/employee-directory', component: CenterManagerEmployeeDirectoryComponent },
@@ -123,6 +126,7 @@ export const routes: Routes = [
       { path: 'leave-requests', component: LeaveRequestsListComponent },
       { path: 'leave-requests/new', component: LeaveRequestFormComponent },
       { path: 'notifications', component: EmployeeNotificationsComponent },
+      { path: 'correction-requests', component: EmployeeCorrectionRequestsComponent },
       { path: 'settings', component: EmployeeSettingsComponent },
     ],
   },
