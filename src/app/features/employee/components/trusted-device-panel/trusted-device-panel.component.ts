@@ -44,8 +44,12 @@ import { TrustedDeviceStatus } from '../../models/trusted-device.models';
               <span>·</span>
               <span dir="ltr">{{ current.keyAlgorithm }}</span>
             </p>
+            <p class="flex flex-wrap items-center gap-1.5">
+              <span class="font-medium text-slate-500">تاریخ ثبت:</span>
+              <span dir="ltr">{{ current.createdAtUtc }}</span>
+            </p>
             <p class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 leading-5 text-emerald-800" role="status">
-              دستگاه فعال است و ثبت تردد با امضای دستگاه انجام می‌شود.
+              {{ current.status === 'Active' ? 'دستگاه فعال است و برای ثبت تردد مجاز است.' : 'دستگاه فعال نیست.' }}
             </p>
           </div>
         } @else {

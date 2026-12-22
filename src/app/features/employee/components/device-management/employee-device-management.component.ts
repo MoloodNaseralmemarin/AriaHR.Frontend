@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { PersianDateService } from '../../../../core/services/persian-date.service';
 import { resolveApiErrorMessage } from '../../../../core/http/api-error.util';
 import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
 import { DeviceReplacementService } from '../../services/device-replacement.service';
@@ -12,7 +13,15 @@ import {
   DeviceReplacementRequestStatus,
 } from '../../models/device-replacement.models';
 
-const REQUEST_STORAGE_PREFIX = 'aria_hr_device_replacement_request_';
+const REQUEST_STORAGE_PREFIX = 'aria_hr_device_replacement_requests_';
+
+const REPLACEMENT_REASONS = [
+  'تلفن گم شده',
+  'تلفن آسیب دیده',
+  'دستگاه سرقت شده',
+  'دستگاه جدید',
+  'سایر موارد',
+];
 
 @Component({
   selector: 'app-employee-device-management',
@@ -24,24 +33,52 @@ const REQUEST_STORAGE_PREFIX = 'aria_hr_device_replacement_request_';
         <h2 class="text-base font-bold text-slate-800">مدیریت دستگاه</h2>
         <p class="mt-1 text-xs text-slate-500">وضعیت دستگاه ثبت‌شده و درخواست تغییر دستگاه</p>
       </div>
+
       <div class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 space-y-1">
         <p><span class="font-medium">شناسه دستگاه فعلی:</span> <bdi dir="ltr">{{ deviceId() }}</bdi></p>
         <p><span class="font-medium">وضعیت:</span> {{ deviceStatus() }}</p>
+        @if (deviceRegisteredAt()) {
+          <p><span class="font-medium">تاریخ ثبت:</span> {{ deviceRegisteredAt() }}</p>
+        }
       </div>
-      @if (request(); as r) {
-        <div class="rounded-xl border border-slate-200 p-3 text-xs text-slate-600 space-y-1">
-          <p><span class="font-medium">وضعیت درخواست:</span> {{ statusLabel(r.status) }}</p>
-          <p><span class="font-medium">تاریخ ثبت:</span> {{ r.createdAtUtc }}</p>
-          @if (r.rejectionReason) {
-            <p><span class="font-medium">دلیل رد:</span> {{ r.rejectionReason }}</p>
-          }
-          @if (r.status === 'Pending') {
-            <p class="text-amber-700">درخواست تغییر دستگاه شما ارسال شده و منتظر تأیید مدیر مرکز است.</p>
-            <button type="button" (click)="cancel()" [disabled]="submitting()" class="mt-2 rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60">لغو درخواست</button>
+
+      @if (loadingHistory()) {
+        <p class="text-xs text-slate-500">در حال بارگذاری درخواست‌ها...</p>
+      }
+
+      @if (requests().length > 0) {
+        <div class="space-y-3">
+          <h3 class="text-sm font-bold text-slate-700">تاریخچه درخواست‌ها</h3>
+          @for (r of requests(); track r.id) {
+            <div class="rounded-xl border border-slate-200 p-3 text-xs text-slate-600 space-y-1">
+              <p><span class="font-medium">وضعیت درخواست:</span> {{ statusLabel(r.status) }}</p>
+              <p><span class="font-medium">دلیل:</span> {{ r.replacementReason }}</p>
+              <p><span class="font-medium">تاریخ ثبت:</span> {{ formatDate(r.createdAtUtc) }}</p>
+              @if (r.approvedAtUtc) {
+                <p><span class="font-medium">تاریخ تأیید:</span> {{ formatDate(r.approvedAtUtc) }}</p>
+              }
+              @if (r.rejectionReason) {
+                <p><span class="font-medium">دلیل رد:</span> {{ r.rejectionReason }}</p>
+              }
+              @if (r.status === 'Pending') {
+                <p class="text-amber-700">درخواست تغییر دستگاه شما ارسال شده و منتظر تأیید مدیر مرکز است.</p>
+                <button
+                  type="button"
+                  (click)="cancel(r)"
+                  [disabled]="submitting()"
+                  class="mt-2 rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
+                >لغو درخواست</button>
+              }
+            </div>
           }
         </div>
       }
-      @if (!request() || request()?.status === 'Rejected' || request()?.status === 'Cancelled') {
+
+      @if (hasPending()) {
+        <p class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
+          شما یک درخواست در انتظار بررسی دارید. تا تعیین تکلیف آن نمی‌توانید درخواست جدیدی ثبت کنید.
+        </p>
+      } @else {
         <div class="space-y-3">
           <label class="block text-xs font-medium text-slate-500">
             دلیل تغییر دستگاه
@@ -56,9 +93,18 @@ const REQUEST_STORAGE_PREFIX = 'aria_hr_device_replacement_request_';
             توضیح تکمیلی (اختیاری)
             <textarea [(ngModel)]="explanation" rows="3" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"></textarea>
           </label>
-          <button type="button" (click)="submit()" [disabled]="submitting() || !reason" class="rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60">{{ submitting() ? 'در حال ارسال...' : 'ارسال درخواست تغییر دستگاه' }}</button>
+          <button
+            type="button"
+            (click)="submit()"
+            [disabled]="submitting() || !reason || !hasActiveDevice()"
+            class="rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+          >{{ submitting() ? 'در حال ارسال...' : 'ارسال درخواست تغییر دستگاه' }}</button>
+          @if (!hasActiveDevice()) {
+            <p class="text-[11px] text-rose-600">برای ثبت درخواست باید یک دستگاه ثبت‌شده فعال داشته باشید.</p>
+          }
         </div>
       }
+
       @if (errorMessage()) {
         <p class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{{ errorMessage() }}</p>
       }
@@ -71,64 +117,88 @@ export class EmployeeDeviceManagementComponent implements OnInit {
   private readonly replacementService = inject(DeviceReplacementService);
   private readonly authService = inject(AuthService);
   private readonly notifications = inject(NotificationService);
+  private readonly persianDate = inject(PersianDateService);
 
-  readonly reasons = [
-    'خرابی گوشی قبلی',
-    'خرید گوشی جدید',
-    'مفقود شدن گوشی',
-    'سایر موارد',
-  ];
+  readonly reasons = REPLACEMENT_REASONS;
 
   readonly deviceId = signal<string>('ثبت نشده');
   readonly deviceStatus = signal<string>('نامشخص');
-  readonly request = signal<DeviceReplacementRequestDto | null>(null);
+  readonly deviceRegisteredAt = signal<string>('');
+  readonly requests = signal<DeviceReplacementRequestDto[]>([]);
+  readonly loadingHistory = signal(false);
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
   reason = '';
   explanation = '';
 
+  hasActiveDevice(): boolean {
+    return this.flow.hasActiveDevice() || this.deviceId() !== 'ثبت نشده';
+  }
+
+  hasPending(): boolean {
+    return this.requests().some((r) => r.status === 'Pending');
+  }
+
   ngOnInit(): void {
     const current = this.flow.device();
     if (current) {
       this.deviceId.set(current.deviceId);
       this.deviceStatus.set(this.deviceStatusLabel(current.status));
+      this.deviceRegisteredAt.set(this.formatDate(current.createdAtUtc));
     } else {
       void this.flow.ensureDevice().then((d) => {
         if (d) {
           this.deviceId.set(d.deviceId);
           this.deviceStatus.set(this.deviceStatusLabel(d.status));
+          this.deviceRegisteredAt.set(this.formatDate(d.createdAtUtc));
         }
       });
     }
-    this.loadRequest();
+    this.loadHistory();
   }
 
-  private loadRequest(): void {
-    const id = this.storedRequestId();
-    if (!id) {
-      return;
-    }
-    this.replacementService.getDetails(id).subscribe({
-      next: (r) => this.request.set(r),
-      error: () => this.request.set(null),
+  private loadHistory(): void {
+    const ids = this.storedRequestIds();
+    if (ids.length === 0) return;
+    this.loadingHistory.set(true);
+    const results: DeviceReplacementRequestDto[] = [];
+    let remaining = ids.length;
+    ids.forEach((id) => {
+      this.replacementService.getDetails(id).subscribe({
+        next: (r) => {
+          results.push(r);
+          remaining -= 1;
+          if (remaining <= 0) {
+            results.sort((a, b) => new Date(b.createdAtUtc).getTime() - new Date(a.createdAtUtc).getTime());
+            this.requests.set(results);
+            this.loadingHistory.set(false);
+          }
+        },
+        error: () => {
+          remaining -= 1;
+          if (remaining <= 0) {
+            results.sort((a, b) => new Date(b.createdAtUtc).getTime() - new Date(a.createdAtUtc).getTime());
+            this.requests.set(results);
+            this.loadingHistory.set(false);
+          }
+        },
+      });
     });
   }
 
   submit(): void {
-    if (this.submitting() || !this.reason) {
-      return;
-    }
+    if (this.submitting() || !this.reason || this.hasPending()) return;
     this.submitting.set(true);
     this.errorMessage.set(null);
-    const newDeviceId = this.deviceId();
-    const payload = {
-      newDeviceId: newDeviceId === 'ثبت نشده' ? '' : newDeviceId,
-      replacementReason: this.explanation ? `${this.reason} - ${this.explanation}` : this.reason,
-    };
+    const replacementReason = this.explanation.trim()
+      ? `${this.reason} - ${this.explanation.trim()}`
+      : this.reason;
+    const newDeviceId = this.deviceId() === 'ثبت نشده' ? '' : this.deviceId();
+    const payload = { newDeviceId, replacementReason };
     this.replacementService.submit(payload).subscribe({
       next: (r) => {
-        this.request.set(r);
+        this.requests.set([r, ...this.requests()]);
         this.storeRequestId(r.id);
         this.reason = '';
         this.explanation = '';
@@ -142,15 +212,13 @@ export class EmployeeDeviceManagementComponent implements OnInit {
     });
   }
 
-  cancel(): void {
-    const r = this.request();
-    if (!r || this.submitting()) {
-      return;
-    }
+  cancel(r: DeviceReplacementRequestDto): void {
+    if (this.submitting()) return;
     this.submitting.set(true);
+    this.errorMessage.set(null);
     this.replacementService.cancel(r.id).subscribe({
       next: (updated) => {
-        this.request.set(updated);
+        this.requests.set(this.requests().map((item) => (item.id === r.id ? updated : item)));
         this.submitting.set(false);
       },
       error: (error) => {
@@ -175,6 +243,10 @@ export class EmployeeDeviceManagementComponent implements OnInit {
     }
   }
 
+  formatDate(value: string | null | undefined): string {
+    return this.persianDate.toJalaliString(value, 'persian', 'YYYY-MM-DD') || (value ?? '');
+  }
+
   private deviceStatusLabel(status: string): string {
     switch (status) {
       case 'Active':
@@ -194,16 +266,24 @@ export class EmployeeDeviceManagementComponent implements OnInit {
     return `${REQUEST_STORAGE_PREFIX}${id}`;
   }
 
-  private storedRequestId(): string | null {
-    if (typeof localStorage === 'undefined') {
-      return null;
+  private storedRequestIds(): string[] {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(this.storageKey());
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+    } catch {
+      return [];
     }
-    return localStorage.getItem(this.storageKey());
   }
 
   private storeRequestId(id: string): void {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(this.storageKey(), id);
+    if (typeof localStorage === 'undefined') return;
+    const current = this.storedRequestIds();
+    if (!current.includes(id)) {
+      current.unshift(id);
+      localStorage.setItem(this.storageKey(), JSON.stringify(current));
     }
   }
 }

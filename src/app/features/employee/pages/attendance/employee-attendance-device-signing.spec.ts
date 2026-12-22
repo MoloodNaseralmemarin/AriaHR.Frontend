@@ -245,7 +245,7 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
 
     expect(mockFlow.markRevoked).toHaveBeenCalledTimes(1);
     expect(component.errorMessage()).toBe(
-      'دسترسی این دستگاه لغو شده است. لطفاً دستگاه را دوباره ثبت کنید.',
+      'دستگاه قبلی شما دیگر مجاز نیست و تغییر دستگاه نیازمند تأیید مدیر مرکز است.',
     );
     expect(component.canRetry()).toBe(false);
   });

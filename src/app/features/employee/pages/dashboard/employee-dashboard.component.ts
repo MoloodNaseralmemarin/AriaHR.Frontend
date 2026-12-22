@@ -1295,6 +1295,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         break;
       case 'DEVICE_REQUIRED':
       case 'DEVICE_REVOKED':
+      case 'TRUSTED_DEVICE_REQUIRED':
         this.currentIdempotencyKey = null;
         break;
       default:

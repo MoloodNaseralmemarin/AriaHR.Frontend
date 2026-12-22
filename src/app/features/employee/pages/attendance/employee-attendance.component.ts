@@ -1116,6 +1116,7 @@ export class EmployeeAttendanceComponent implements OnInit {
         break;
       case 'DEVICE_REQUIRED':
       case 'DEVICE_REVOKED':
+      case 'TRUSTED_DEVICE_REQUIRED':
         this.currentIdempotencyKey = null;
         break;
       default:
