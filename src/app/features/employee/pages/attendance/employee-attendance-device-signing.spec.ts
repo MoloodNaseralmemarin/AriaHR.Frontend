@@ -26,6 +26,7 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
     hasActiveDevice: ReturnType<typeof vi.fn>;
     createAttendanceProof: ReturnType<typeof vi.fn>;
     markRevoked: ReturnType<typeof vi.fn>;
+    lastError: ReturnType<typeof vi.fn>;
   };
 
   const workLocation: AttendanceWorkLocationDto = {
@@ -115,14 +116,17 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
     mockFlow = {
       hasActiveDevice: vi.fn().mockReturnValue(true),
       createAttendanceProof: vi.fn().mockResolvedValue({
-        deviceId: 'dev-1',
+        deviceIdentifier: 'dev-1',
+        challengeId: 'challenge-1',
+        signature: 'signature-base64',
       }),
       markRevoked: vi.fn(),
+      lastError: vi.fn().mockReturnValue(null),
     };
     mockValidReading();
   });
 
-  it('sends deviceId when the device is Active', async () => {
+  it('sends device proof when the device is Active', async () => {
     const component = prepare();
 
     component.onConfirmAttendance();
@@ -130,42 +134,39 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
 
     expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(1);
     const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
-    expect(payload.deviceId).toBe('dev-1');
-    expect(payload.challengeId).toBeUndefined();
-    expect(payload.signature).toBeUndefined();
+    expect(payload.deviceIdentifier).toBe('dev-1');
+    expect(payload.challengeId).toBe('challenge-1');
+    expect(payload.signature).toBe('signature-base64');
     expect(payload.workLocationId).toBe('wl-gps');
     expect(component.viewState()).toBe('success');
   });
 
-  it('falls back to no device fields when the proof is null', async () => {
+  it('blocks attendance when the proof is null', async () => {
     mockFlow.createAttendanceProof.mockResolvedValue(null);
     const component = prepare();
 
     component.onConfirmAttendance();
     await flush();
 
-    const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
-    expect(payload.deviceId).toBeUndefined();
-    expect(component.viewState()).toBe('success');
+    expect(mockAttendanceService.scanAttendance).not.toHaveBeenCalled();
+    expect(component.viewState()).toBe('error');
   });
 
-  it('falls back to no device fields when signing throws on the client', async () => {
+  it('blocks attendance when signing throws on the client', async () => {
     mockFlow.createAttendanceProof.mockRejectedValue(new Error('Web Crypto failed'));
     const component = prepare();
 
     component.onConfirmAttendance();
     await flush();
 
-    expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(1);
-    const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
-    expect(payload.deviceId).toBeUndefined();
-    expect(component.viewState()).toBe('success');
+    expect(mockAttendanceService.scanAttendance).not.toHaveBeenCalled();
+    expect(component.viewState()).toBe('error');
   });
 
   it('retries exactly once on CHALLENGE_INVALID', async () => {
     mockFlow.createAttendanceProof
-      .mockResolvedValueOnce({ deviceId: 'dev-1' })
-      .mockResolvedValueOnce({ deviceId: 'dev-1' });
+      .mockResolvedValueOnce({ deviceIdentifier: 'dev-1', challengeId: 'challenge-1', signature: 'signature-base64' })
+      .mockResolvedValueOnce({ deviceIdentifier: 'dev-1', challengeId: 'challenge-2', signature: 'signature-base64' });
     mockAttendanceService.scanAttendance
       .mockReturnValueOnce(
         throwError(() => ({
@@ -182,16 +183,16 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
 
     expect(mockFlow.createAttendanceProof).toHaveBeenCalledTimes(2);
     expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(2);
-    expect(mockAttendanceService.scanAttendance.mock.calls[0][0].deviceId).toBe('dev-1');
-    expect(mockAttendanceService.scanAttendance.mock.calls[1][0].deviceId).toBe('dev-1');
+    expect(mockAttendanceService.scanAttendance.mock.calls[0][0].deviceIdentifier).toBe('dev-1');
+    expect(mockAttendanceService.scanAttendance.mock.calls[1][0].deviceIdentifier).toBe('dev-1');
     expect(component.viewState()).toBe('success');
   });
 
   it('stops after one retry when CHALLENGE_INVALID repeats', async () => {
     mockFlow.createAttendanceProof
-      .mockResolvedValueOnce({ deviceId: 'dev-1' })
-      .mockResolvedValueOnce({ deviceId: 'dev-1' })
-      .mockResolvedValue({ deviceId: 'dev-1' });
+      .mockResolvedValueOnce({ deviceIdentifier: 'dev-1', challengeId: 'challenge-1', signature: 'signature-base64' })
+      .mockResolvedValueOnce({ deviceIdentifier: 'dev-1', challengeId: 'challenge-2', signature: 'signature-base64' })
+      .mockResolvedValue({ deviceIdentifier: 'dev-1', challengeId: 'challenge-3', signature: 'signature-base64' });
     mockAttendanceService.scanAttendance.mockReturnValue(
       throwError(() => ({
         status: 403,
@@ -276,6 +277,6 @@ describe('EmployeeAttendanceComponent trusted-device signing', () => {
     const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
     expect(payload.attendanceAction).toBe('CheckOut');
     expect(payload.workLocationId).toBe('wl-gps');
-    expect(payload.deviceId).toBe('dev-1');
+    expect(payload.deviceIdentifier).toBe('dev-1');
   });
 });

@@ -59,6 +59,18 @@ export class DeviceKeyService {
     }
   }
 
+  /** SHA-256 hex (lowercase) hash of a device identifier, matching the backend hasher. */
+  async hashIdentifier(value: string): Promise<string> {
+    const subtle = getSubtle();
+    if (!subtle) {
+      throw new Error('Web Crypto is not available in this browser.');
+    }
+    const digest = await subtle.digest('SHA-256', new TextEncoder().encode((value ?? '').trim()));
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
   /** Stable hash string over the exact PEM text (SHA-256, Base64). */
   async thumbprint(publicKeyPem: string): Promise<string> {
     const subtle = getSubtle();

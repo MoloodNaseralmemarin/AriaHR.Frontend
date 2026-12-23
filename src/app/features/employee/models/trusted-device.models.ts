@@ -35,11 +35,21 @@ export interface DeviceChallengeResponseDto {
   nonce?: string;
 }
 
-/** Optional signing fields accepted by check-in, check-out and scan. */
+/** Body of POST /api/trusted-devices/challenge (identifier-based). */
+export interface IssueDeviceChallengeByIdentifierRequestDto {
+  deviceIdentifier: string;
+  publicKey?: string;
+  keyAlgorithm?: string;
+  platform?: string;
+  deviceName?: string;
+  ttlSeconds?: number;
+}
+
+/** Signing fields accepted by check-in, check-out and scan. All three are required. */
 export interface AttendanceDeviceFields {
-  deviceId: string;
-  challengeId?: string;
-  signature?: string;
+  deviceIdentifier: string;
+  challengeId: string;
+  signature: string;
 }
 
 /** Locally stored registration metadata of this browser/device. */

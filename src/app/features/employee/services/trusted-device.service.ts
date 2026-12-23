@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import {
   DeviceChallengeRequestDto,
   DeviceChallengeResponseDto,
+  IssueDeviceChallengeByIdentifierRequestDto,
   RegisterTrustedDeviceRequestDto,
   TrustedDeviceDto,
 } from '../models/trusted-device.models';
@@ -62,6 +63,18 @@ export class TrustedDeviceService {
     return this.http.post<DeviceChallengeResponseDto>(
       `${this.apiUrl}/${encodeURIComponent(deviceId)}/challenge`,
       { purpose: 'Attendance', ttlSeconds: 60, ...request },
+      { context },
+    );
+  }
+
+  /** POST /api/trusted-devices/challenge (employee only, identifier-based). 200. */
+  issueChallenge(
+    request: IssueDeviceChallengeByIdentifierRequestDto,
+    context?: HttpContext,
+  ): Observable<DeviceChallengeResponseDto> {
+    return this.http.post<DeviceChallengeResponseDto>(
+      `${this.apiUrl}/challenge`,
+      request,
       { context },
     );
   }
