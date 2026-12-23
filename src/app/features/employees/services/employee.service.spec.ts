@@ -202,14 +202,6 @@ describe('EmployeeService', () => {
     req.flush(mockEmployee);
   });
 
-  it('should delete employee', () => {
-    service.deleteEmployee('emp-1').subscribe();
-
-    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees/emp-1`);
-    expect(req.request.method).toBe('DELETE');
-    req.flush(null);
-  });
-
   it('should activate employee', () => {
     service.activateEmployee('emp-1').subscribe((res) => {
       expect(res.isActive).toBe(true);

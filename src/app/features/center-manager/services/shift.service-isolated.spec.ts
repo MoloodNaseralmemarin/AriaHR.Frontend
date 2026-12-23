@@ -140,17 +140,6 @@ describe('ShiftService (Isolated Unit Tests)', () => {
     });
   });
 
-  it('deleteShift() should DELETE /api/scheduling/shifts/{id}', () => {
-    mockHttpClient.delete.mockReturnValue(of(undefined));
-    const service = createService();
-
-    service.deleteShift('shift-1').subscribe((res) => {
-      expect(res).toBeUndefined();
-    });
-
-    expect(mockHttpClient.delete).toHaveBeenCalledWith(`${baseUrl}/shift-1`);
-  });
-
   it('passes HttpContext when a caller opts out of global error toasts', () => {
     const context = new HttpContext();
     mockHttpClient.get.mockReturnValue(of(dummyShifts));

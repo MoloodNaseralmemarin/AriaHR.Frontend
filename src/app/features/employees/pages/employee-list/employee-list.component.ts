@@ -74,19 +74,13 @@ export class EmployeeListComponent implements OnInit {
 
   /** Employee awaiting status confirmation; never changed until the API succeeds. */
   readonly pendingStatus = signal<EmployeeResponseDto | null>(null);
-  /** Employee awaiting delete confirmation. */
-  readonly pendingDelete = signal<EmployeeResponseDto | null>(null);
 
-  /** Id of the employee whose status/delete request is in flight. */
+  /** Id of the employee whose status request is in flight. */
   readonly processingId = signal<string | null>(null);
-  readonly processingAction = signal<'status' | 'delete' | null>(null);
+  readonly processingAction = signal<'status' | null>(null);
 
   readonly isConfirmBusy = computed(
     () => this.processingAction() === 'status' && this.processingId() === this.pendingStatus()?.id
-  );
-
-  readonly isDeleteBusy = computed(
-    () => this.processingAction() === 'delete' && this.processingId() === this.pendingDelete()?.id
   );
 
   readonly filters: { value: EmployeeFilter; label: string }[] = [
@@ -282,47 +276,6 @@ export class EmployeeListComponent implements OnInit {
         error: (err) => {
           // Leave the current status in place; only report the failure.
           this.pendingStatus.set(null);
-          this.actionError.set(parseApiError(err).message);
-        },
-      });
-  }
-
-  requestDelete(employee: EmployeeResponseDto): void {
-    if (this.processingId()) return;
-    this.actionError.set(null);
-    this.pendingDelete.set(employee);
-  }
-
-  cancelDelete(): void {
-    if (!this.processingId()) {
-      this.pendingDelete.set(null);
-    }
-  }
-
-  /** Deletes only after explicit confirmation; search/filter state is preserved. */
-  confirmDelete(): void {
-    const employee = this.pendingDelete();
-    if (!employee || this.processingId()) return;
-
-    this.processingId.set(employee.id);
-    this.processingAction.set('delete');
-
-    this.employeeService
-      .deleteEmployee(employee.id)
-      .pipe(
-        finalize(() => {
-          this.processingId.set(null);
-          this.processingAction.set(null);
-        })
-      )
-      .subscribe({
-        next: () => {
-          this.employees.update((list) => list.filter((e) => e.id !== employee.id));
-          this.pendingDelete.set(null);
-          this.showToast('کارمند با موفقیت حذف شد.', 'success');
-        },
-        error: (err) => {
-          this.pendingDelete.set(null);
           this.actionError.set(parseApiError(err).message);
         },
       });

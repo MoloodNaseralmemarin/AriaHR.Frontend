@@ -66,17 +66,6 @@ export class ShiftService {
   }
 
   /**
-   * Soft-deletes a shift definition (`DELETE /api/scheduling/shifts/{id}`).
-   * The backend returns HTTP 409 when the shift is referenced by assignments.
-   */
-  deleteShift(id: string, context?: HttpContext): Observable<void> {
-    const url = `${this.apiUrl}/${id}`;
-    return context
-      ? this.http.delete<void>(url, { context })
-      : this.http.delete<void>(url);
-  }
-
-  /**
    * Deactivates a shift definition. The backend requires a non-blank reason
    * with at least 3 characters and returns the updated `ShiftDto`.
    */

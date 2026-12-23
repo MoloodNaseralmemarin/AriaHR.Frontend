@@ -116,10 +116,6 @@ export class EmployeeService {
     });
   }
 
-  deleteEmployee(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.employeesUrl}/${id}`);
-  }
-
   activateEmployee(id: string): Observable<EmployeeResponseDto> {
     return this.http.post<EmployeeResponseDto>(`${this.employeesUrl}/${id}/activate`, {});
   }

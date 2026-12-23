@@ -33,7 +33,6 @@ describe('EmployeeListComponent', () => {
     activateEmployee: vi.fn().mockReturnValue(of({ ...mockEmployee, isActive: true })),
     deactivateEmployee: vi.fn().mockReturnValue(of({ ...mockEmployee, isActive: false })),
     updateEmployee: vi.fn().mockReturnValue(of(mockEmployee)),
-    deleteEmployee: vi.fn().mockReturnValue(of(undefined)),
   };
 
   const mockAuthService = {
@@ -106,33 +105,6 @@ describe('EmployeeListComponent', () => {
     expect(component.employees()[0].isActive).toBe(true);
     expect(component.pendingStatus()).toBeNull();
     expect(component.actionError()).toBe('شما دسترسی لازم را ندارید.');
-  });
-
-  it('should delete an employee only after confirmation and keep the search state', () => {
-    fixture.detectChanges();
-    component.onSearchInput('علی');
-
-    component.requestDelete(mockEmployee);
-    expect(component.pendingDelete()?.id).toBe('emp-1');
-    expect(mockEmployeeService.deleteEmployee).not.toHaveBeenCalled();
-
-    component.confirmDelete();
-
-    expect(mockEmployeeService.deleteEmployee).toHaveBeenCalledWith('emp-1');
-    expect(component.employees().length).toBe(0);
-    expect(component.pendingDelete()).toBeNull();
-    expect(component.searchTerm()).toBe('علی');
-  });
-
-  it('should not delete when the confirmation is cancelled', () => {
-    fixture.detectChanges();
-
-    component.requestDelete(mockEmployee);
-    component.cancelDelete();
-
-    expect(component.pendingDelete()).toBeNull();
-    expect(mockEmployeeService.deleteEmployee).not.toHaveBeenCalled();
-    expect(component.employees().length).toBe(1);
   });
 
   it('should handle error when loading employees fails', () => {

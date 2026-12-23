@@ -33,24 +33,6 @@
     />
   }
 
-  <!-- Delete confirmation -->
-  @if (pendingDelete(); as target) {
-    <app-delete-confirmation
-      title="حذف شیفت"
-      [description]="
-        'با حذف «' +
-        target.name +
-        '»، این شیفت از فهرست شیفت‌های مرکز برداشته می‌شود. شیفت‌هایی که به کارکنان تخصیص داده شده‌اند قابل حذف نیستند. آیا ادامه می‌دهید؟'
-      "
-      confirmText="حذف شیفت"
-      cancelText="انصراف"
-      tone="danger"
-      [busy]="isDeleteBusy()"
-      (confirm)="confirmDelete()"
-      (cancel)="cancelDelete()"
-    />
-  }
-
   <!-- Page Header: the only create-shift action on this screen -->
   <app-page-header title="مدیریت شیفت‌ها" subtitle="مشاهده، جستجو و مدیریت شیفت‌های مرکز">
     <a
@@ -208,7 +190,7 @@
                     <button
                       type="button"
                       (click)="requestStatusChange(shift)"
-                      [disabled]="!!togglingId() || !!deletingId()"
+                      [disabled]="!!togglingId()"
                       class="inline-flex h-9 w-9 items-center justify-center rounded-lg p-0 text-slate-500 transition hover:bg-slate-100 hover:text-emerald-600 disabled:opacity-50"
                       [title]="shift.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'"
                       [attr.aria-label]="(shift.isActive ? 'غیرفعال‌سازی ' : 'فعال‌سازی ') + shift.name"
@@ -216,21 +198,6 @@
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
                         <line x1="12" y1="2" x2="12" y2="12"></line>
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      (click)="requestDelete(shift)"
-                      [disabled]="!!togglingId() || !!deletingId()"
-                      class="inline-flex h-9 w-9 items-center justify-center rounded-lg p-0 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
-                      title="حذف"
-                      [attr.aria-label]="'حذف ' + shift.name"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="3 6 5 6 21 6"></polyline>
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                        <line x1="10" y1="11" x2="10" y2="17"></line>
-                        <line x1="14" y1="11" x2="14" y2="17"></line>
                       </svg>
                     </button>
                   </div>
@@ -243,10 +210,10 @@
     </div>
 
     <!-- Mobile Card View -->
-    <div class="space-y-3 xl:hidden">
+    <div class="grid grid-cols-1 gap-3 xl:hidden">
       @for (shift of filteredShifts(); track shift.id) {
         <div
-          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+          class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300"
           [class.bg-slate-50]="!shift.isActive"
         >
           <div class="flex items-start justify-between gap-3">
@@ -296,28 +263,23 @@
             </p>
           }
 
-          <div class="mt-4 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-3">
+          <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
             <a
               [routerLink]="['/center-manager/shifts', shift.id, 'edit']"
-              class="text-xs font-medium text-amber-600 hover:underline"
+              class="text-xs font-semibold text-blue-700 hover:underline"
             >
               ویرایش
             </a>
             <button
               type="button"
               (click)="requestStatusChange(shift)"
-              [disabled]="!!togglingId() || !!deletingId()"
-              class="text-xs font-medium text-slate-600 hover:underline disabled:opacity-50"
+              [disabled]="!!togglingId()"
+              class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 text-sm font-semibold transition disabled:opacity-50"
+              [ngClass]="shift.isActive
+                ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'"
             >
               {{ shift.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی' }}
-            </button>
-            <button
-              type="button"
-              (click)="requestDelete(shift)"
-              [disabled]="!!togglingId() || !!deletingId()"
-              class="text-xs font-medium text-rose-600 hover:underline disabled:opacity-50"
-            >
-              حذف
             </button>
           </div>
         </div>
