@@ -150,6 +150,7 @@ export class SidebarNavComponent implements OnInit {
     { label: 'حضور و غیاب', route: '/center-manager/attendance', icon: 'attendance' },
     { label: 'شیفت‌ها', route: '/center-manager/shifts', icon: 'shifts' },
     { label: 'درخواست‌های مرخصی', route: '/center-manager/leave-requests', icon: 'leave-requests' },
+    { label: 'درخواست‌های تغییر دستگاه', route: '/center-manager/device-replacement-requests', icon: 'device-replacement' },
     { label: 'دسته‌بندی‌های مرخصی', route: '/center-manager/leave-categories', icon: 'leave-categories' },
     { label: 'محل کار', route: '/center-manager/work-locations', icon: 'work-location' },
     { label: 'گزارش‌ها', route: '/center-manager/reports', icon: 'reports' },

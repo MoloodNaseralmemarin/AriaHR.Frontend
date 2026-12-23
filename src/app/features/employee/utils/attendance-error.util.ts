@@ -44,7 +44,8 @@ const CODE_MESSAGES: Readonly<Record<string, string>> = {
   // Trusted device
   DEVICE_REQUIRED: 'اطلاعات دستگاه ناقص است. صفحه را به‌روزرسانی کنید و دوباره تلاش کنید.',
   DEVICE_NOT_TRUSTED: 'این دستگاه تأیید نشده است. دستگاه باید توسط مدیر مرکز فعال شود.',
-  DEVICE_REVOKED: 'دسترسی این دستگاه لغو شده است. لطفاً دستگاه را دوباره ثبت کنید.',
+  DEVICE_REVOKED: 'دستگاه قبلی شما دیگر مجاز نیست و تغییر دستگاه نیازمند تأیید مدیر مرکز است.',
+  TRUSTED_DEVICE_REQUIRED: 'ثبت تردد فقط از دستگاه مورد اعتماد ثبت‌شده شما امکان‌پذیر است.',
   CHALLENGE_INVALID: 'چالش امنیتی منقضی یا استفاده شده است. لطفاً دوباره تلاش کنید.',
   SIGNATURE_INVALID: 'امضای دستگاه تأیید نشد. لطفاً یک بار دیگر تلاش کنید.',
 
@@ -77,6 +78,7 @@ const DEVICE_ERROR_CODES: ReadonlySet<string> = new Set([
   'DEVICE_REQUIRED',
   'DEVICE_NOT_TRUSTED',
   'DEVICE_REVOKED',
+  'TRUSTED_DEVICE_REQUIRED',
   'CHALLENGE_INVALID',
   'SIGNATURE_INVALID',
   'DEVICE_MISMATCH',

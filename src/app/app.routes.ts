@@ -32,6 +32,7 @@ import { SettingsComponent as CenterManagerSettingsComponent } from './features/
 import { LeaveRequestDetailsComponent as CenterManagerLeaveRequestDetailsComponent } from './features/center-manager/pages/leave-request-details/leave-request-details.component';
 import { CenterManagerLeaveRequestsListComponent } from './features/center-manager/pages/leave-requests-list/center-manager-leave-requests-list.component';
 import { CorrectionRequestsReviewComponent } from './features/center-manager/pages/correction-requests/correction-requests-review.component';
+import { DeviceReplacementRequestsPageComponent } from './features/center-manager/pages/device-replacement-requests/device-replacement-requests-page.component';
 
 // Employee Components
 import { EmployeeLayoutComponent } from './features/employee/layout/employee-layout.component';
@@ -102,6 +103,7 @@ export const routes: Routes = [
       { path: 'leave-requests', component: CenterManagerLeaveRequestsListComponent },
       { path: 'leave-requests/:id', component: CenterManagerLeaveRequestDetailsComponent },
       { path: 'correction-requests', component: CorrectionRequestsReviewComponent },
+      { path: 'device-replacement-requests', component: DeviceReplacementRequestsPageComponent },
       { path: 'reports', component: CenterManagerReportsComponent },
       { path: 'reports/employee-headcount', component: CenterManagerEmployeeHeadcountComponent },
       { path: 'reports/employee-directory', component: CenterManagerEmployeeDirectoryComponent },
