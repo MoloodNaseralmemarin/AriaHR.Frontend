@@ -30,22 +30,23 @@ describe('CenterManager BottomNavComponent (isolated)', () => {
     });
   });
 
-  it('should initialize with 4 primary items', () => {
-    expect(component.primaryItems().length).toBe(4);
+  it('should initialize with 5 primary items', () => {
+    expect(component.primaryItems().length).toBe(5);
     expect(component.primaryItems().map((i) => i.label)).toEqual([
       'داشبورد',
       'کارکنان',
       'حضور',
       'شیفت‌ها',
+      'محل کار',
     ]);
   });
 
-  it('should include leave requests, categories, workplace, reports, notifications and settings in drawerItems', () => {
+  it('should include leave requests, categories, reports, notifications and settings in drawerItems', () => {
     const items = component.drawerItems();
     const labels = items.map((i) => i.label);
     expect(labels).toContain('درخواست‌های مرخصی');
     expect(labels).toContain('دسته‌بندی‌های مرخصی');
-    expect(labels).toContain('محل کار و محدوده');
+    expect(labels).not.toContain('محل کار و محدوده');
     expect(labels).toContain('گزارش‌ها');
     expect(labels).toContain('اعلان‌ها');
     expect(labels).toContain('تنظیمات مرکز');

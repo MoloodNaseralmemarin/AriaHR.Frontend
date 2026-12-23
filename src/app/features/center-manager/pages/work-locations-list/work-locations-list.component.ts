@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { parseApiError } from '../../../../core/http/api-error.util';
@@ -41,7 +41,6 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 export class CenterManagerWorkLocationsListComponent implements OnInit {
   private readonly workLocationService = inject(WorkLocationService);
   private readonly notificationService = inject(NotificationService);
-  private readonly router = inject(Router);
 
   readonly workLocations = signal<WorkLocationResponseDto[]>([]);
   readonly isLoading = signal(true);
@@ -110,10 +109,6 @@ export class CenterManagerWorkLocationsListComponent implements OnInit {
   clearFilters(): void {
     this.searchTerm.set('');
     this.statusFilter.set('all');
-  }
-
-  navigateToCreate(): void {
-    this.router.navigate(['/center-manager/work-locations/create']);
   }
 
   qrLabel(item: WorkLocationResponseDto): string {
