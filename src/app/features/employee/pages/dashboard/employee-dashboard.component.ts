@@ -491,7 +491,9 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       !this.isLoadingAttendance() &&
       !this.attendanceError() &&
       !this.isAttendanceBlocked() &&
-      (this.deviceStatus() === null || this.deviceStatus()?.isAttendanceAllowed === true) &&
+      (this.deviceStatus() === null ||
+        (this.deviceStatus()?.approvalStatus ?? '').toLowerCase() === 'unknown' ||
+        this.deviceStatus()?.isAttendanceAllowed === true) &&
       !this.checkInSuccessVisible() &&
       this.viewState() !== 'submitting' &&
       this.viewState() !== 'gettingLocation' &&
