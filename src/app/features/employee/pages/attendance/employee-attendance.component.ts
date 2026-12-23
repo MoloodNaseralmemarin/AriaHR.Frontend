@@ -998,10 +998,14 @@ export class EmployeeAttendanceComponent implements OnInit {
     void flow
       .createAttendanceProof()
       .then((proof) => {
-        const request = proof ? { ...baseRequest, ...proof } : baseRequest;
+        if (!proof) {
+          this.handleFailure('DEVICE_REQUIRED', flow?.lastError?.() ?? null);
+          return;
+        }
+        const request = { ...baseRequest, ...proof };
         this.executeAttendanceRequest(request, position, challengeRetried);
       })
-      .catch(() => this.executeAttendanceRequest(baseRequest, position, challengeRetried));
+      .catch(() => this.handleFailure('DEVICE_REQUIRED', flow?.lastError?.() ?? null));
   }
 
   private executeAttendanceRequest(
@@ -1059,13 +1063,14 @@ export class EmployeeAttendanceComponent implements OnInit {
     position: GeolocationPosition,
     challengeRetried: boolean,
   ): boolean {
-    if (code !== 'CHALLENGE_INVALID' || !request.deviceId || challengeRetried) {
+    if (code !== 'CHALLENGE_INVALID' || !request.deviceIdentifier || challengeRetried) {
       return false;
     }
     const baseRequest: ScanAttendanceRequestDto = { ...request };
-    delete baseRequest.deviceId;
+    delete baseRequest.deviceIdentifier;
     delete baseRequest.challengeId;
     delete baseRequest.signature;
+    delete baseRequest.deviceId;
     this.sendAttendance(baseRequest, position, true);
     return true;
   }
@@ -1117,6 +1122,8 @@ export class EmployeeAttendanceComponent implements OnInit {
       case 'DEVICE_REQUIRED':
       case 'DEVICE_REVOKED':
       case 'TRUSTED_DEVICE_REQUIRED':
+      case 'DEVICE_SIGNATURE_INVALID':
+      case 'DEVICE_CHANGE_PENDING':
         this.currentIdempotencyKey = null;
         break;
       default:

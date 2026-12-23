@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 
 import { TrustedDeviceFlowService } from './trusted-device-flow.service';
 import { DeviceKeyService } from './device-key.service';
+import { TrustedDeviceService } from './trusted-device.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { StoredTrustedDevice } from '../models/trusted-device.models';
 
@@ -18,6 +19,10 @@ describe('TrustedDeviceFlowService (Isolated Unit Tests)', () => {
     deletePrivateKey: ReturnType<typeof vi.fn>;
     getPrivateKey: ReturnType<typeof vi.fn>;
     signChallenge: ReturnType<typeof vi.fn>;
+    hashIdentifier: ReturnType<typeof vi.fn>;
+  };
+  let mockTrustedDeviceService: {
+    issueChallenge: ReturnType<typeof vi.fn>;
   };
   const privateKey = { fake: 'private-key' } as unknown as CryptoKey;
 
@@ -39,6 +44,7 @@ describe('TrustedDeviceFlowService (Isolated Unit Tests)', () => {
     const injector = Injector.create({
       providers: [
         { provide: DeviceKeyService, useValue: mockKeyService },
+        { provide: TrustedDeviceService, useValue: mockTrustedDeviceService },
         {
           provide: AuthService,
           useValue: {
@@ -84,28 +90,38 @@ describe('TrustedDeviceFlowService (Isolated Unit Tests)', () => {
       deletePrivateKey: vi.fn().mockResolvedValue(undefined),
       getPrivateKey: vi.fn().mockResolvedValue(privateKey),
       signChallenge: vi.fn().mockResolvedValue('signature-base64'),
+      hashIdentifier: vi.fn().mockResolvedValue('hash'),
+    };
+    mockTrustedDeviceService = {
+      issueChallenge: vi.fn().mockReturnValue(of({ challengeId: 'challenge-1', nonce: 'nonce' })),
     };
   });
 
-  it('creates a proof containing only the persistent deviceId (no challenge or signature)', async () => {
+  it('creates a proof containing device identifier, challenge and signature', async () => {
     storage.set(STORAGE_KEY, JSON.stringify(storedDevice()));
     const service = createService();
 
     const proof = await service.createAttendanceProof();
 
-    expect(mockKeyService.signChallenge).not.toHaveBeenCalled();
-    expect(proof).toEqual({ deviceId: 'dev-1' });
+    expect(mockTrustedDeviceService.issueChallenge).toHaveBeenCalled();
+    expect(mockKeyService.signChallenge).toHaveBeenCalled();
+    expect(proof).toEqual({
+      deviceIdentifier: 'dev-1',
+      challengeId: 'challenge-1',
+      signature: 'signature-base64',
+    });
   });
 
-  it('returns the same deviceId for every proof without re-challenging', async () => {
+  it('returns proof for each call with a fresh challenge', async () => {
     storage.set(STORAGE_KEY, JSON.stringify(storedDevice()));
     const service = createService();
 
     const first = await service.createAttendanceProof();
     const second = await service.createAttendanceProof();
 
-    expect(first?.deviceId).toBe('dev-1');
-    expect(second?.deviceId).toBe('dev-1');
+    expect(first?.deviceIdentifier).toBe('dev-1');
+    expect(second?.deviceIdentifier).toBe('dev-1');
+    expect(mockTrustedDeviceService.issueChallenge).toHaveBeenCalledTimes(2);
   });
 
   it('auto-registers a device on first proof when none is stored', async () => {
@@ -115,7 +131,7 @@ describe('TrustedDeviceFlowService (Isolated Unit Tests)', () => {
 
     expect(mockKeyService.generateAndStore).toHaveBeenCalled();
     expect(mockKeyService.savePrivateKey).toHaveBeenCalled();
-    expect(proof?.deviceId).toBe('thumb-1');
+    expect(proof?.deviceIdentifier).toBe('thumb-1');
   });
 
   it('returns null when the device is revoked', async () => {

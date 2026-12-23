@@ -1,11 +1,14 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { resolveApiErrorMessage } from '../../../core/http/api-error.util';
 import { DeviceKeyService } from './device-key.service';
+import { TrustedDeviceService } from './trusted-device.service';
 import { getAttendanceErrorCode } from '../utils/attendance-error.util';
 import {
   AttendanceDeviceFields,
+  IssueDeviceChallengeByIdentifierRequestDto,
   StoredTrustedDevice,
   TrustedDeviceStatus,
 } from '../models/trusted-device.models';
@@ -20,7 +23,8 @@ const STORAGE_PREFIX = 'aria_hr_trusted_device_';
  */
 @Injectable({ providedIn: 'root' })
 export class TrustedDeviceFlowService {
-  private readonly keyService = inject(DeviceKeyService);
+  readonly keyService = inject(DeviceKeyService);
+  private readonly trustedDeviceService = inject(TrustedDeviceService);
   private readonly authService = inject(AuthService);
 
   readonly device = signal<StoredTrustedDevice | null>(null);
@@ -100,11 +104,34 @@ export class TrustedDeviceFlowService {
         return null;
       }
 
+      const request: IssueDeviceChallengeByIdentifierRequestDto = {
+        deviceIdentifier: current.deviceId,
+        publicKey: current.publicKeyPem,
+        keyAlgorithm: current.keyAlgorithm,
+        platform: current.platform,
+        deviceName: current.deviceName,
+        ttlSeconds: 60,
+      };
+
+      const challenge = await firstValueFrom(this.trustedDeviceService.issueChallenge(request));
+      if (!challenge?.challengeId) {
+        return null;
+      }
+
+      const signature = await this.keyService.signChallenge(
+        privateKey,
+        current.keyAlgorithm,
+        challenge.challengeId,
+      );
+
       return {
-        deviceId: current.deviceId,
+        deviceIdentifier: current.deviceId,
+        challengeId: challenge.challengeId,
+        signature,
       };
     } catch (error) {
       this.applyErrorStatus(error);
+      this.lastError.set(resolveApiErrorMessage(error, 'ثبت دستگاه انجام نشد. دوباره تلاش کنید.'));
       return null;
     }
   }

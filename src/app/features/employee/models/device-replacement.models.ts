@@ -27,6 +27,12 @@ export interface SubmitDeviceReplacementRequestDto {
   employeeId?: string;
   organizationId?: string;
   newDeviceId: string;
+  newDevicePublicKey?: string;
+  newDeviceKeyAlgorithm?: string;
+  newDevicePublicKeyThumbprint?: string;
+  newDeviceIdentifierHash?: string;
+  newDevicePlatform?: string;
+  newDeviceName?: string;
   replacementReason: string;
 }
 

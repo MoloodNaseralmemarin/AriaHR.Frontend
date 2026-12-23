@@ -192,27 +192,40 @@ export class EmployeeDeviceManagementComponent implements OnInit {
     });
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     if (this.submitting() || !this.reason || this.hasPending()) return;
     if (this.reason === 'سایر موارد' && !this.explanation.trim()) {
       this.errorMessage.set('برای «سایر موارد» توضیح تکمیلی الزامی است.');
       return;
-    }
-    if (!this.flow.hasActiveDevice() && this.deviceId() === 'ثبت نشده') {
-      void this.flow.ensureDevice();
     }
     this.submitting.set(true);
     this.errorMessage.set(null);
     const replacementReason = this.explanation.trim()
       ? `${this.reason} - ${this.explanation.trim()}`
       : this.reason;
-    const newDeviceId = this.deviceId() === 'ثبت نشده' ? '' : this.deviceId();
-    if (!newDeviceId) {
+
+    let current = this.flow.device();
+    if (!current) {
+      current = await this.flow.ensureDevice();
+    }
+    if (!current) {
       this.submitting.set(false);
-      this.errorMessage.set('شناسه دستگاه جدید یافت نشد. صفحه را به‌روزرسانی کنید.');
+      this.errorMessage.set('دستگاه جدید قابل ثبت نیست. صفحه را به‌روزرسانی کنید.');
       return;
     }
-    const payload = { newDeviceId, replacementReason };
+
+    const newDeviceId = current.deviceId;
+    const identifierHash = await this.flow.keyService.hashIdentifier(newDeviceId);
+    const payload = {
+      newDeviceId,
+      replacementReason,
+      newDevicePublicKey: current.publicKeyPem,
+      newDeviceKeyAlgorithm: current.keyAlgorithm,
+      newDevicePublicKeyThumbprint: current.publicKeyThumbprint,
+      newDeviceIdentifierHash: identifierHash,
+      newDevicePlatform: current.platform,
+      newDeviceName: current.deviceName,
+    };
     this.replacementService.submit(payload).subscribe({
       next: (r) => {
         this.requests.set([r, ...this.requests()]);
