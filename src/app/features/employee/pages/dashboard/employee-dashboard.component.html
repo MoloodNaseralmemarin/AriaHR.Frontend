@@ -217,6 +217,48 @@
             </div>
           }
 
+          <!-- Device approval status -->
+          <div class="rounded-2xl bg-slate-50/80 px-3.5 py-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-medium text-slate-400">وضعیت دستگاه</span>
+              @if (!isLoadingDeviceStatus()) {
+                <app-status-badge [label]="deviceStatusLabel()" [tone]="deviceStatusTone()"></app-status-badge>
+              }
+            </div>
+            @if (isLoadingDeviceStatus()) {
+              <p class="mt-1 text-[11px] text-slate-400">در حال دریافت وضعیت دستگاه...</p>
+            } @else if (deviceStatusError()) {
+              <p class="mt-1 text-[11px] font-medium text-rose-700">
+                دریافت وضعیت دستگاه ناموفق بود.
+                <button type="button" (click)="loadDeviceStatus()" class="font-bold underline">تلاش مجدد</button>
+              </p>
+            } @else {
+              @if (deviceStatus()?.deviceName) {
+                <p class="mt-1 truncate text-sm font-bold text-slate-800">
+                  {{ deviceStatus()?.deviceName }}
+                  @if (deviceStatus()?.deviceType) {
+                    <span class="text-[11px] font-normal text-slate-500">({{ deviceStatus()?.deviceType }})</span>
+                  }
+                </p>
+              }
+              @if (deviceStatus()?.statusMessage) {
+                <p class="mt-1 text-[11px] text-slate-500">{{ deviceStatus()?.statusMessage }}</p>
+              }
+              @if (deviceStatus()?.approvalStatus === 'Rejected' && deviceStatus()?.rejectionReason) {
+                <p class="mt-1 text-[11px] font-medium text-rose-700">دلیل رد: {{ deviceStatus()?.rejectionReason }}</p>
+              }
+              @if (deviceStatus()?.approvalStatus === 'Pending') {
+                <p class="mt-1 text-[11px] text-amber-700">دستگاه جدید در انتظار تأیید مدیر مرکز است و تا تأیید، ثبت تردد ممکن نیست.</p>
+              }
+              @if (deviceStatus()?.approvalStatus === 'Revoked') {
+                <p class="mt-1 text-[11px] text-rose-700">دستگاه غیرفعال یا جایگزین شده است. برای ثبت تردد با مدیر مرکز تماس بگیرید.</p>
+              }
+              @if (deviceStatus()?.approvalStatus === 'Unknown') {
+                <p class="mt-1 text-[11px] text-slate-500">وضعیت دستگاه نامشخص است. از تأیید دستگاه اطمینان حاصل کنید.</p>
+              }
+            }
+          </div>
+
           <!-- Workplace and attendance method -->
           <div class="rounded-2xl bg-slate-50/80 px-3.5 py-3">
             @if (workLocationState() === 'loading') {

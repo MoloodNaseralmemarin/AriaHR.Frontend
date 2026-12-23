@@ -76,9 +76,10 @@ export function formatAttendanceTime(value: string | null | undefined): string {
 export function formatWorkDuration(
   checkIn: string | null | undefined,
   checkOut: string | null | undefined,
-  persistedMinutes?: number | null
+  persistedMinutes?: number | null,
+  persistedSeconds?: number | null
 ): string {
-  const totalMinutes = resolveDurationMinutes(checkIn, checkOut, persistedMinutes);
+  const totalMinutes = resolveDurationMinutes(checkIn, checkOut, persistedMinutes, persistedSeconds);
   if (totalMinutes === null) {
     return '—';
   }
@@ -107,8 +108,17 @@ export function formatWorkDuration(
 export function resolveDurationMinutes(
   checkIn: string | null | undefined,
   checkOut: string | null | undefined,
-  persistedMinutes?: number | null
+  persistedMinutes?: number | null,
+  persistedSeconds?: number | null
 ): number | null {
+  if (
+    typeof persistedSeconds === 'number' &&
+    Number.isFinite(persistedSeconds) &&
+    persistedSeconds >= 0
+  ) {
+    return Math.floor(persistedSeconds / 60);
+  }
+
   if (
     typeof persistedMinutes === 'number' &&
     Number.isFinite(persistedMinutes) &&
