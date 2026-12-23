@@ -63,7 +63,7 @@ describe('EditShiftComponent (Isolated Unit Tests)', () => {
 
     comp.ngOnInit();
 
-    expect(mockShiftService.getShiftById).toHaveBeenCalledWith('shift-100');
+    expect(mockShiftService.getShiftById).toHaveBeenCalledWith('shift-100', expect.anything());
     expect(comp.isLoading()).toBe(false);
     expect(comp.form.controls.name.value).toBe('شیفت صبح');
     expect(comp.form.controls.startTime.value).toBe('08:00');
@@ -94,12 +94,16 @@ describe('EditShiftComponent (Isolated Unit Tests)', () => {
 
     comp.onSubmit();
 
-    expect(mockShiftService.updateShift).toHaveBeenCalledWith('shift-100', {
-      name: 'شیفت صبح تغییر یافته',
-      startTime: '07:30',
-      endTime: '15:30',
-      isActive: true,
-    });
+    expect(mockShiftService.updateShift).toHaveBeenCalledWith(
+      'shift-100',
+      {
+        name: 'شیفت صبح تغییر یافته',
+        startTime: '07:30',
+        endTime: '15:30',
+        isActive: true,
+      },
+      expect.anything()
+    );
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/center-manager/shifts']);
   });
 
@@ -114,5 +118,41 @@ describe('EditShiftComponent (Isolated Unit Tests)', () => {
 
     expect(comp.errorMessage()).toBe('خطای بروزرسانی');
     expect(mockRouter.navigate).not.toHaveBeenCalled();
+  });
+
+  it('onSubmit() should keep the entered values and show a reload option on 409 conflict', () => {
+    mockShiftService.getShiftById.mockReturnValue(of(dummyShift));
+    mockShiftService.updateShift.mockReturnValue(
+      throwError(() => ({
+        status: 409,
+        error: {
+          detail: 'این شیفت هم‌زمان توسط کاربر دیگری تغییر کرده است. لطفاً اطلاعات را دوباره بارگذاری و مجدداً تلاش کنید.',
+        },
+      }))
+    );
+
+    const comp = createComponent('shift-100');
+    comp.ngOnInit();
+    comp.form.controls.name.setValue('شیفت اصلاح‌شده');
+
+    comp.onSubmit();
+
+    expect(comp.conflictMessage()).toContain('هم‌زمان');
+    expect(comp.errorMessage()).toBeNull();
+    expect(comp.form.controls.name.value).toBe('شیفت اصلاح‌شده');
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+  });
+
+  it('onSubmit() should reject equal start and end times without an API call', () => {
+    mockShiftService.getShiftById.mockReturnValue(of(dummyShift));
+    const comp = createComponent('shift-100');
+    comp.ngOnInit();
+    comp.form.controls.startTime.setValue('08:00');
+    comp.form.controls.endTime.setValue('08:00');
+
+    comp.onSubmit();
+
+    expect(mockShiftService.updateShift).not.toHaveBeenCalled();
+    expect(comp.timeRangeInvalid()).toBe(true);
   });
 });

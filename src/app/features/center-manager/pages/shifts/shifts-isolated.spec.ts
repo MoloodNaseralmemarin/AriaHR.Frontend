@@ -2,7 +2,6 @@ import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { of, throwError } from 'rxjs';
-import { Router } from '@angular/router';
 
 import { ShiftsComponent } from './shifts.component';
 import { ShiftService } from '../../services/shift.service';
@@ -17,10 +16,6 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
     updateShift: vi.fn(),
   };
 
-  const mockRouter = {
-    navigate: vi.fn(),
-  };
-
   const dummyShifts: ShiftDto[] = [
     {
       id: 'shift-1',
@@ -29,6 +24,7 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
       endTime: '16:00',
       isActive: true,
       organizationId: 'org-100',
+      durationMinutes: 480,
     },
     {
       id: 'shift-2',
@@ -37,15 +33,14 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
       endTime: '06:00',
       isActive: false,
       organizationId: 'org-100',
+      durationMinutes: 480,
+      deactivationReason: 'این شیفت جایگزین شده است.',
     },
   ];
 
   function createComponent(): ShiftsComponent {
     const injector = Injector.create({
-      providers: [
-        { provide: ShiftService, useValue: mockShiftService },
-        { provide: Router, useValue: mockRouter },
-      ],
+      providers: [{ provide: ShiftService, useValue: mockShiftService }],
     });
 
     return runInInjectionContext(injector, () => new ShiftsComponent());
@@ -76,6 +71,21 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
     expect(comp.errorMessage()).toBe('Failed to load');
   });
 
+  it('filteredShifts() should filter by status and search term', () => {
+    const comp = createComponent();
+    comp.shifts.set(dummyShifts);
+
+    comp.setFilter('active');
+    expect(comp.filteredShifts().map((s) => s.id)).toEqual(['shift-1']);
+
+    comp.setFilter('inactive');
+    expect(comp.filteredShifts().map((s) => s.id)).toEqual(['shift-2']);
+
+    comp.setFilter('all');
+    comp.onSearchInput('شب');
+    expect(comp.filteredShifts().map((s) => s.id)).toEqual(['shift-2']);
+  });
+
   it('requestStatusChange() should open the dialog without calling the API', () => {
     const comp = createComponent();
     comp.shifts.set(dummyShifts);
@@ -94,9 +104,25 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
 
     comp.confirmStatusChange('test reason');
 
-    expect(mockShiftService.deactivateShift).toHaveBeenCalledWith('shift-1', 'test reason');
+    expect(mockShiftService.deactivateShift).toHaveBeenCalledWith(
+      'shift-1',
+      'test reason',
+      expect.anything()
+    );
     expect(comp.shifts().find((s) => s.id === 'shift-1')?.isActive).toBe(false);
     expect(comp.pendingStatus()).toBeNull();
+  });
+
+  it('confirmStatusChange() should reject a too-short deactivation reason without an API call', () => {
+    const comp = createComponent();
+    comp.shifts.set(dummyShifts);
+    comp.requestStatusChange(dummyShifts[0]);
+
+    comp.confirmStatusChange('ab');
+
+    expect(mockShiftService.deactivateShift).not.toHaveBeenCalled();
+    expect(comp.shifts().find((s) => s.id === 'shift-1')?.isActive).toBe(true);
+    expect(comp.actionError()).toContain('حداقل ۳ کاراکتر');
   });
 
   it('confirmStatusChange() should activate an inactive shift', () => {
@@ -107,7 +133,7 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
 
     comp.confirmStatusChange();
 
-    expect(mockShiftService.activateShift).toHaveBeenCalledWith('shift-2');
+    expect(mockShiftService.activateShift).toHaveBeenCalledWith('shift-2', expect.anything());
     expect(comp.shifts().find((s) => s.id === 'shift-2')?.isActive).toBe(true);
     expect(comp.pendingStatus()).toBeNull();
   });
@@ -141,7 +167,7 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
 
     comp.confirmDelete();
 
-    expect(mockShiftService.deleteShift).toHaveBeenCalledWith('shift-1');
+    expect(mockShiftService.deleteShift).toHaveBeenCalledWith('shift-1', expect.anything());
     expect(comp.shifts().map((s) => s.id)).toEqual(['shift-2']);
     expect(comp.pendingDelete()).toBeNull();
     expect(comp.toastMessage()).toBe('شیفت با موفقیت حذف شد.');
@@ -160,6 +186,25 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
     expect(comp.shifts().map((s) => s.id)).toEqual(['shift-1', 'shift-2']);
     expect(comp.pendingDelete()).toBeNull();
     expect(comp.actionError()).toBe('Delete failed');
+    expect(comp.toastMessage()).toBeNull();
+  });
+
+  it('confirmDelete() should explain a 409 conflict when the shift is assigned to employees', () => {
+    mockShiftService.deleteShift.mockReturnValue(
+      throwError(() => ({
+        status: 409,
+        error: { detail: 'این شیفت دارای تخصیص کارمند است و قابل حذف نیست.' },
+      }))
+    );
+    const comp = createComponent();
+    comp.shifts.set(dummyShifts);
+    comp.requestDelete(dummyShifts[0]);
+
+    comp.confirmDelete();
+
+    expect(comp.actionError()).toBe('این شیفت دارای تخصیص کارمند است و قابل حذف نیست.');
+    expect(comp.toastMessage()).toBeNull();
+    expect(comp.shifts().length).toBe(2);
   });
 
   it('cancelDelete() should close the dialog without deleting', () => {
@@ -173,11 +218,12 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
     expect(mockShiftService.deleteShift).not.toHaveBeenCalled();
   });
 
-  it('onAddShift() should navigate to /center-manager/shifts/create', () => {
+  it('display helpers should normalize times and format duration and overnight status', () => {
     const comp = createComponent();
 
-    comp.onAddShift();
-
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/center-manager/shifts/create']);
+    expect(comp.displayTime('08:00:00')).toBe('08:00');
+    expect(comp.isOvernight(dummyShifts[1])).toBe(true);
+    expect(comp.isOvernight(dummyShifts[0])).toBe(false);
+    expect(comp.durationLabel(dummyShifts[0])).toBe('8 ساعت');
   });
 });

@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { HttpContext } from '@angular/common/http';
 import { forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -11,6 +12,7 @@ import { SummaryCardComponent } from '../../../../shared/components/summary-card
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { toApiDate } from '../../../../shared/utils/attendance-status.util';
+import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
 
 import { CenterManagerDashboardService } from '../../services/center-manager-dashboard.service';
 import { ShiftService } from '../../services/shift.service';
@@ -200,8 +202,10 @@ export class DashboardComponent implements OnInit {
     this.shiftsLoading.set(true);
     this.shiftsError.set(null);
 
+    // This card renders its own error and retry, so suppress the global toast.
+    const silentContext = new HttpContext().set(SILENT_API_ERROR, true);
     this.shiftService
-      .getShifts()
+      .getShifts(silentContext)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {

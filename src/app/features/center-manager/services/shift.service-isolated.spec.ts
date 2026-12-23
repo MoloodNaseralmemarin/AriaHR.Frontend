@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { of } from 'rxjs';
 
 import { ShiftService } from './shift.service';
@@ -16,6 +16,7 @@ describe('ShiftService (Isolated Unit Tests)', () => {
     post: vi.fn(),
     put: vi.fn(),
     patch: vi.fn(),
+    delete: vi.fn(),
   };
 
   const baseUrl = `${environment.apiUrl}/api/scheduling/shifts`;
@@ -41,9 +42,7 @@ describe('ShiftService (Isolated Unit Tests)', () => {
 
   function createService(): ShiftService {
     const injector = Injector.create({
-      providers: [
-        { provide: HttpClient, useValue: mockHttpClient },
-      ],
+      providers: [{ provide: HttpClient, useValue: mockHttpClient }],
     });
 
     return runInInjectionContext(injector, () => new ShiftService());
@@ -127,15 +126,38 @@ describe('ShiftService (Isolated Unit Tests)', () => {
     expect(mockHttpClient.patch).toHaveBeenCalledWith(`${baseUrl}/shift-2/activate`, null);
   });
 
-  it('deactivateShift() should PATCH /api/scheduling/shifts/{id}/deactivate with null body', () => {
+  it('deactivateShift() should PATCH /api/scheduling/shifts/{id}/deactivate with a reason body', () => {
     const deactivatedShift: ShiftDto = { ...dummyShifts[0], isActive: false };
     mockHttpClient.patch.mockReturnValue(of(deactivatedShift));
     const service = createService();
 
-    service.deactivateShift('shift-1').subscribe((res) => {
+    service.deactivateShift('shift-1', 'این شیفت جایگزین شده است.').subscribe((res) => {
       expect(res).toEqual(deactivatedShift);
     });
 
-    expect(mockHttpClient.patch).toHaveBeenCalledWith(`${baseUrl}/shift-1/deactivate`, null);
+    expect(mockHttpClient.patch).toHaveBeenCalledWith(`${baseUrl}/shift-1/deactivate`, {
+      reason: 'این شیفت جایگزین شده است.',
+    });
+  });
+
+  it('deleteShift() should DELETE /api/scheduling/shifts/{id}', () => {
+    mockHttpClient.delete.mockReturnValue(of(undefined));
+    const service = createService();
+
+    service.deleteShift('shift-1').subscribe((res) => {
+      expect(res).toBeUndefined();
+    });
+
+    expect(mockHttpClient.delete).toHaveBeenCalledWith(`${baseUrl}/shift-1`);
+  });
+
+  it('passes HttpContext when a caller opts out of global error toasts', () => {
+    const context = new HttpContext();
+    mockHttpClient.get.mockReturnValue(of(dummyShifts));
+    const service = createService();
+
+    service.getShifts(context).subscribe();
+
+    expect(mockHttpClient.get).toHaveBeenCalledWith(baseUrl, { context });
   });
 });

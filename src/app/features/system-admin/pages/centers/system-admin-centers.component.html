@@ -23,9 +23,9 @@
         routerLink="/system-admin/centers/create"
         class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:w-auto"
       >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      ثبت مرکز جدید
-    </a>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        ثبت مرکز جدید
+      </a>
     </div>
   </app-page-header>
 
@@ -34,57 +34,58 @@
       <input
         type="text"
         placeholder="جستجوی نام مرکز، کد، مدیر یا شماره تماس..."
+        aria-label="جستجوی مراکز"
         class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-10 pl-4 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
         [ngModel]="query()"
-        (ngModelChange)="query.set($event)"
+        (ngModelChange)="onQueryChange($event)"
       />
-      <span class="absolute top-3 right-3 text-slate-400">
+      <span class="absolute top-3 right-3 text-slate-400" aria-hidden="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       </span>
     </div>
 
     <div class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1">
-      <button type="button" (click)="filter.set('all')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'all' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">همه</button>
-      <button type="button" (click)="filter.set('active')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'active' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">فعال</button>
-      <button type="button" (click)="filter.set('inactive')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'inactive' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">غیرفعال</button>
+      <button type="button" (click)="setFilter('all')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'all' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">همه</button>
+      <button type="button" (click)="setFilter('active')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'active' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">فعال</button>
+      <button type="button" (click)="setFilter('inactive')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'inactive' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">غیرفعال</button>
     </div>
   </div>
 
   @if (loading()) {
     <app-skeleton-loader variant="row" [count]="5"></app-skeleton-loader>
   } @else if (error()) {
-    <div class="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 text-center text-rose-700 space-y-3">
-      <p class="text-sm font-medium">{{ error() }}</p>
-      <button
-        type="button"
-        (click)="loadOrganizations()"
-        class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-rose-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-rose-700 transition"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6"/><path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8M22 12.5a10 10 0 0 1-18.8 4.3L2.5 16"/></svg>
-        تلاش مجدد
-      </button>
-    </div>
+    <app-empty-state
+      title="دریافت اطلاعات مراکز با مشکل مواجه شد"
+      [description]="error()!"
+      actionLabel="تلاش مجدد"
+      [isError]="true"
+      (action)="loadOrganizations()"
+    ></app-empty-state>
   } @else if (filteredOrganizations().length === 0) {
-    <app-empty-state title="مرکزی با این مشخصات یافت نشد." description="عبارت دیگری را جستجو کرده یا فیلتر را تغییر دهید."></app-empty-state>
+    <app-empty-state
+      title="مرکزی با این مشخصات یافت نشد."
+      description="عبارت دیگری را جستجو کرده یا فیلتر را تغییر دهید."
+    ></app-empty-state>
   } @else {
     <!-- Desktop Table View -->
     <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs xl:block">
       <div class="overflow-x-auto">
         <table class="w-full text-right text-sm text-slate-700">
+          <caption class="sr-only">لیست مراکز</caption>
           <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
             <tr>
-              <th scope="col" class="px-5 py-3.5 whitespace-nowrap">کد مرکز</th>
-              <th scope="col" class="px-5 py-3.5 whitespace-nowrap">نام مرکز</th>
-              <th scope="col" class="px-5 py-3.5 whitespace-nowrap">نوع مرکز</th>
-              <th scope="col" class="px-5 py-3.5 whitespace-nowrap">مدیر مرکز</th>
-              <th scope="col" class="px-5 py-3.5 whitespace-nowrap">موبایل مدیر</th>
-              <th scope="col" class="px-5 py-3.5 whitespace-nowrap">شماره تماس</th>
-              <th scope="col" class="px-5 py-3.5 whitespace-nowrap">وضعیت</th>
-              <th scope="col" class="px-5 py-3.5 whitespace-nowrap text-left"><span class="sr-only">اقدامات</span></th>
+              <th scope="col" class="whitespace-nowrap px-5 py-3.5">کد مرکز</th>
+              <th scope="col" class="whitespace-nowrap px-5 py-3.5">نام مرکز</th>
+              <th scope="col" class="whitespace-nowrap px-5 py-3.5">نوع مرکز</th>
+              <th scope="col" class="whitespace-nowrap px-5 py-3.5">مدیر مرکز</th>
+              <th scope="col" class="whitespace-nowrap px-5 py-3.5">موبایل مدیر</th>
+              <th scope="col" class="whitespace-nowrap px-5 py-3.5">شماره تماس</th>
+              <th scope="col" class="whitespace-nowrap px-5 py-3.5">وضعیت</th>
+              <th scope="col" class="whitespace-nowrap px-5 py-3.5 text-left"><span class="sr-only">اقدامات</span></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            @for (center of filteredOrganizations(); track center.id) {
+            @for (center of paginatedOrganizations(); track center.id) {
               <tr
                 [appRowLink]="['/system-admin/centers', center.id]"
                 [rowLinkLabel]="rowLinkLabel(center)"
@@ -153,7 +154,7 @@
 
     <!-- Mobile Card Grid View -->
     <div class="grid grid-cols-1 gap-3 xl:hidden">
-      @for (center of filteredOrganizations(); track center.id) {
+      @for (center of paginatedOrganizations(); track center.id) {
         <div
           class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300"
         >
@@ -228,5 +229,32 @@
         </div>
       }
     </div>
+
+    <!-- Pagination (client-side over the loaded centers) -->
+    @if (totalPages() > 1) {
+      <div class="flex items-center justify-center gap-2">
+        <button
+          type="button"
+          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+          [disabled]="currentPage() <= 1"
+          aria-label="صفحه قبلی"
+          (click)="goToPage(currentPage() - 1)"
+        >
+          قبلی
+        </button>
+        <span class="text-xs text-slate-500">
+          صفحه {{ currentPage() | persianDigits }} از {{ totalPages() | persianDigits }}
+        </span>
+        <button
+          type="button"
+          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+          [disabled]="currentPage() >= totalPages()"
+          aria-label="صفحه بعدی"
+          (click)="goToPage(currentPage() + 1)"
+        >
+          بعدی
+        </button>
+      </div>
+    }
   }
 </div>

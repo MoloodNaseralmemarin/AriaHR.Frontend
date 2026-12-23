@@ -1,5 +1,6 @@
 import { BadgeTone } from '../../../shared/components/status-badge/status-badge.component';
 import { ShiftDto } from '../models/shift.dto';
+import { normalizeTimeString } from './shift-form.util';
 
 /**
  * Status of a shift definition for the current day.
@@ -100,8 +101,8 @@ export function buildTodayShifts(
     return {
       id: shift.id,
       name: shift.name,
-      startTime: shift.startTime,
-      endTime: shift.endTime,
+      startTime: normalizeTimeString(shift.startTime),
+      endTime: normalizeTimeString(shift.endTime),
       status,
       startsAt,
       endsAt,

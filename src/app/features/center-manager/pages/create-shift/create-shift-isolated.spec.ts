@@ -74,13 +74,16 @@ describe('CreateShiftComponent (Isolated Unit Tests)', () => {
 
     comp.onSubmit();
 
-    expect(mockShiftService.createShift).toHaveBeenCalledWith({
-      name: 'شیفت صبح',
-      startTime: '08:00',
-      endTime: '16:00',
-      isActive: true,
-      organizationId: 'org-123',
-    });
+    expect(mockShiftService.createShift).toHaveBeenCalledWith(
+      {
+        name: 'شیفت صبح',
+        startTime: '08:00',
+        endTime: '16:00',
+        isActive: true,
+        organizationId: 'org-123',
+      },
+      expect.anything()
+    );
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/center-manager/shifts']);
   });
 
@@ -97,5 +100,39 @@ describe('CreateShiftComponent (Isolated Unit Tests)', () => {
     comp.onSubmit();
 
     expect(comp.errorMessage()).toBe('خطای سرور');
+  });
+
+  it('onSubmit should reject whitespace-only names and names over 200 characters', () => {
+    const comp = createComponent();
+    comp.form.controls.startTime.setValue('08:00');
+    comp.form.controls.endTime.setValue('16:00');
+
+    comp.form.controls.name.setValue('   ');
+    comp.onSubmit();
+    expect(mockShiftService.createShift).not.toHaveBeenCalled();
+    expect(comp.form.controls.name.invalid).toBe(true);
+
+    comp.form.controls.name.setValue('ا'.repeat(201));
+    comp.onSubmit();
+    expect(mockShiftService.createShift).not.toHaveBeenCalled();
+    expect(comp.form.controls.name.errors?.['maxlength']).toBeTruthy();
+  });
+
+  it('onSubmit should attach a duplicate-name backend message to the name field', () => {
+    mockShiftService.createShift.mockReturnValue(
+      throwError(() => ({
+        status: 400,
+        error: { detail: 'شیفتی با این نام در این سازمان قبلاً ثبت شده است.' },
+      }))
+    );
+    const comp = createComponent();
+    comp.form.controls.name.setValue('شیفت صبح');
+    comp.form.controls.startTime.setValue('08:00');
+    comp.form.controls.endTime.setValue('16:00');
+
+    comp.onSubmit();
+
+    expect(comp.errorMessage()).toBeNull();
+    expect(comp.nameErrorMessage()).toBe('شیفتی با این نام در این سازمان قبلاً ثبت شده است.');
   });
 });

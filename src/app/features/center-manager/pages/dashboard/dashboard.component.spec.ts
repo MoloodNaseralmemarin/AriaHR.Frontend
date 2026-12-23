@@ -98,6 +98,7 @@ describe('Center Manager DashboardComponent', () => {
     };
 
     mockAttendanceService = {
+      getPendingCorrectionRequests: vi.fn().mockReturnValue(of([])),
       getOrganizationAttendance: vi.fn().mockReturnValue(
         of([
           {

@@ -18,6 +18,11 @@ import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { RowLinkDirective } from '../../../../shared/directives/row-link.directive';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import { toAsciiDigits } from '../../../../shared/utils/time.util';
+
+type CenterFilter = 'all' | 'active' | 'inactive';
+
+const PAGE_SIZE = 10;
 
 @Component({
   selector: 'app-system-admin-centers',
@@ -32,7 +37,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
     StatusBadgeComponent,
     DeleteConfirmationComponent,
     RowLinkDirective,
-    PersianDigitsPipe
+    PersianDigitsPipe,
   ],
   templateUrl: './system-admin-centers.component.html',
   styleUrl: './system-admin-centers.component.css',
@@ -43,7 +48,9 @@ export class SystemAdminCentersComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
 
   readonly query = signal('');
-  readonly filter = signal<'all' | 'active' | 'inactive'>('all');
+  readonly filter = signal<CenterFilter>('all');
+  readonly page = signal(1);
+  readonly pageSize = PAGE_SIZE;
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
@@ -55,14 +62,15 @@ export class SystemAdminCentersComponent implements OnInit {
   readonly updatingId = signal<string | null>(null);
 
   readonly filteredOrganizations = computed(() => {
-    const text = this.query().trim().toLowerCase();
+    const text = toAsciiDigits(this.query().trim()).toLowerCase();
     const currentFilter = this.filter();
 
     return this.organizations().filter((org) => {
       const managerName = this.getManagerFullName(org);
       const phone = org.centerPhone ?? '';
-      const searchHaystack =
-        `${org.name ?? ''} ${org.code ?? ''} ${managerName} ${phone} ${org.managerMobile ?? ''}`.toLowerCase();
+      const searchHaystack = toAsciiDigits(
+        `${org.name ?? ''} ${org.code ?? ''} ${managerName} ${phone} ${org.managerMobile ?? ''}`
+      ).toLowerCase();
 
       const matchesText = !text || searchHaystack.includes(text);
       const matchesFilter =
@@ -72,6 +80,19 @@ export class SystemAdminCentersComponent implements OnInit {
 
       return matchesText && matchesFilter;
     });
+  });
+
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredOrganizations().length / this.pageSize))
+  );
+
+  readonly currentPage = computed(() =>
+    Math.min(Math.max(1, this.page()), this.totalPages())
+  );
+
+  readonly paginatedOrganizations = computed(() => {
+    const start = (this.currentPage() - 1) * this.pageSize;
+    return this.filteredOrganizations().slice(start, start + this.pageSize);
   });
 
   ngOnInit(): void {
@@ -89,12 +110,30 @@ export class SystemAdminCentersComponent implements OnInit {
       .getOrganizations(silentContext)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: (data) => this.organizations.set(data ?? []),
+        next: (data) => {
+          this.organizations.set(data ?? []);
+          this.page.set(1);
+        },
         error: (error) => {
           this.organizations.set([]);
           this.error.set(parseApiError(error).message);
         },
       });
+  }
+
+  onQueryChange(value: string): void {
+    this.query.set(value);
+    this.page.set(1);
+  }
+
+  setFilter(filter: CenterFilter): void {
+    this.filter.set(filter);
+    this.page.set(1);
+  }
+
+  goToPage(page: number): void {
+    if (page < 1 || page > this.totalPages()) return;
+    this.page.set(page);
   }
 
   getTypeLabel(org: OrganizationListItemDto): string {

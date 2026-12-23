@@ -130,9 +130,9 @@
                     ></app-status-badge>
                   </div>
                   <p class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600">
-                    <bdi dir="ltr">{{ shift.startTime }}</bdi>
+                    <bdi dir="ltr">{{ shift.startTime | persianDigits }}</bdi>
                     <span class="text-slate-300">تا</span>
-                    <bdi dir="ltr">{{ shift.endTime }}</bdi>
+                    <bdi dir="ltr">{{ shift.endTime | persianDigits }}</bdi>
                   </p>
                 </div>
               </li>

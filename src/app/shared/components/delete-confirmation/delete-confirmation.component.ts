@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
+import { toPersianDigits } from '../../utils/mobile-number.util';
+
 export type ConfirmationTone = 'danger' | 'warning' | 'primary';
 
 /**
@@ -124,6 +126,7 @@ export class DeleteConfirmationComponent implements AfterViewInit {
   @Input() reasonLabel = '';
   @Input() reasonPlaceholder = '';
   @Input() reasonRequired = false;
+  @Input() reasonMinLength = 0;
   @Input() reasonHint = '';
 
   @Output() confirm = new EventEmitter<string | undefined>();
@@ -148,6 +151,14 @@ export class DeleteConfirmationComponent implements AfterViewInit {
     const trimmed = this.reason.trim();
     if (this.reasonLabel && this.reasonRequired && !trimmed) {
       this.reasonError = 'وارد کردن دلیل این عملیات الزامی است.';
+      this.reasonField?.nativeElement.focus();
+      return;
+    }
+
+    if (this.reasonLabel && trimmed && trimmed.length < this.reasonMinLength) {
+      this.reasonError = `دلیل وارد شده باید حداقل ${toPersianDigits(
+        this.reasonMinLength
+      )} کاراکتر باشد.`;
       this.reasonField?.nativeElement.focus();
       return;
     }
