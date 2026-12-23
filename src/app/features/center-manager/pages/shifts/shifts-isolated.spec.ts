@@ -12,7 +12,6 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
     getShifts: vi.fn(),
     activateShift: vi.fn(),
     deactivateShift: vi.fn(),
-    deleteShift: vi.fn(),
     updateShift: vi.fn(),
   };
 
@@ -147,75 +146,6 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
 
     expect(comp.pendingStatus()).toBeNull();
     expect(mockShiftService.deactivateShift).not.toHaveBeenCalled();
-  });
-
-  it('requestDelete() should open the delete dialog without calling the API', () => {
-    const comp = createComponent();
-    comp.shifts.set(dummyShifts);
-
-    comp.requestDelete(dummyShifts[0]);
-
-    expect(comp.pendingDelete()).toEqual(dummyShifts[0]);
-    expect(mockShiftService.deleteShift).not.toHaveBeenCalled();
-  });
-
-  it('confirmDelete() should delete the shift and remove it from the list', () => {
-    mockShiftService.deleteShift.mockReturnValue(of(undefined));
-    const comp = createComponent();
-    comp.shifts.set(dummyShifts);
-    comp.requestDelete(dummyShifts[0]);
-
-    comp.confirmDelete();
-
-    expect(mockShiftService.deleteShift).toHaveBeenCalledWith('shift-1', expect.anything());
-    expect(comp.shifts().map((s) => s.id)).toEqual(['shift-2']);
-    expect(comp.pendingDelete()).toBeNull();
-    expect(comp.toastMessage()).toBe('شیفت با موفقیت حذف شد.');
-  });
-
-  it('confirmDelete() should keep the shift and report an error when the API fails', () => {
-    mockShiftService.deleteShift.mockReturnValue(
-      throwError(() => ({ error: { message: 'Delete failed' } }))
-    );
-    const comp = createComponent();
-    comp.shifts.set(dummyShifts);
-    comp.requestDelete(dummyShifts[1]);
-
-    comp.confirmDelete();
-
-    expect(comp.shifts().map((s) => s.id)).toEqual(['shift-1', 'shift-2']);
-    expect(comp.pendingDelete()).toBeNull();
-    expect(comp.actionError()).toBe('Delete failed');
-    expect(comp.toastMessage()).toBeNull();
-  });
-
-  it('confirmDelete() should explain a 409 conflict when the shift is assigned to employees', () => {
-    mockShiftService.deleteShift.mockReturnValue(
-      throwError(() => ({
-        status: 409,
-        error: { detail: 'این شیفت دارای تخصیص کارمند است و قابل حذف نیست.' },
-      }))
-    );
-    const comp = createComponent();
-    comp.shifts.set(dummyShifts);
-    comp.requestDelete(dummyShifts[0]);
-
-    comp.confirmDelete();
-
-    expect(comp.actionError()).toBe('این شیفت دارای تخصیص کارمند است و قابل حذف نیست.');
-    expect(comp.toastMessage()).toBeNull();
-    expect(comp.shifts().length).toBe(2);
-  });
-
-  it('cancelDelete() should close the dialog without deleting', () => {
-    const comp = createComponent();
-    comp.shifts.set(dummyShifts);
-    comp.requestDelete(dummyShifts[0]);
-
-    comp.cancelDelete();
-
-    expect(comp.pendingDelete()).toBeNull();
-    expect(mockShiftService.deleteShift).not.toHaveBeenCalled();
   });
 
   it('display helpers should normalize times and format duration and overnight status', () => {

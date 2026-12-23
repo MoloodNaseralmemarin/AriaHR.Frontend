@@ -21,7 +21,7 @@ import { ToastComponent, ToastTone } from '../../../../shared/components/toast/t
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import { toAsciiDigits } from '../../../../shared/utils/time.util';
-import { parseApiError, resolveApiErrorMessage } from '../../../../core/http/api-error.util';
+import { resolveApiErrorMessage } from '../../../../core/http/api-error.util';
 import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
 
 import { ShiftService } from '../../services/shift.service';
@@ -69,8 +69,6 @@ export class ShiftsComponent implements OnInit, OnDestroy {
 
   readonly togglingId = signal<string | null>(null);
   readonly pendingStatus = signal<ShiftDto | null>(null);
-  readonly pendingDelete = signal<ShiftDto | null>(null);
-  readonly deletingId = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
 
   readonly toastMessage = signal<string | null>(null);
@@ -109,10 +107,6 @@ export class ShiftsComponent implements OnInit, OnDestroy {
 
   readonly isConfirmBusy = computed(
     () => !!this.togglingId() && this.togglingId() === this.pendingStatus()?.id
-  );
-
-  readonly isDeleteBusy = computed(
-    () => !!this.deletingId() && this.deletingId() === this.pendingDelete()?.id
   );
 
   ngOnInit(): void {
@@ -219,50 +213,6 @@ export class ShiftsComponent implements OnInit, OnDestroy {
   cancelStatusChange(): void {
     if (!this.togglingId()) {
       this.pendingStatus.set(null);
-    }
-  }
-
-  /** Opens the delete dialog; nothing is removed from the API until the user confirms. */
-  requestDelete(shift: ShiftDto): void {
-    if (this.deletingId()) return;
-
-    this.actionError.set(null);
-    this.pendingDelete.set(shift);
-  }
-
-  confirmDelete(): void {
-    const shift = this.pendingDelete();
-    if (!shift || this.deletingId()) return;
-
-    this.deletingId.set(shift.id);
-
-    this.subscriptions.add(
-      this.shiftService
-        .deleteShift(shift.id, this.silentContext)
-        .pipe(finalize(() => this.deletingId.set(null)))
-        .subscribe({
-          next: () => {
-            this.pendingDelete.set(null);
-            this.shifts.update((list) => list.filter((item) => item.id !== shift.id));
-            this.showToast('شیفت با موفقیت حذف شد.');
-          },
-          error: (err) => {
-            // Never show a success message when deletion fails; keep the row.
-            this.pendingDelete.set(null);
-            const info = parseApiError(err);
-            const fallback =
-              info.status === 409
-                ? 'این شیفت به کارکنان تخصیص داده شده است و امکان حذف آن وجود ندارد.'
-                : 'حذف شیفت انجام نشد. لطفاً دوباره تلاش کنید.';
-            this.actionError.set(resolveApiErrorMessage(err, fallback));
-          },
-        })
-    );
-  }
-
-  cancelDelete(): void {
-    if (!this.deletingId()) {
-      this.pendingDelete.set(null);
     }
   }
 

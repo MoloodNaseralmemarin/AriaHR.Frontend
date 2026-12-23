@@ -256,7 +256,7 @@ type ReadFilter = 'all' | 'unread';
 })
 export class EmployeeNotificationsComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
-  private readonly router = inject(Router);
+  private readonly router = inject(Router, { optional: true });
 
   readonly activeFilter = signal<ReadFilter>('all');
   readonly searchQuery = signal<string>('');
@@ -350,7 +350,11 @@ export class EmployeeNotificationsComponent implements OnInit {
 
   goToAttendance(): void {
     this.closeDetails();
-    this.router.navigate(['/employee/attendance']);
+    if (this.router) {
+      this.router.navigate(['/employee/attendance']);
+    } else if (typeof window !== 'undefined') {
+      window.location.assign('/employee/attendance');
+    }
   }
 
   acknowledgeReceipt(): void {
