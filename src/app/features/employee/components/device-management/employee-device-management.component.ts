@@ -16,10 +16,10 @@ import {
 const REQUEST_STORAGE_PREFIX = 'aria_hr_device_replacement_requests_';
 
 const REPLACEMENT_REASONS = [
-  'تلفن گم شده',
-  'تلفن آسیب دیده',
-  'دستگاه سرقت شده',
-  'دستگاه جدید',
+  'گم شدن گوشی',
+  'خرابی گوشی',
+  'تعویض گوشی',
+  'تعویض دستگاه کاری',
   'سایر موارد',
 ];
 
@@ -60,8 +60,8 @@ const REPLACEMENT_REASONS = [
               @if (r.rejectionReason) {
                 <p><span class="font-medium">دلیل رد:</span> {{ r.rejectionReason }}</p>
               }
-              @if (r.status === 'Pending') {
-                <p class="text-amber-700">درخواست تغییر دستگاه شما ارسال شده و منتظر تأیید مدیر مرکز است.</p>
+              @if (isPendingStatus(r.status)) {
+                <p class="text-amber-700">درخواست تغییر دستگاه شما ارسال شده و منتظر تأیید مدیر مرکز است. دستگاه جدید تا زمان تأیید قابل استفاده نیست و دستگاه قبلی همچنان معتبر است.</p>
                 <button
                   type="button"
                   (click)="cancel(r)"
@@ -137,7 +137,12 @@ export class EmployeeDeviceManagementComponent implements OnInit {
   }
 
   hasPending(): boolean {
-    return this.requests().some((r) => r.status === 'Pending');
+    return this.requests().some((r) => this.isPendingStatus(r.status));
+  }
+
+  isPendingStatus(status: unknown): boolean {
+    if (typeof status === 'number') return status === 0;
+    return String(status).toLowerCase() === 'pending' || String(status) === '0';
   }
 
   ngOnInit(): void {
@@ -189,12 +194,24 @@ export class EmployeeDeviceManagementComponent implements OnInit {
 
   submit(): void {
     if (this.submitting() || !this.reason || this.hasPending()) return;
+    if (this.reason === 'سایر موارد' && !this.explanation.trim()) {
+      this.errorMessage.set('برای «سایر موارد» توضیح تکمیلی الزامی است.');
+      return;
+    }
+    if (!this.flow.hasActiveDevice() && this.deviceId() === 'ثبت نشده') {
+      void this.flow.ensureDevice();
+    }
     this.submitting.set(true);
     this.errorMessage.set(null);
     const replacementReason = this.explanation.trim()
       ? `${this.reason} - ${this.explanation.trim()}`
       : this.reason;
     const newDeviceId = this.deviceId() === 'ثبت نشده' ? '' : this.deviceId();
+    if (!newDeviceId) {
+      this.submitting.set(false);
+      this.errorMessage.set('شناسه دستگاه جدید یافت نشد. صفحه را به‌روزرسانی کنید.');
+      return;
+    }
     const payload = { newDeviceId, replacementReason };
     this.replacementService.submit(payload).subscribe({
       next: (r) => {
@@ -228,15 +245,19 @@ export class EmployeeDeviceManagementComponent implements OnInit {
     });
   }
 
-  statusLabel(status: string | DeviceReplacementRequestStatus): string {
+  statusLabel(status: unknown): string {
     switch (status) {
       case 'Pending':
-        return 'در انتظار بررسی';
+      case 0:
+        return 'در انتظار تأیید مدیر مرکز';
       case 'Approved':
+      case 1:
         return 'تأیید شده';
       case 'Rejected':
+      case 2:
         return 'رد شده';
       case 'Cancelled':
+      case 3:
         return 'لغو شده';
       default:
         return 'نامشخص';

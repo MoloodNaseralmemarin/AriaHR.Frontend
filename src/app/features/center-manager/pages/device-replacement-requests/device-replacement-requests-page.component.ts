@@ -98,7 +98,7 @@ interface EmployeeInfo {
                   <td class="px-4 py-3">
                     <div class="flex flex-wrap gap-2">
                       <button type="button" (click)="openDetails(r)" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">جزئیات</button>
-                      @if (r.status === 'Pending') {
+                      @if (isPendingStatus(r.status)) {
                         <button
                           type="button"
                           (click)="requestApprove(r)"
@@ -169,7 +169,7 @@ interface EmployeeInfo {
 
               <div class="flex flex-wrap gap-2 pt-1">
                 <button type="button" (click)="openDetails(r)" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">جزئیات</button>
-                @if (r.status === 'Pending') {
+                @if (isPendingStatus(r.status)) {
                   <button
                     type="button"
                     (click)="requestApprove(r)"
@@ -367,30 +367,43 @@ export class DeviceReplacementRequestsPageComponent implements OnInit {
     return this.persianDate.toJalaliString(value, 'persian', 'YYYY-MM-DD') || (value ?? '');
   }
 
-  statusLabel(status: string | DeviceReplacementRequestStatus): string {
+  isPendingStatus(status: unknown): boolean {
+    if (typeof status === 'number') return status === 0;
+    return String(status).toLowerCase() === 'pending' || String(status) === '0';
+  }
+
+  statusLabel(status: unknown): string {
     switch (status) {
       case 'Pending':
-        return 'در انتظار بررسی';
+      case 0:
+        return 'در انتظار تأیید مدیر مرکز';
       case 'Approved':
+      case 1:
         return 'تأیید شده';
       case 'Rejected':
+      case 2:
         return 'رد شده';
       case 'Cancelled':
+      case 3:
         return 'لغو شده';
       default:
         return 'نامشخص';
     }
   }
 
-  statusTone(status: string | DeviceReplacementRequestStatus): BadgeTone {
+  statusTone(status: unknown): BadgeTone {
     switch (status) {
       case 'Pending':
+      case 0:
         return 'warning';
       case 'Approved':
+      case 1:
         return 'success';
       case 'Rejected':
+      case 2:
         return 'danger';
       case 'Cancelled':
+      case 3:
         return 'neutral';
       default:
         return 'neutral';
