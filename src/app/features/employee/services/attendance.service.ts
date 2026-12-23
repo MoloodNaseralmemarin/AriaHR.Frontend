@@ -7,6 +7,7 @@ import {
   AttendanceDateRangeQuery,
   AttendanceRecordDto,
   AttendanceScanResponseDto,
+  DeviceStatusDto,
   AttendanceWorkLocationDto,
   CheckInRequestDto,
   CheckOutRequestDto,
@@ -41,6 +42,14 @@ export class AttendanceService {
    */
   getWorkLocations(): Observable<AttendanceWorkLocationDto[]> {
     return this.http.get<AttendanceWorkLocationDto[]>(`${this.apiUrl}/work-locations`);
+  }
+
+  /**
+   * Approval status of the signed-in employee's current attendance device.
+   * GET /api/attendance/device-status
+   */
+  getDeviceStatus(): Observable<DeviceStatusDto> {
+    return this.http.get<DeviceStatusDto>(`${this.apiUrl}/device-status`);
   }
 
   /**

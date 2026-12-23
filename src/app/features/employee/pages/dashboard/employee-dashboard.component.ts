@@ -20,6 +20,7 @@ import {
   AttendanceRecordDto,
   AttendanceScanResponseDto,
   AttendanceWorkLocationDto,
+  DeviceStatusDto,
   ScanAttendanceRequestDto,
 } from '../../models/employee-attendance.models';
 import { LeaveRequestDto, LeaveSummaryDto } from '../../models/leave-request.model';
@@ -187,7 +188,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.completedTodaySessions().reduce(
       (total, record) =>
         total +
-        (resolveDurationMinutes(record.checkInTime, record.checkOutTime, record.durationInMinutes) ?? 0),
+        (resolveDurationMinutes(record.checkInTime, record.checkOutTime, record.durationInMinutes, record.durationSeconds) ?? 0),
       0,
     ),
   );
@@ -203,7 +204,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         isOpen,
         duration: isOpen
           ? this.liveWorkDuration()
-          : formatWorkDuration(record.checkInTime, record.checkOutTime, record.durationInMinutes),
+          : formatWorkDuration(record.checkInTime, record.checkOutTime, record.durationInMinutes, record.durationSeconds),
       };
     }),
   );
@@ -212,6 +213,48 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   readonly isLoadingAttendance = signal<boolean>(true);
   readonly attendanceError = signal<boolean>(false);
+
+  // Trusted-device approval status for the current attendance device.
+  readonly deviceStatus = signal<DeviceStatusDto | null>(null);
+  readonly isLoadingDeviceStatus = signal<boolean>(true);
+  readonly deviceStatusError = signal<boolean>(false);
+
+  readonly deviceStatusLabel = computed(() => {
+    const s = this.deviceStatus();
+    if (!s) {
+      return 'وضعیت دستگاه نامشخص';
+    }
+    switch ((s.approvalStatus || '').toLowerCase()) {
+      case 'approved':
+        return 'دستگاه تأیید شده';
+      case 'pending':
+        return 'در انتظار تأیید مدیر مرکز';
+      case 'rejected':
+        return 'درخواست دستگاه رد شده';
+      case 'revoked':
+        return 'دستگاه غیرفعال یا جایگزین شده';
+      default:
+        return 'وضعیت دستگاه نامشخص';
+    }
+  });
+
+  readonly deviceStatusTone = computed<BadgeTone>(() => {
+    const s = this.deviceStatus();
+    if (!s) {
+      return 'neutral';
+    }
+    switch ((s.approvalStatus || '').toLowerCase()) {
+      case 'approved':
+        return 'success';
+      case 'pending':
+        return 'warning';
+      case 'rejected':
+      case 'revoked':
+        return 'danger';
+      default:
+        return 'neutral';
+    }
+  });
 
   readonly workLocations = signal<AttendanceWorkLocationDto[]>([]);
   readonly workLocationState = signal<WorkLocationState>('loading');
@@ -448,6 +491,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       !this.isLoadingAttendance() &&
       !this.attendanceError() &&
       !this.isAttendanceBlocked() &&
+      (this.deviceStatus() === null || this.deviceStatus()?.isAttendanceAllowed === true) &&
       !this.checkInSuccessVisible() &&
       this.viewState() !== 'submitting' &&
       this.viewState() !== 'gettingLocation' &&
@@ -593,6 +637,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.loadTodayAttendance();
     this.loadLeaveData();
     this.loadWorkLocations();
+    this.loadDeviceStatus();
     this.listenForContextChanges();
   }
 
@@ -686,6 +731,26 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       return '';
     }
     return this.toApiDate(date);
+  }
+
+  loadDeviceStatus(): void {
+    this.isLoadingDeviceStatus.set(true);
+    this.deviceStatusError.set(false);
+    this.attendanceService
+      .getDeviceStatus()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          this.deviceStatus.set(status ?? null);
+          this.isLoadingDeviceStatus.set(false);
+          this.deviceStatusError.set(false);
+        },
+        error: () => {
+          this.deviceStatus.set(null);
+          this.isLoadingDeviceStatus.set(false);
+          this.deviceStatusError.set(true);
+        },
+      });
   }
 
   loadWorkLocations(manual = false): void {
@@ -1350,6 +1415,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.now.set(new Date());
     this.loadAttendance();
     this.loadWorkLocations(true);
+    this.loadDeviceStatus();
   }
 
   private handleContextRefresh(): void {
@@ -1363,6 +1429,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.lastContextRefreshAt = now;
     this.loadWorkLocations();
     this.loadAttendance();
+    this.loadDeviceStatus();
   }
 
   private listenForContextChanges(): void {

@@ -22,10 +22,20 @@ export interface AttendanceRecordDto {
   checkInTime: string;
   checkOutTime?: string | null;
   /**
-   * Finalized duration persisted by the backend, in whole minutes.
+   * Finalized duration persisted by the backend, in whole seconds.
    * Optional: when it is absent the UI derives the value from the timestamps.
    */
+  durationSeconds?: number | null;
+  /** Legacy/optional minutes value; kept for compatibility. */
   durationInMinutes?: number | null;
+  /** Effective check-in time after an approved manual correction (UTC). */
+  effectiveCheckInTimeUtc?: string | null;
+  /** Effective check-out time after an approved manual correction (UTC). */
+  effectiveCheckOutTimeUtc?: string | null;
+  /** Whether the device was validated against the employee's trusted device. */
+  deviceValidated?: boolean | null;
+  /** Trusted device id used for this record, if any. */
+  trustedDeviceId?: string | null;
   checkInLatitude?: number | null;
   checkInLongitude?: number | null;
   checkOutLatitude?: number | null;
@@ -123,7 +133,20 @@ export interface AttendanceScanDataDto {
   isReplay: boolean;
 }
 
-/** `AttendanceScanResponse` envelope; errors carry a stable `code`. */
+export interface DeviceStatusDto {
+  deviceId?: string | null;
+  deviceName?: string | null;
+  deviceType?: string | null;
+  isCurrentDeviceTrusted: boolean;
+  approvalStatus: string;
+  isAttendanceAllowed: boolean;
+  registrationDate?: string | null;
+  approvalDate?: string | null;
+  pendingRequestStatus?: string | null;
+  rejectionReason?: string | null;
+  statusMessage?: string | null;
+}
+
 export interface AttendanceScanResponseDto {
   success: boolean;
   code: string;

@@ -297,7 +297,7 @@ export class EmployeeAttendanceComponent implements OnInit {
         isOpen,
         duration: isOpen
           ? 'در جریان'
-          : formatWorkDuration(record.checkInTime, record.checkOutTime, record.durationInMinutes),
+          : formatWorkDuration(record.checkInTime, record.checkOutTime, record.durationInMinutes, record.durationSeconds),
         status: getAttendanceStatusMeta(record.status),
       };
     }),
@@ -308,7 +308,7 @@ export class EmployeeAttendanceComponent implements OnInit {
     const minutes = this.todaySessions().reduce(
       (total, record) =>
         total +
-        (resolveDurationMinutes(record.checkInTime, record.checkOutTime, record.durationInMinutes) ?? 0),
+        (resolveDurationMinutes(record.checkInTime, record.checkOutTime, record.durationInMinutes, record.durationSeconds) ?? 0),
       0,
     );
     return this.todaySessions().length === 0 ? '—' : formatWorkDuration(null, null, minutes);
