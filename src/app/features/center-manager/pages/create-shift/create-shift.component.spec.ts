@@ -98,13 +98,16 @@ describe('CreateShiftComponent', () => {
 
     component.onSubmit();
 
-    expect(mockShiftService.createShift).toHaveBeenCalledWith({
-      name: 'شیفت شب',
-      startTime: '22:00',
-      endTime: '06:00',
-      isActive: true,
-      organizationId: 'org-12345',
-    });
+    expect(mockShiftService.createShift).toHaveBeenCalledWith(
+      {
+        name: 'شیفت شب',
+        startTime: '22:00',
+        endTime: '06:00',
+        isActive: true,
+        organizationId: 'org-12345',
+      },
+      expect.anything()
+    );
   });
 
   it('should prevent submission and show exact Persian error when organizationId is missing', () => {
@@ -146,7 +149,8 @@ describe('CreateShiftComponent', () => {
 
     expect(mockAuthService.getCurrentUser).toHaveBeenCalled();
     expect(mockShiftService.createShift).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org-12345' })
+      expect.objectContaining({ organizationId: 'org-12345' }),
+      expect.anything()
     );
   });
 
@@ -189,13 +193,16 @@ describe('CreateShiftComponent', () => {
 
     component.onSubmit();
 
-    expect(mockShiftService.createShift).toHaveBeenCalledWith({
-      name: 'شیفت صبح',
-      startTime: '08:00',
-      endTime: '16:00',
-      isActive: true,
-      organizationId: 'org-12345',
-    });
+    expect(mockShiftService.createShift).toHaveBeenCalledWith(
+      {
+        name: 'شیفت صبح',
+        startTime: '08:00',
+        endTime: '16:00',
+        isActive: true,
+        organizationId: 'org-12345',
+      },
+      expect.anything()
+    );
 
     expect(component.showSuccessToast()).toBe(true);
     expect(router.navigate).toHaveBeenCalledWith(['/center-manager/shifts']);

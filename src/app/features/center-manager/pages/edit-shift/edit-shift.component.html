@@ -1,146 +1,200 @@
-<div>
+<div dir="rtl" class="space-y-6">
   <app-page-header title="ویرایش شیفت" subtitle="ویرایش اطلاعات شیفت کاری">
     <a
       actions
       routerLink="/center-manager/shifts"
       class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
       بازگشت به لیست
     </a>
   </app-page-header>
 
-  <app-toast
-    *ngIf="showSuccessToast()"
-    message="شیفت کاری با موفقیت بروزرسانی شد"
-    type="success"
-    (close)="showSuccessToast.set(false)"
-  ></app-toast>
+  @if (showSuccessToast()) {
+    <div class="fixed bottom-6 left-6 z-50">
+      <app-toast
+        message="شیفت کاری با موفقیت بروزرسانی شد."
+        tone="success"
+      ></app-toast>
+    </div>
+  }
 
   <!-- Loading State -->
-  <div *ngIf="isLoading()" class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-    <div class="animate-pulse space-y-4">
-      <div class="h-4 w-24 rounded bg-slate-200"></div>
-      <div class="h-10 w-full rounded-xl bg-slate-200"></div>
-      <div class="grid grid-cols-2 gap-4">
-        <div class="h-10 rounded-xl bg-slate-200"></div>
-        <div class="h-10 rounded-xl bg-slate-200"></div>
-      </div>
-      <div class="h-10 w-28 rounded-xl bg-slate-200"></div>
-    </div>
-  </div>
-
-  <!-- Load Error State -->
-  <div *ngIf="!isLoading() && loadError()" class="mx-auto max-w-2xl my-6">
-    <app-empty-state
-      title="خطا در دریافت اطلاعات شیفت"
-      [description]="loadError()!"
-      actionLabel="تلاش مجدد"
-      [isError]="true"
-      (action)="shiftId() && loadShift(shiftId()!)"
-    ></app-empty-state>
-  </div>
-
-  <!-- Edit Form -->
-  <div *ngIf="!isLoading() && !loadError()" class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-    <!-- Server Error Message -->
-    <div
-      *ngIf="errorMessage()"
-      class="mb-6 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700"
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      <span>{{ errorMessage() }}</span>
-    </div>
-
-    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6">
-      <!-- Shift Name -->
-      <div>
-        <label for="name" class="mb-2 block text-xs font-bold text-slate-700">
-          نام شیفت <span class="text-rose-500">*</span>
-        </label>
-        <input
-          id="name"
-          type="text"
-          formControlName="name"
-          placeholder="مثلاً: شیفت صبح، شیفت شب"
-          class="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-          [ngClass]="{ 'border-rose-300 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-100': isControlInvalid('name') }"
-        />
-        <div *ngIf="isControlInvalid('name')" class="mt-1.5 text-xs text-rose-600">
-          <span *ngIf="f.name.errors?.['required']">ورود نام شیفت الزامی است.</span>
-          <span *ngIf="f.name.errors?.['minlength']">نام شیفت باید حداقل ۲ کاراکتر باشد.</span>
-          <span *ngIf="f.name.errors?.['maxlength']">نام شیفت نباید بیش از ۱۰۰ کاراکتر باشد.</span>
+  @if (isLoading()) {
+    <div class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div class="animate-pulse space-y-4">
+        <div class="h-4 w-24 rounded bg-slate-200"></div>
+        <div class="h-10 w-full rounded-xl bg-slate-200"></div>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="h-10 rounded-xl bg-slate-200"></div>
+          <div class="h-10 rounded-xl bg-slate-200"></div>
         </div>
+        <div class="h-10 w-28 rounded-xl bg-slate-200"></div>
       </div>
+    </div>
+  } @else if (loadError()) {
+    <!-- Load Error State -->
+    <div class="mx-auto my-6 max-w-2xl">
+      <app-empty-state
+        title="خطا در دریافت اطلاعات شیفت"
+        [description]="loadError()!"
+        actionLabel="تلاش مجدد"
+        [isError]="true"
+        (action)="shiftId() && loadShift(shiftId()!)"
+      ></app-empty-state>
+    </div>
+  } @else {
+    <!-- Edit Form -->
+    <div class="mx-auto max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      @if (shiftDetails(); as saved) {
+        <!-- Current stored details (read-only) -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+          <span>
+            مدت زمان فعلی:
+            <span class="font-semibold text-slate-700">{{ savedDurationLabel() | persianDigits }}</span>
+          </span>
+          <span>
+            نوع شیفت:
+            <span class="font-semibold text-slate-700">{{ savedIsOvernight() ? 'شبانه‌روزی' : 'روزانه' }}</span>
+          </span>
+        </div>
 
-      <!-- Time Range (24h) -->
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <!-- Start Time -->
+        @if (!saved.isActive) {
+          <div class="space-y-1 rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs leading-5 text-amber-800">
+            <p class="font-semibold">این شیفت غیرفعال است و قابل تخصیص به کارکنان نیست.</p>
+            @if (saved.deactivationReason) {
+              <p>دلیل غیرفعال‌سازی: {{ saved.deactivationReason }}</p>
+            }
+            @if (saved.deactivatedAtUtc) {
+              <p>تاریخ غیرفعال‌سازی: <bdi>{{ saved.deactivatedAtUtc | jalali }}</bdi></p>
+            }
+          </div>
+        }
+      }
+
+      @if (conflictMessage(); as message) {
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800" role="alert">
+          <span>{{ message }}</span>
+          <button
+            type="button"
+            (click)="reloadAfterConflict()"
+            class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl border border-amber-300 bg-white px-4 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+          >
+            بارگذاری مجدد اطلاعات
+          </button>
+        </div>
+      }
+
+      @if (errorMessage()) {
+        <div class="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" role="alert">
+          <svg class="mt-0.5 h-4 w-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 8v5M12 16h.01"></path>
+          </svg>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-5" novalidate>
+        <!-- Shift Name -->
         <div>
-          <label for="startTime" class="mb-2 block text-xs font-bold text-slate-700">
-            ساعت شروع <span class="text-rose-500">*</span>
+          <label for="name" class="mb-1.5 block text-xs font-semibold text-slate-700">
+            نام شیفت <span class="text-rose-500">*</span>
           </label>
-          <app-time-input
-            id="startTime"
-            formControlName="startTime"
-            ariaLabel="ساعت شروع شیفت"
-          ></app-time-input>
-          <div *ngIf="isControlInvalid('startTime')" class="mt-1.5 text-xs text-rose-600">
-            <span *ngIf="f.startTime.errors?.['required']">ورود ساعت شروع الزامی است.</span>
+          <input
+            id="name"
+            type="text"
+            formControlName="name"
+            [attr.maxlength]="maxNameLength"
+            placeholder="مثلاً: شیفت صبح، شیفت شب"
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            [ngClass]="{ 'border-rose-300 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-100': isControlInvalid('name') }"
+          />
+          @if (nameErrorMessage(); as message) {
+            <p class="mt-1 text-xs text-rose-600" role="alert">{{ message }}</p>
+          }
+        </div>
+
+        <!-- Time Range (24h) -->
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div>
+            <label for="startTime" class="mb-1.5 block text-xs font-semibold text-slate-700">
+              ساعت شروع <span class="text-rose-500">*</span>
+            </label>
+            <app-time-input
+              id="startTime"
+              formControlName="startTime"
+              ariaLabel="ساعت شروع شیفت"
+            ></app-time-input>
+            @if (requiredTimeError('startTime'); as message) {
+              <p class="mt-1 text-xs text-rose-600" role="alert">{{ message }}</p>
+            }
+          </div>
+
+          <div>
+            <label for="endTime" class="mb-1.5 block text-xs font-semibold text-slate-700">
+              ساعت پایان <span class="text-rose-500">*</span>
+            </label>
+            <app-time-input
+              id="endTime"
+              formControlName="endTime"
+              ariaLabel="ساعت پایان شیفت"
+            ></app-time-input>
+            @if (requiredTimeError('endTime'); as message) {
+              <p class="mt-1 text-xs text-rose-600" role="alert">{{ message }}</p>
+            }
           </div>
         </div>
 
-        <!-- End Time -->
-        <div>
-          <label for="endTime" class="mb-2 block text-xs font-bold text-slate-700">
-            ساعت پایان <span class="text-rose-500">*</span>
-          </label>
-          <app-time-input
-            id="endTime"
-            formControlName="endTime"
-            ariaLabel="ساعت پایان شیفت"
-          ></app-time-input>
-          <div *ngIf="isControlInvalid('endTime')" class="mt-1.5 text-xs text-rose-600">
-            <span *ngIf="f.endTime.errors?.['required']">ورود ساعت پایان الزامی است.</span>
+        @if (timeRangeInvalid()) {
+          <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800" role="alert">
+            ساعت شروع و ساعت پایان نمی‌توانند یکسان باشند.
           </div>
+        } @else if (previewDurationLabel(); as duration) {
+          <p class="text-xs text-slate-500">
+            مدت زمان شیفت:
+            <span class="font-semibold text-slate-700">{{ duration | persianDigits }}</span>
+            @if (isOvernightPreview()) {
+              <span class="mr-1 text-sky-600">(شیفت شبانه‌روزی؛ پایان در روز بعد)</span>
+            }
+          </p>
+        }
+
+        <!-- IsActive Toggle -->
+        <div class="flex items-center gap-2 border-t border-slate-100 pt-4">
+          <input
+            id="isActive"
+            type="checkbox"
+            formControlName="isActive"
+            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+          />
+          <label for="isActive" class="cursor-pointer select-none text-xs font-medium text-slate-700">
+            شیفت کاری فعال باشد
+          </label>
         </div>
-      </div>
 
-      <!-- Time Range Validation Error -->
-      <div *ngIf="timeRangeInvalid()" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800">
-        ساعت شروع و ساعت پایان نباید یکسان باشند.
-      </div>
-
-      <!-- IsActive Toggle -->
-      <div class="flex items-center gap-3 pt-2">
-        <input
-          id="isActive"
-          type="checkbox"
-          formControlName="isActive"
-          class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-        />
-        <label for="isActive" class="text-xs font-medium text-slate-700 select-none">
-          شیفت کاری فعال باشد
-        </label>
-      </div>
-
-      <!-- Submit & Cancel Buttons -->
-      <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-6">
-        <a
-          routerLink="/center-manager/shifts"
-          class="rounded-xl border border-slate-200 px-5 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-        >
-          انصراف
-        </a>
-        <button
-          type="submit"
-          [disabled]="isSubmitting() || timeRangeInvalid()"
-          class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-        >
-          <span *ngIf="isSubmitting()" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-          ذخیره تغییرات
-        </button>
-      </div>
-    </form>
-  </div>
+        <!-- Submit & Cancel Buttons -->
+        <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+          <a
+            routerLink="/center-manager/shifts"
+            class="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            انصراف
+          </a>
+          <button
+            type="submit"
+            [disabled]="isSubmitting() || timeRangeInvalid()"
+            class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            @if (isSubmitting()) {
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true"></span>
+              <span>در حال ذخیره...</span>
+            } @else {
+              <span>ذخیره تغییرات</span>
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  }
 </div>
