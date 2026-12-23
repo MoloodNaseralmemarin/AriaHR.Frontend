@@ -1,6 +1,7 @@
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 import { environment } from '../../../../environments/environment';
 import { EmployeeResponseDto } from '../models/employee-response.dto';
@@ -47,7 +48,9 @@ export class EmployeeService {
     const params = organizationId
       ? new HttpParams().set('organizationId', organizationId)
       : undefined;
-    return this.http.get<EmployeeResponseDto[]>(this.employeesUrl, params ? { params } : {});
+    return this.http
+      .get<unknown>(this.employeesUrl, params ? { params } : {})
+      .pipe(map((response) => normalizeEmployeeList(response)));
   }
 
   getEmployeeById(id: string): Observable<EmployeeResponseDto> {
@@ -136,4 +139,37 @@ export class EmployeeService {
       responseType: 'blob',
     });
   }
+}
+
+/**
+ * Normalizes the employee list endpoint response.
+ *
+ * A center with no employees may come back as `null`, an empty array, or a
+ * common envelope (`{ items }`, `{ data }`, `{ value }`, `{ employees }`).
+ * Any of those is reduced to a plain array so callers never have to guard
+ * against `null`/`undefined` or unexpected wrappers.
+ */
+export function normalizeEmployeeList(response: unknown): EmployeeResponseDto[] {
+  if (Array.isArray(response)) {
+    return response as EmployeeResponseDto[];
+  }
+
+  if (!response || typeof response !== 'object') {
+    return [];
+  }
+
+  const record = response as Record<string, unknown>;
+  for (const key of ['items', 'data', 'value', 'employees', 'results']) {
+    const candidate = record[key];
+    if (Array.isArray(candidate)) {
+      return candidate as EmployeeResponseDto[];
+    }
+  }
+
+  // Some backends return a single employee object for a one-element result.
+  if (typeof record['id'] === 'string' && typeof record['firstName'] !== 'undefined') {
+    return [record as unknown as EmployeeResponseDto];
+  }
+
+  return [];
 }

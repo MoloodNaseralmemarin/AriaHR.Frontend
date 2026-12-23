@@ -56,6 +56,24 @@ describe('EmployeeService', () => {
     req.flush([mockEmployee]);
   });
 
+  it('normalizes a null employee list to an empty array', () => {
+    service.getEmployees().subscribe((res) => {
+      expect(res).toEqual([]);
+    });
+
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees`);
+    req.flush(null);
+  });
+
+  it('unwraps an employee list from a common envelope', () => {
+    service.getEmployees().subscribe((res) => {
+      expect(res).toEqual([mockEmployee]);
+    });
+
+    const req = httpMock.expectOne(`${environment.apiUrl}/api/organizations/employees`);
+    req.flush({ items: [mockEmployee] });
+  });
+
   it('should get employee by id', () => {
     service.getEmployeeById('emp-1').subscribe((res) => {
       expect(res.id).toBe('emp-1');

@@ -62,4 +62,13 @@ describe('CenterManagerDashboardService (isolated)', () => {
       },
     });
   });
+
+  it('normalizes a null metrics payload to zero values', () => {
+    httpClientMock.get.mockReturnValue(of(null as any));
+
+    service.getDashboardMetrics().subscribe((data) => {
+      expect(data.activeEmployeesCount).toBe(0);
+      expect(data.pendingLeaveRequestsCount).toBe(0);
+    });
+  });
 });

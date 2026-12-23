@@ -107,10 +107,14 @@ export function buildEmployeeTodayRows(
   now: Date = new Date()
 ): EmployeeTodayRow[] {
   const todayKey = toApiDate(now);
-  const activeEmployees = (employees ?? []).filter((employee) => employee.isActive !== false);
+  const source = Array.isArray(employees) ? employees : [];
+  const activeEmployees = source.filter(
+    (employee) => !!employee && typeof employee === 'object' && (employee as EmployeeResponseDto).isActive !== false
+  );
 
+  const attendanceList = Array.isArray(attendance) ? attendance : [];
   const attendanceByEmployee = new Map<string, AttendanceRecordDto>();
-  for (const record of attendance ?? []) {
+  for (const record of attendanceList) {
     if (!record.employeeId) {
       continue;
     }
@@ -124,25 +128,27 @@ export function buildEmployeeTodayRows(
   }
 
   const leaveEmployeeIds = new Set<string>();
-  for (const leave of leaves ?? []) {
+  const leaveList = Array.isArray(leaves) ? leaves : [];
+  for (const leave of leaveList) {
     if (leave.employeeId && coversToday(leave, todayKey)) {
       leaveEmployeeIds.add(String(leave.employeeId));
     }
   }
 
-  const todayShifts = shifts ?? [];
+  const todayShifts = Array.isArray(shifts) ? shifts : [];
   const hasUpcomingShift = todayShifts.some(
     (shift) => shift.status === 'inProgress' || shift.status === 'next' || shift.status === 'notStarted'
   );
 
   const rows = activeEmployees.map((employee) => {
-    const fullName = `${employee.firstName ?? ''} ${employee.lastName ?? ''}`.trim() || 'کارمند بدون نام';
-    const record = attendanceByEmployee.get(employee.id);
+    const id = employee?.id != null ? String(employee.id) : '';
+    const fullName = `${employee?.firstName ?? ''} ${employee?.lastName ?? ''}`.trim() || 'کارمند بدون نام';
+    const record = id ? attendanceByEmployee.get(id) : undefined;
 
     let status: EmployeeTodayStatus;
     let checkInTime: string | undefined;
 
-    if (leaveEmployeeIds.has(employee.id)) {
+    if (id && leaveEmployeeIds.has(id)) {
       status = 'onLeave';
     } else if (record) {
       status = isLateStatus(record.status) ? 'late' : 'present';
@@ -159,7 +165,7 @@ export function buildEmployeeTodayRows(
     const meta = EMPLOYEE_TODAY_STATUS_META[status];
 
     return {
-      id: employee.id,
+      id,
       fullName,
       initials: toInitials(employee.firstName, employee.lastName),
       profileImageUrl: employee.profileImageUrl,

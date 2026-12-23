@@ -306,11 +306,14 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ employees, attendance, leaves }) => {
-          this.employeeSource.set(employees ?? []);
-          this.attendanceSource.set(attendance ?? []);
-          this.leaveSource.set(leaves ?? []);
+          const employeeList = Array.isArray(employees) ? employees : [];
+          const attendanceList = Array.isArray(attendance) ? attendance : [];
+          const leaveList = Array.isArray(leaves) ? leaves : [];
+          this.employeeSource.set(employeeList);
+          this.attendanceSource.set(attendanceList);
+          this.leaveSource.set(leaveList);
           this.employeesLoading.set(false);
-          this.loadDashboardImages(employees ?? []);
+          this.loadDashboardImages(employeeList);
         },
         error: () => {
           this.employeeSource.set([]);

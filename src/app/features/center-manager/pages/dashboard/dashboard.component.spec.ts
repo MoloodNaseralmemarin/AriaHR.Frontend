@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DestroyRef, Injector, runInInjectionContext, signal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import { DashboardComponent } from './dashboard.component';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -296,5 +296,81 @@ describe('Center Manager DashboardComponent', () => {
     const component = createComponent();
 
     expect(component.persianDate).toBe('یکشنبه ۴ آبان ۱۴۰۴');
+  });
+
+  it('shows an empty employee state without an error when no employees are registered', () => {
+    mockEmployeeService.getEmployees.mockReturnValue(of([]));
+    mockAttendanceService.getOrganizationAttendance.mockReturnValue(of([]));
+    mockLeaveService.getAllLeaveRequests.mockReturnValue(of([]));
+
+    const component = createComponent();
+    component.ngOnInit();
+
+    expect(component.employeesLoading()).toBe(false);
+    expect(component.employeesError()).toBeNull();
+    expect(component.previewEmployeeRows()).toEqual([]);
+    expect(component.activeEmployeeCount()).toBe(0);
+  });
+
+  it('keeps the employee state empty when the API returns null', () => {
+    mockEmployeeService.getEmployees.mockReturnValue(of(null as any));
+    mockAttendanceService.getOrganizationAttendance.mockReturnValue(of(null as any));
+    mockLeaveService.getAllLeaveRequests.mockReturnValue(of(null as any));
+
+    const component = createComponent();
+    component.ngOnInit();
+
+    expect(component.employeesError()).toBeNull();
+    expect(component.previewEmployeeRows()).toEqual([]);
+  });
+
+  it('renders employees with missing optional fields without undefined or NaN', () => {
+    mockEmployeeService.getEmployees.mockReturnValue(
+      of([
+        {
+          id: 'emp-2',
+          userId: 'usr-2',
+          organizationId: 'org-1',
+          firstName: null,
+          lastName: undefined,
+          phoneNumber: null,
+          personnelCode: null,
+          nationalCode: null,
+          birthDate: null,
+          hireDate: null,
+          isActive: undefined,
+        } as any,
+      ])
+    );
+    mockAttendanceService.getOrganizationAttendance.mockReturnValue(of([]));
+    mockLeaveService.getAllLeaveRequests.mockReturnValue(of([]));
+
+    const component = createComponent();
+    component.ngOnInit();
+
+    expect(component.employeeRows()).toHaveLength(1);
+    expect(component.employeeRows()[0].fullName).toBe('کارمند بدون نام');
+    expect(component.employeeRows()[0].initials).toBe('؟');
+  });
+
+  it('reports an employee API failure separately from an empty list', () => {
+    mockEmployeeService.getEmployees.mockReturnValue(throwError(() => new Error('offline')));
+
+    const component = createComponent();
+    component.ngOnInit();
+
+    expect(component.previewEmployeeRows()).toEqual([]);
+    expect(component.employeesError()).not.toBeNull();
+  });
+
+  it('keeps the employee section loading until its API resolves', () => {
+    mockEmployeeService.getEmployees.mockReturnValue(new Observable(() => {}));
+    mockAttendanceService.getOrganizationAttendance.mockReturnValue(new Observable(() => {}));
+    mockLeaveService.getAllLeaveRequests.mockReturnValue(new Observable(() => {}));
+
+    const component = createComponent();
+    component.ngOnInit();
+
+    expect(component.employeesLoading()).toBe(true);
   });
 });
