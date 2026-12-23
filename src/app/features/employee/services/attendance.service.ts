@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
+import { SILENT_API_ERROR } from '../../../core/http/api-error.interceptor';
 import {
   AttendanceDateRangeQuery,
   AttendanceRecordDto,
@@ -47,9 +48,13 @@ export class AttendanceService {
   /**
    * Approval status of the signed-in employee's current attendance device.
    * GET /api/attendance/device-status
+   *
+   * The dashboard renders failures inline with a retry button, so the global
+   * error toast is suppressed to avoid two messages for one failure.
    */
   getDeviceStatus(): Observable<DeviceStatusDto> {
-    return this.http.get<DeviceStatusDto>(`${this.apiUrl}/device-status`);
+    const context = new HttpContext().set(SILENT_API_ERROR, true);
+    return this.http.get<DeviceStatusDto>(`${this.apiUrl}/device-status`, { context });
   }
 
   /**

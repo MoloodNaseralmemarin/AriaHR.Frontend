@@ -1,16 +1,25 @@
 import '@angular/compiler';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Subject, of, throwError } from 'rxjs';
 
 import { EmployeeDashboardComponent } from './employee-dashboard.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AttendanceService } from '../../services/attendance.service';
 import { LeaveRequestService } from '../../services/leave-request.service';
+import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
 import { CurrentUserDto, AuthUserDto } from '../../../../core/auth/auth.models';
-import { AttendanceRecordDto } from '../../models/employee-attendance.models';
+import {
+  AttendanceRecordDto,
+  AttendanceScanResponseDto,
+  AttendanceWorkLocationDto,
+  DeviceStatusDto,
+} from '../../models/employee-attendance.models';
 import { LeaveRequestDto } from '../../models/leave-request.model';
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('EmployeeDashboardComponent (Isolated Tests)', () => {
   let userDetailsSignal: ReturnType<typeof signal<CurrentUserDto | null>>;
@@ -32,6 +41,12 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
   };
   let mockPersianDateService: {
     getTodayFormatted: ReturnType<typeof vi.fn>;
+  };
+  let mockFlow: {
+    registering: ReturnType<typeof signal<boolean>>;
+    createAttendanceProof: ReturnType<typeof vi.fn>;
+    lastError: ReturnType<typeof signal<string | null>>;
+    markRevoked: ReturnType<typeof vi.fn>;
   };
   let injector: Injector;
 
@@ -55,6 +70,45 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
     });
     return component;
   }
+
+  function mockValidReading(): void {
+    Object.defineProperty(global.navigator, 'geolocation', {
+      value: {
+        getCurrentPosition: vi.fn((success: PositionCallback) => {
+          success({
+            coords: { latitude: 35.6892, longitude: 51.389, accuracy: 10 },
+            timestamp: 1763281800000,
+          } as unknown as GeolocationPosition);
+        }),
+      },
+      configurable: true,
+      writable: true,
+    });
+  }
+
+  const workLocation: AttendanceWorkLocationDto = {
+    workLocationId: 'wl-gps',
+    name: 'بیمارستان سینا',
+    address: 'خیابان ولیعصر',
+    latitude: 35.6892,
+    longitude: 51.389,
+    allowedRadiusInMeters: 200,
+    attendanceVerificationMode: 'GPS_ONLY',
+    gpsRequired: true,
+    qrCodeRequired: false,
+    qrCodeEnabled: false,
+    qrRotationIntervalMinutes: 5,
+  };
+
+  const approvedStatus: DeviceStatusDto = {
+    deviceId: 'device-1',
+    deviceName: 'گوشی کارمند',
+    deviceType: 'android',
+    approvalStatus: 'Approved',
+    isCurrentDeviceTrusted: true,
+    isAttendanceAllowed: true,
+    statusMessage: 'دستگاه جاری تأیید شده است.',
+  };
 
   beforeEach(() => {
     userDetailsSignal = signal<CurrentUserDto | null>(null);
@@ -94,12 +148,24 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       getTodayFormatted: vi.fn().mockReturnValue('دوشنبه ۱۴ اردیبهشت ۱۴۰۳'),
     };
 
+    mockFlow = {
+      registering: signal(false),
+      createAttendanceProof: vi.fn().mockResolvedValue({
+        deviceIdentifier: 'dev-1',
+        challengeId: 'challenge-1',
+        signature: 'signature-base64',
+      }),
+      lastError: signal<string | null>(null),
+      markRevoked: vi.fn(),
+    };
+
     injector = Injector.create({
       providers: [
         { provide: AuthService, useValue: mockAuthService },
         { provide: AttendanceService, useValue: mockAttendanceService },
         { provide: LeaveRequestService, useValue: mockLeaveRequestService },
         { provide: PersianDateService, useValue: mockPersianDateService },
+        { provide: TrustedDeviceFlowService, useValue: mockFlow },
       ],
     });
   });
@@ -354,5 +420,277 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
     expect(component.todayCheckOutTime()).toBe('12:00');
     expect(component.hasActiveCheckIn()).toBe(true);
     expect(component.sessionRows().filter((row) => row.isOpen).length).toBe(1);
+  });
+
+  describe('trusted-device status', () => {
+    it('requests device status once during dashboard initialization', () => {
+      const component = createComponent();
+      component.ngOnInit();
+
+      expect(mockAttendanceService.getDeviceStatus).toHaveBeenCalledTimes(1);
+      expect(component.isLoadingDeviceStatus()).toBe(false);
+    });
+
+    it('shows an approved device and allows attendance', () => {
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      const component = createComponent();
+      component.isLoadingAttendance.set(false);
+      component.viewState.set('ready');
+      component.ngOnInit();
+
+      expect(component.deviceStatusKey()).toBe('approved');
+      expect(component.deviceStatusLabel()).toBe('دستگاه تأیید شده');
+      expect(component.deviceStatusTone()).toBe('success');
+      expect(component.deviceStatusError()).toBe(false);
+      expect(component.isAttendanceActionAllowed()).toBe(true);
+    });
+
+    it('shows an unregistered device as a normal state, not a server error', () => {
+      mockAttendanceService.getDeviceStatus.mockReturnValue(
+        of({
+          approvalStatus: 'Unknown',
+          isCurrentDeviceTrusted: false,
+          isAttendanceAllowed: false,
+          statusMessage: 'هیچ دستگاه ثبت‌شده‌ای یافت نشد.',
+        }),
+      );
+      const component = createComponent();
+      component.isLoadingAttendance.set(false);
+      component.viewState.set('ready');
+      component.ngOnInit();
+
+      expect(component.deviceStatusKey()).toBe('unregistered');
+      expect(component.deviceStatusLabel()).toBe('دستگاه ثبت نشده');
+      expect(component.deviceStatusTone()).toBe('neutral');
+      expect(component.deviceStatusError()).toBe(false);
+      // The first successful check-in registers the device on the server.
+      expect(component.isAttendanceActionAllowed()).toBe(true);
+    });
+
+    it('shows a pending device as waiting for approval and blocks attendance', () => {
+      mockAttendanceService.getDeviceStatus.mockReturnValue(
+        of({
+          deviceId: 'device-2',
+          approvalStatus: 'Pending',
+          pendingRequestStatus: 'Pending',
+          isCurrentDeviceTrusted: false,
+          isAttendanceAllowed: false,
+          statusMessage: 'دستگاه در انتظار تأیید مدیر مرکز است.',
+        }),
+      );
+      const component = createComponent();
+      component.isLoadingAttendance.set(false);
+      component.viewState.set('ready');
+      component.ngOnInit();
+
+      expect(component.deviceStatusKey()).toBe('pending');
+      expect(component.deviceStatusLabel()).toBe('در انتظار تأیید مدیر مرکز');
+      expect(component.deviceStatusTone()).toBe('warning');
+      expect(component.isDeviceAttendanceBlocked()).toBe(true);
+      expect(component.isAttendanceActionAllowed()).toBe(false);
+    });
+
+    it('shows a pending replacement without displaying the device as approved', () => {
+      mockAttendanceService.getDeviceStatus.mockReturnValue(
+        of({
+          ...approvedStatus,
+          pendingRequestStatus: 'Pending',
+        }),
+      );
+      const component = createComponent();
+      component.isLoadingAttendance.set(false);
+      component.viewState.set('ready');
+      component.ngOnInit();
+
+      expect(component.deviceStatusKey()).toBe('pending-replacement');
+      expect(component.deviceStatusLabel()).toBe('درخواست تغییر دستگاه در انتظار تأیید');
+      expect(component.deviceStatusTone()).toBe('warning');
+      // The backend still allows attendance with the previously approved device.
+      expect(component.isAttendanceActionAllowed()).toBe(true);
+    });
+
+    it('treats a revoked device as not trusted and blocks attendance', () => {
+      mockAttendanceService.getDeviceStatus.mockReturnValue(
+        of({
+          deviceId: 'device-1',
+          approvalStatus: 'Revoked',
+          isCurrentDeviceTrusted: false,
+          isAttendanceAllowed: false,
+          statusMessage: 'دستگاه جاری تأیید نشده است.',
+        }),
+      );
+      const component = createComponent();
+      component.isLoadingAttendance.set(false);
+      component.viewState.set('ready');
+      component.ngOnInit();
+
+      expect(component.deviceStatusKey()).toBe('revoked');
+      expect(component.deviceStatusLabel()).toBe('دستگاه لغو شده');
+      expect(component.deviceStatusTone()).toBe('danger');
+      expect(component.isDeviceAttendanceBlocked()).toBe(true);
+      expect(component.isAttendanceActionAllowed()).toBe(false);
+    });
+
+    it('handles HTTP 500 without changing the last known device to unregistered', () => {
+      mockAttendanceService.getDeviceStatus.mockReturnValueOnce(of(approvedStatus));
+      const component = createComponent();
+      component.ngOnInit();
+
+      mockAttendanceService.getDeviceStatus.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500, statusText: 'Server Error', error: null })),
+      );
+      component.loadDeviceStatus();
+
+      expect(component.deviceStatusError()).toBe(true);
+      expect(component.deviceStatusErrorMessage()).toBe(
+        'خطایی در سرور رخ داد. لطفاً چند لحظه بعد دوباره تلاش کنید.',
+      );
+      expect(component.deviceStatusKey()).toBe('approved');
+      expect(component.deviceStatusLabel()).toBe('دستگاه تأیید شده');
+      expect(component.isLoadingDeviceStatus()).toBe(false);
+    });
+
+    it('handles HTTP 401 with the session-expired message', () => {
+      mockAttendanceService.getDeviceStatus.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 401, statusText: 'Unauthorized', error: null })),
+      );
+      const component = createComponent();
+      component.ngOnInit();
+
+      expect(component.deviceStatusError()).toBe(true);
+      expect(component.deviceStatusErrorMessage()).toBe(
+        'نشست شما منقضی شده است. لطفاً دوباره وارد حساب خود شوید.',
+      );
+      expect(component.deviceStatus()).toBeNull();
+    });
+
+    it('handles HTTP 403 with the access message', () => {
+      mockAttendanceService.getDeviceStatus.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden', error: null })),
+      );
+      const component = createComponent();
+      component.ngOnInit();
+
+      expect(component.deviceStatusError()).toBe(true);
+      expect(component.deviceStatusErrorMessage()).toBe(
+        'شما دسترسی لازم برای انجام این عملیات را ندارید.',
+      );
+      expect(component.deviceStatusKey()).toBe('unknown');
+      expect(component.deviceStatusLabel()).toBe('وضعیت دستگاه نامشخص');
+    });
+
+    it('handles a network failure as an error, not as an unregistered device', () => {
+      mockAttendanceService.getDeviceStatus.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error', error: null })),
+      );
+      const component = createComponent();
+      component.ngOnInit();
+
+      expect(component.deviceStatusError()).toBe(true);
+      expect(component.deviceStatusErrorMessage()).toBe(
+        'ارتباط با سرور برقرار نشد. اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.',
+      );
+      expect(component.deviceStatusKey()).toBe('unknown');
+      expect(component.isAttendanceActionAllowed()).toBe(true);
+    });
+
+    it('retries device status after a failure', () => {
+      mockAttendanceService.getDeviceStatus
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500, error: null })))
+        .mockReturnValueOnce(of(approvedStatus));
+      const component = createComponent();
+      component.ngOnInit();
+      expect(component.deviceStatusError()).toBe(true);
+
+      component.loadDeviceStatus();
+
+      expect(mockAttendanceService.getDeviceStatus).toHaveBeenCalledTimes(2);
+      expect(component.deviceStatusError()).toBe(false);
+      expect(component.deviceStatusErrorMessage()).toBeNull();
+      expect(component.deviceStatusKey()).toBe('approved');
+    });
+
+    it('does not send duplicate device-status requests while one is in flight', () => {
+      const subject = new Subject<DeviceStatusDto>();
+      mockAttendanceService.getDeviceStatus.mockReturnValue(subject.asObservable());
+      const component = createComponent();
+      component.ngOnInit();
+
+      component.loadDeviceStatus();
+      component.loadDeviceStatus();
+
+      expect(mockAttendanceService.getDeviceStatus).toHaveBeenCalledTimes(1);
+      expect(component.isLoadingDeviceStatus()).toBe(true);
+
+      subject.next(approvedStatus);
+      subject.complete();
+
+      expect(component.isLoadingDeviceStatus()).toBe(false);
+      expect(component.deviceStatus()?.approvalStatus).toBe('Approved');
+    });
+
+    it('blocks attendance and shows no success when the backend rejects a revoked device', async () => {
+      mockAttendanceService.getWorkLocations.mockReturnValue(of([workLocation]));
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      mockAttendanceService.scanAttendance.mockReturnValue(
+        throwError(() => ({
+          status: 403,
+          error: { success: false, code: 'DEVICE_REVOKED', message: null },
+        })),
+      );
+      mockValidReading();
+
+      const component = createComponent();
+      component.ngOnInit();
+      component.onStartScan();
+      await flush();
+
+      expect(component.viewState()).toBe('error');
+      expect(component.lastResult()).toBeNull();
+      expect(component.checkInSuccessVisible()).toBe(false);
+      expect(component.errorMessage()).toContain('دستگاه');
+      expect(mockFlow.markRevoked).toHaveBeenCalledTimes(1);
+      component.ngOnDestroy();
+    });
+
+    it('does not send an unsigned attendance request when proof creation fails', async () => {
+      mockAttendanceService.getWorkLocations.mockReturnValue(of([workLocation]));
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      mockFlow.createAttendanceProof.mockResolvedValue(null);
+      mockValidReading();
+
+      const component = createComponent();
+      component.ngOnInit();
+      component.onStartScan();
+      await flush();
+
+      expect(mockAttendanceService.scanAttendance).not.toHaveBeenCalled();
+      expect(component.viewState()).toBe('error');
+      expect(component.checkInSuccessVisible()).toBe(false);
+      component.ngOnDestroy();
+    });
+
+    it('refreshes device status after a successful attendance action', async () => {
+      const successResponse: AttendanceScanResponseDto = {
+        success: true,
+        code: 'ATTENDANCE_REGISTERED',
+        message: 'حضور شما با موفقیت ثبت شد',
+        data: { attendanceAction: 'CheckIn', workLocationId: 'wl-gps', isReplay: false },
+      };
+      mockAttendanceService.getWorkLocations.mockReturnValue(of([workLocation]));
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      mockAttendanceService.scanAttendance.mockReturnValue(of(successResponse));
+      mockValidReading();
+
+      const component = createComponent();
+      component.ngOnInit();
+      component.onStartScan();
+      await flush();
+
+      expect(component.viewState()).toBe('success');
+      expect(component.lastResult()?.success).toBe(true);
+      expect(mockAttendanceService.getDeviceStatus).toHaveBeenCalledTimes(2);
+      component.ngOnDestroy();
+    });
   });
 });

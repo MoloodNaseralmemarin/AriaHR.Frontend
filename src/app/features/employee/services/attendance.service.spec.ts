@@ -10,6 +10,7 @@ import {
   AttendanceScanResponseDto,
   ScanAttendanceRequestDto,
 } from '../models/employee-attendance.models';
+import { SILENT_API_ERROR } from '../../../core/http/api-error.interceptor';
 import { environment } from '../../../../environments/environment';
 
 describe('AttendanceService (Isolated Unit Tests)', () => {
@@ -76,6 +77,19 @@ describe('AttendanceService (Isolated Unit Tests)', () => {
     expect(mockHttpClient.get).toHaveBeenCalledWith(
       `${environment.apiUrl}/api/attendance/work-locations`,
     );
+  });
+
+  it('should request GET /api/attendance/device-status with inline error handling', () => {
+    mockHttpClient.get.mockReturnValue(
+      of({ approvalStatus: 'Approved', isAttendanceAllowed: true, isCurrentDeviceTrusted: true }),
+    );
+
+    const service = createService();
+    service.getDeviceStatus().subscribe();
+
+    const [url, options] = mockHttpClient.get.mock.calls[0];
+    expect(url).toBe(`${environment.apiUrl}/api/attendance/device-status`);
+    expect(options.context.get(SILENT_API_ERROR)).toBe(true);
   });
 
   it('should request GET /api/attendance/current', () => {

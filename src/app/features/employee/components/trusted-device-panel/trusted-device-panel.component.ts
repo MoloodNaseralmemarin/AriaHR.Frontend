@@ -48,8 +48,8 @@ import { TrustedDeviceStatus } from '../../models/trusted-device.models';
               <span class="font-medium text-slate-500">تاریخ ثبت:</span>
               <span dir="ltr">{{ current.createdAtUtc }}</span>
             </p>
-            <p class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 leading-5 text-emerald-800" role="status">
-              {{ current.status === 'Active' ? 'دستگاه فعال است و برای ثبت تردد مجاز است.' : 'دستگاه فعال نیست.' }}
+            <p class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-emerald-800 leading-5" role="status">
+              {{ current.status === 'Active' ? 'این دستگاه در این مرورگر ثبت شده است. تأیید نهایی دستگاه توسط سرور انجام می‌شود.' : 'این دستگاه در این مرورگر ثبت نشده یا لغو شده است.' }}
             </p>
           </div>
         } @else {

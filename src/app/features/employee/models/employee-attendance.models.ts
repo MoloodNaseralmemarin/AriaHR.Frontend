@@ -135,12 +135,27 @@ export interface AttendanceScanDataDto {
   isReplay: boolean;
 }
 
+/**
+ * Approval state of the employee's trusted device, as returned by
+ * `GET /api/attendance/device-status` (`DeviceStatusDto`).
+ *
+ * The server returns `Unknown` when no device is registered for the employee.
+ */
+export type DeviceApprovalStatus =
+  | 'Approved'
+  | 'Pending'
+  | 'Revoked'
+  | 'Rejected'
+  | 'Unknown'
+  | (string & {});
+
+/** `DeviceStatusDto` — response of `GET /api/attendance/device-status`. */
 export interface DeviceStatusDto {
   deviceId?: string | null;
   deviceName?: string | null;
   deviceType?: string | null;
   isCurrentDeviceTrusted: boolean;
-  approvalStatus: string;
+  approvalStatus: DeviceApprovalStatus;
   isAttendanceAllowed: boolean;
   registrationDate?: string | null;
   approvalDate?: string | null;

@@ -133,7 +133,9 @@ export class EmployeeDeviceManagementComponent implements OnInit {
   explanation = '';
 
   hasActiveDevice(): boolean {
-    return this.flow.hasActiveDevice() || this.deviceId() !== 'ثبت نشده';
+    // A revoked local device must not count as active; the server remains the
+    // authority for whether the device may register attendance.
+    return this.flow.hasActiveDevice();
   }
 
   hasPending(): boolean {
@@ -284,11 +286,13 @@ export class EmployeeDeviceManagementComponent implements OnInit {
   private deviceStatusLabel(status: string): string {
     switch (status) {
       case 'Active':
-        return 'دستگاه فعلی ثبت و فعال است';
+        return 'ثبت‌شده در این مرورگر';
       case 'Pending':
         return 'در انتظار تأیید';
       case 'Revoked':
         return 'لغو شده';
+      case 'Deactivated':
+        return 'غیرفعال شده';
       default:
         return 'نامشخص';
     }

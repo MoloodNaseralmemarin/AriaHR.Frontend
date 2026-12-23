@@ -32,11 +32,13 @@ import {
 import {
   getAttendanceErrorCode,
   getAttendanceErrorMessage,
+  isDeviceAttendanceError,
   isRetryableAttendanceError,
   reloadsWorkLocationsOnError,
   resolveAttendanceErrorMessage,
   resolveAttendanceFailureMessage,
 } from '../../utils/attendance-error.util';
+import { parseApiError } from '../../../../core/http/api-error.util';
 import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
 import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
@@ -71,6 +73,15 @@ export type GpsPhase =
 export type QrPhase = 'idle' | 'scanning' | 'scanned' | 'error';
 
 export type WorkLocationState = 'loading' | 'loaded' | 'empty' | 'failed';
+
+export type DeviceStatusKey =
+  | 'unknown'
+  | 'unregistered'
+  | 'approved'
+  | 'pending'
+  | 'pending-replacement'
+  | 'rejected'
+  | 'revoked';
 
 interface VerificationStatus {
   label: string;
@@ -217,36 +228,61 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   // Trusted-device approval status for the current attendance device.
   readonly deviceStatus = signal<DeviceStatusDto | null>(null);
   readonly isLoadingDeviceStatus = signal<boolean>(true);
-  readonly deviceStatusError = signal<boolean>(false);
+  readonly deviceStatusErrorMessage = signal<string | null>(null);
+  readonly deviceStatusError = computed(() => this.deviceStatusErrorMessage() !== null);
+  private deviceStatusRequestInFlight = false;
+
+  /** Normalized server device state used by the label, tone and template. */
+  readonly deviceStatusKey = computed<DeviceStatusKey>(() => {
+    const status = this.deviceStatus();
+    if (!status) {
+      return 'unknown';
+    }
+    const approval = (status.approvalStatus || '').trim().toLowerCase();
+    const pendingReplacement =
+      (status.pendingRequestStatus || '').trim().toLowerCase() === 'pending';
+
+    switch (approval) {
+      case 'approved':
+        return pendingReplacement ? 'pending-replacement' : 'approved';
+      case 'pending':
+        return 'pending';
+      case 'rejected':
+        return 'rejected';
+      case 'revoked':
+      case 'deactivated':
+        return 'revoked';
+      default:
+        // `Unknown` is the server answer for an employee without a registered device.
+        return pendingReplacement ? 'pending' : 'unregistered';
+    }
+  });
 
   readonly deviceStatusLabel = computed(() => {
-    const s = this.deviceStatus();
-    if (!s) {
-      return 'وضعیت دستگاه نامشخص';
-    }
-    switch ((s.approvalStatus || '').toLowerCase()) {
+    switch (this.deviceStatusKey()) {
       case 'approved':
         return 'دستگاه تأیید شده';
       case 'pending':
         return 'در انتظار تأیید مدیر مرکز';
+      case 'pending-replacement':
+        return 'درخواست تغییر دستگاه در انتظار تأیید';
       case 'rejected':
         return 'درخواست دستگاه رد شده';
       case 'revoked':
-        return 'دستگاه غیرفعال یا جایگزین شده';
+        return 'دستگاه لغو شده';
+      case 'unregistered':
+        return 'دستگاه ثبت نشده';
       default:
         return 'وضعیت دستگاه نامشخص';
     }
   });
 
   readonly deviceStatusTone = computed<BadgeTone>(() => {
-    const s = this.deviceStatus();
-    if (!s) {
-      return 'neutral';
-    }
-    switch ((s.approvalStatus || '').toLowerCase()) {
+    switch (this.deviceStatusKey()) {
       case 'approved':
         return 'success';
       case 'pending':
+      case 'pending-replacement':
         return 'warning';
       case 'rejected':
       case 'revoked':
@@ -255,6 +291,43 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         return 'neutral';
     }
   });
+
+  /** True when the server explicitly says this device is not allowed to register attendance. */
+  readonly isDeviceAttendanceBlocked = computed(() => {
+    const status = this.deviceStatus();
+    if (!status) {
+      // A temporary device-status failure never turns the device into a blocked
+      // state; the backend still validates every attendance request.
+      return false;
+    }
+    const key = this.deviceStatusKey();
+    if (key === 'unregistered' || key === 'unknown') {
+      return false;
+    }
+    return status.isAttendanceAllowed !== true;
+  });
+
+  readonly deviceTypeLabel = computed(() => {
+    const raw = this.deviceStatus()?.deviceType?.trim();
+    if (!raw) {
+      return null;
+    }
+    switch (raw.toLowerCase()) {
+      case 'web':
+        return 'وب';
+      case 'android':
+        return 'اندروید';
+      case 'ios':
+        return 'آی‌اواس';
+      case 'windows':
+        return 'ویندوز';
+      default:
+        return raw;
+    }
+  });
+
+  /** Device identity creation/signing is running as part of attendance submission. */
+  readonly isRegisteringDevice = computed(() => this.trustedDeviceFlow?.registering() === true);
 
   readonly workLocations = signal<AttendanceWorkLocationDto[]>([]);
   readonly workLocationState = signal<WorkLocationState>('loading');
@@ -491,9 +564,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       !this.isLoadingAttendance() &&
       !this.attendanceError() &&
       !this.isAttendanceBlocked() &&
-      (this.deviceStatus() === null ||
-        (this.deviceStatus()?.approvalStatus ?? '').toLowerCase() === 'unknown' ||
-        this.deviceStatus()?.isAttendanceAllowed === true) &&
+      !this.isDeviceAttendanceBlocked() &&
       !this.checkInSuccessVisible() &&
       this.viewState() !== 'submitting' &&
       this.viewState() !== 'gettingLocation' &&
@@ -510,7 +581,9 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   readonly attendanceCircleLabel = computed(() => {
     if (this.viewState() === 'gettingLocation') return 'در حال بررسی موقعیت مکانی...';
-    if (this.viewState() === 'submitting') return 'در حال ثبت تردد...';
+    if (this.viewState() === 'submitting') {
+      return this.isRegisteringDevice() ? 'در حال ثبت دستگاه...' : 'در حال ثبت تردد...';
+    }
     if (this.viewState() === 'scanner') return 'در انتظار اسکن QR محل کار';
     if (this.showCheckInSuccess()) return 'حاضر هستید';
     if (this.hasActiveCheckIn() || (this.viewState() === 'success' && this.lastResult()?.data?.attendanceAction === 'CheckIn')) {
@@ -736,21 +809,28 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   loadDeviceStatus(): void {
+    if (this.deviceStatusRequestInFlight) {
+      return;
+    }
+    this.deviceStatusRequestInFlight = true;
     this.isLoadingDeviceStatus.set(true);
-    this.deviceStatusError.set(false);
+    this.deviceStatusErrorMessage.set(null);
     this.attendanceService
       .getDeviceStatus()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (status) => {
+          this.deviceStatusRequestInFlight = false;
           this.deviceStatus.set(status ?? null);
           this.isLoadingDeviceStatus.set(false);
-          this.deviceStatusError.set(false);
+          this.deviceStatusErrorMessage.set(null);
         },
-        error: () => {
-          this.deviceStatus.set(null);
+        error: (error) => {
+          this.deviceStatusRequestInFlight = false;
+          // Keep the last known server status: a temporary failure must not
+          // make a trusted device look unregistered.
           this.isLoadingDeviceStatus.set(false);
-          this.deviceStatusError.set(true);
+          this.deviceStatusErrorMessage.set(parseApiError(error).message);
         },
       });
   }
@@ -849,7 +929,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   onAttendanceButtonClick(): void {
-    if (this.checkInSuccessVisible()) {
+    if (this.checkInSuccessVisible() || !this.isAttendanceActionAllowed()) {
       return;
     }
     this.onStartScan();
@@ -857,6 +937,13 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   onStartScan(): void {
     if (this.viewState() === 'submitting' || this.viewState() === 'loading' || this.viewState() === 'gettingLocation') {
+      return;
+    }
+    if (this.isDeviceAttendanceBlocked()) {
+      // The server already said this device is not allowed to register attendance.
+      this.errorMessage.set('وضعیت دستگاه فعلی اجازه ثبت تردد نمی‌دهد. وضعیت دستگاه را بررسی کنید.');
+      this.canRetry.set(false);
+      this.viewState.set('error');
       return;
     }
     if (!this.selectedWorkLocation()) {
@@ -1198,7 +1285,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.sendAttendance(request, position, false);
   }
 
-  /** Adds trusted-device fields when Active; client failures fall back to no fields. */
+  /** Adds trusted-device fields; a client-side signing failure blocks the request. */
   private sendAttendance(
     baseRequest: ScanAttendanceRequestDto,
     position: GeolocationPosition,
@@ -1213,10 +1300,13 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     void flow
       .createAttendanceProof()
       .then((proof) => {
-        const request = proof ? { ...baseRequest, ...proof } : baseRequest;
-        this.executeAttendanceRequest(request, position, challengeRetried);
+        if (!proof) {
+          this.handleFailure('DEVICE_REQUIRED', flow.lastError?.() ?? null);
+          return;
+        }
+        this.executeAttendanceRequest({ ...baseRequest, ...proof }, position, challengeRetried);
       })
-      .catch(() => this.executeAttendanceRequest(baseRequest, position, challengeRetried));
+      .catch(() => this.handleFailure('DEVICE_REQUIRED', flow.lastError?.() ?? null));
   }
 
   private executeAttendanceRequest(
@@ -1286,6 +1376,9 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
             this.clearCheckInConfirmation();
           }
           this.loadAttendance();
+          // The first successful check-in registers the device and a manager can
+          // change its approval at any time, so reload the authoritative status.
+          this.loadDeviceStatus();
           // Persist the selected location after a successful operation.
           const selected = this.selectedWorkLocation();
           if (selected) {
@@ -1310,10 +1403,11 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     position: GeolocationPosition,
     challengeRetried: boolean,
   ): boolean {
-    if (code !== 'CHALLENGE_INVALID' || !request.deviceId || challengeRetried) {
+    if (code !== 'CHALLENGE_INVALID' || !request.deviceIdentifier || challengeRetried) {
       return false;
     }
     const baseRequest: ScanAttendanceRequestDto = { ...request };
+    delete baseRequest.deviceIdentifier;
     delete baseRequest.deviceId;
     delete baseRequest.challengeId;
     delete baseRequest.signature;
@@ -1325,6 +1419,9 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.errorMessage.set(resolveAttendanceFailureMessage(code, fallbackMessage));
     if (code === 'DEVICE_REVOKED') {
       this.trustedDeviceFlow?.markRevoked();
+    }
+    if (code && isDeviceAttendanceError(code)) {
+      this.loadDeviceStatus();
     }
 
     switch (code) {
