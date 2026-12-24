@@ -1,0 +1,276 @@
+import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { NotificationService } from '../../../../core/services/notification.service';
+import { EmployeeService } from '../../../employees/services/employee.service';
+import { EmployeeResponseDto } from '../../../employees/models/employee-response.dto';
+import { IncentiveLeaveService } from '../../services/incentive-leave.service';
+import {
+  IncentiveLeaveEntitlement,
+  IncentiveLeaveUsage,
+  IncentiveLeaveBalanceResponse,
+  CreateIncentiveLeaveEntitlementRequest,
+  UpdateIncentiveLeaveEntitlementRequest,
+  IncentiveLeavePeriod,
+  IncentiveLeaveUnit,
+} from '../../models/incentive-leave.model';
+import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
+import { SelectOption } from '../../../../shared/components/custom-select/custom-select.component';
+import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
+import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
+
+@Component({
+  selector: 'app-center-manager-incentive-leave',
+  standalone: true,
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    JalaliDatePickerComponent,
+    EmptyStateComponent,
+    SkeletonLoaderComponent,
+    PersianDigitsPipe,
+    JalaliPipe,
+  ],
+  templateUrl: './center-manager-incentive-leave.component.html',
+  styleUrls: ['./center-manager-incentive-leave.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CenterManagerIncentiveLeaveComponent implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly employeeService = inject(EmployeeService);
+  private readonly incentiveLeaveService = inject(IncentiveLeaveService);
+
+  readonly isLoadingEmployees = signal<boolean>(true);
+  readonly employees = signal<EmployeeResponseDto[]>([]);
+  readonly selectedEmployeeId = signal<string | null>(null);
+
+  readonly entitlements = signal<IncentiveLeaveEntitlement[]>([]);
+  readonly balances = signal<Record<string, IncentiveLeaveBalanceResponse>>({});
+  readonly usages = signal<IncentiveLeaveUsage[]>([]);
+  readonly reviewUsages = signal<IncentiveLeaveUsage[]>([]);
+
+  readonly isSubmitting = signal<boolean>(false);
+  readonly editingId = signal<string | null>(null);
+  readonly isLoadingData = signal<boolean>(false);
+
+  readonly employeeOptions = computed<SelectOption[]>(() =>
+    this.employees().map((e) => ({ value: e.id, label: `${e.firstName} ${e.lastName}` }))
+  );
+
+  readonly form: FormGroup = this.fb.group({
+    employeeId: ['', [Validators.required]],
+    period: [IncentiveLeavePeriod.Monthly, [Validators.required]],
+    unit: [IncentiveLeaveUnit.Hours, [Validators.required]],
+    allocatedAmount: [1, [Validators.required, Validators.min(0.01)]],
+    effectiveStartDate: ['', [Validators.required]],
+    expirationDate: [''],
+    description: [''],
+    autoApproveLateArrival: [true],
+    autoApproveEarlyDeparture: [true],
+  });
+
+  ngOnInit(): void {
+    const orgId = this.authService.userDetails()?.organizationId ?? undefined;
+    this.employeeService.getEmployees(orgId ?? undefined).subscribe({
+      next: (items: EmployeeResponseDto[]) => {
+        this.employees.set(items);
+        this.isLoadingEmployees.set(false);
+      },
+      error: () => this.isLoadingEmployees.set(false),
+    });
+  }
+
+  onEmployeeSelect(event: Event): void {
+    const value = (event.target as HTMLSelectElement | null)?.value || '';
+    this.onEmployeeChange(value);
+  }
+
+  onEmployeeChange(id: string): void {
+    this.selectedEmployeeId.set(id);
+    this.form.get('employeeId')?.setValue(id);
+    this.loadData(id);
+  }
+
+  loadData(employeeId: string): void {
+    this.isLoadingData.set(true);
+    this.incentiveLeaveService.getEntitlements(employeeId).subscribe({
+      next: (items: IncentiveLeaveEntitlement[]) => {
+        this.entitlements.set(items);
+        this.loadBalances(items);
+        this.incentiveLeaveService.getUsages({ employeeId }).subscribe({
+          next: (u: IncentiveLeaveUsage[]) => this.usages.set(u),
+          error: () => {},
+        });
+        this.isLoadingData.set(false);
+      },
+      error: () => this.isLoadingData.set(false),
+    });
+    // review queue (org level)
+    const orgId = this.authService.userDetails()?.organizationId ?? undefined;
+    this.incentiveLeaveService.getUsages(orgId ? { organizationId: orgId } : undefined).subscribe({
+      next: (items: IncentiveLeaveUsage[]) => {
+        this.reviewUsages.set(items.filter((u) => u.usageType === 3 && (String(u.status).toLowerCase() === 'pending' || u.status === 0)));
+      },
+      error: () => {},
+    });
+  }
+
+  loadBalances(items: IncentiveLeaveEntitlement[]): void {
+    const map: Record<string, IncentiveLeaveBalanceResponse> = {};
+    items.forEach((e) => {
+      this.incentiveLeaveService.getEntitlementBalance(e.id).subscribe({
+        next: (b) => {
+          map[e.id] = b;
+          this.balances.set({ ...map });
+        },
+        error: () => {},
+      });
+    });
+    this.balances.set(map);
+  }
+
+  submit(): void {
+    if (this.isSubmitting()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const v = this.form.value;
+    // validate expiration
+    if (v.expirationDate && v.effectiveStartDate && v.expirationDate < v.effectiveStartDate) {
+      this.notificationService.showError('تاریخ انقضا باید بعد از تاریخ شروع باشد.');
+      return;
+    }
+    const payload: CreateIncentiveLeaveEntitlementRequest = {
+      employeeId: v.employeeId,
+      organizationId: this.authService.userDetails()?.organizationId ?? undefined,
+      period: Number(v.period) as 1 | 2 | 3,
+      unit: Number(v.unit) as 1 | 2,
+      allocatedAmount: Number(v.allocatedAmount),
+      effectiveStartDate: v.effectiveStartDate,
+      expirationDate: v.expirationDate || undefined,
+      description: v.description ? v.description.trim() : undefined,
+      autoApproveLateArrival: !!v.autoApproveLateArrival,
+      autoApproveEarlyDeparture: !!v.autoApproveEarlyDeparture,
+    };
+
+    this.isSubmitting.set(true);
+    const editId = this.editingId();
+    const obs = editId
+      ? this.incentiveLeaveService.updateEntitlement(editId, payload as any)
+      : this.incentiveLeaveService.createEntitlement(payload);
+
+    obs.subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.notificationService.showSuccess(editId ? 'ویرایش شد.' : 'سهمیه ایجاد شد.');
+        this.editingId.set(null);
+        this.form.reset({
+          employeeId: this.selectedEmployeeId(),
+          period: IncentiveLeavePeriod.Monthly,
+          unit: IncentiveLeaveUnit.Hours,
+          allocatedAmount: 1,
+          effectiveStartDate: '',
+          expirationDate: '',
+          description: '',
+          autoApproveLateArrival: true,
+          autoApproveEarlyDeparture: true,
+        });
+        const id = this.selectedEmployeeId();
+        if (id) this.loadData(id);
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        this.notificationService.showError(this.parseError(err));
+      },
+    });
+  }
+
+  edit(ent: IncentiveLeaveEntitlement): void {
+    this.editingId.set(ent.id);
+    this.form.patchValue({
+      employeeId: ent.employeeId,
+      period: ent.period,
+      unit: ent.unit,
+      allocatedAmount: ent.allocatedAmount,
+      effectiveStartDate: ent.effectiveStartDate,
+      expirationDate: ent.expirationDate || '',
+      description: ent.description || '',
+      autoApproveLateArrival: ent.autoApproveLateArrival ?? true,
+      autoApproveEarlyDeparture: ent.autoApproveEarlyDeparture ?? true,
+    });
+  }
+
+  deactivate(ent: IncentiveLeaveEntitlement): void {
+    const reason = prompt('دلیل غیرفعال‌سازی:');
+    if (!reason) return;
+    this.incentiveLeaveService.deactivateEntitlement(ent.id, reason).subscribe({
+      next: () => {
+        this.notificationService.showSuccess('سهمیه غیرفعال شد.');
+        const id = this.selectedEmployeeId();
+        if (id) this.loadData(id);
+      },
+      error: (err) => this.notificationService.showError(this.parseError(err)),
+    });
+  }
+
+  approve(usage: IncentiveLeaveUsage): void {
+    this.incentiveLeaveService.approveUsage(usage.id).subscribe({
+      next: () => {
+        this.notificationService.showSuccess('تأیید شد.');
+        const id = this.selectedEmployeeId();
+        if (id) this.loadData(id);
+      },
+      error: (err) => this.notificationService.showError(this.parseError(err)),
+    });
+  }
+
+  reject(usage: IncentiveLeaveUsage): void {
+    const reason = prompt('دلیل رد:');
+    if (!reason) return;
+    this.incentiveLeaveService.rejectUsage(usage.id, reason).subscribe({
+      next: () => {
+        this.notificationService.showSuccess('رد شد.');
+        const id = this.selectedEmployeeId();
+        if (id) this.loadData(id);
+      },
+      error: (err) => this.notificationService.showError(this.parseError(err)),
+    });
+  }
+
+  periodLabel(p: number): string {
+    switch (p) {
+      case IncentiveLeavePeriod.Weekly: return 'هفتگی';
+      case IncentiveLeavePeriod.Monthly: return 'ماهانه';
+      case IncentiveLeavePeriod.Yearly: return 'سالانه';
+      default: return 'نامشخص';
+    }
+  }
+  unitLabel(u: number): string { return u === IncentiveLeaveUnit.Hours ? 'ساعت' : 'روز'; }
+  usageTypeLabel(t: number): string {
+    switch (t) {
+      case 1: return 'تأخیر مجاز';
+      case 2: return 'خروج زودتر';
+      case 3: return 'غیبت یک روز کامل';
+      default: return 'نامشخص';
+    }
+  }
+  statusLabel(s: any): string {
+    const v = String(s ?? '').toLowerCase();
+    if (v === '0' || v === 'pending') return 'در انتظار';
+    if (v === '1' || v === 'approved') return 'تأیید شده';
+    if (v === '2' || v === 'rejected') return 'رد شده';
+    if (v === '3' || v === 'cancelled') return 'لغو شده';
+    return String(s ?? 'نامشخص');
+  }
+  balanceFor(id: string): IncentiveLeaveBalanceResponse | undefined { return this.balances()[id]; }
+
+  private parseError(err: any): string {
+    return err?.error?.detail || err?.error?.message || err?.error?.title || err?.message || 'خطا در ارتباط با سرور.';
+  }
+}
