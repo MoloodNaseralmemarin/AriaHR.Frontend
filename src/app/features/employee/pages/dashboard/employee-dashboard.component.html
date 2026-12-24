@@ -222,7 +222,25 @@
           <!-- Device approval status -->
           <div class="rounded-2xl bg-slate-50/80 px-3.5 py-3">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-medium text-slate-400">وضعیت دستگاه</span>
+              <div class="flex items-center gap-2">
+                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-slate-600 ring-1 ring-inset ring-slate-200">
+                  @switch (dashboardDeviceIcon()) {
+                    @case ('smartphone') {
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
+                    }
+                    @case ('tablet') {
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
+                    }
+                    @case ('laptop') {
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.2 2.4a1 1 0 0 1-.9 1.6H3.7a1 1 0 0 1-.9-1.6L4 16"/></svg>
+                    }
+                    @default {
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    }
+                  }
+                </span>
+                <span class="text-[10px] font-medium text-slate-400">وضعیت دستگاه</span>
+              </div>
               @if (!isLoadingDeviceStatus()) {
                 <app-status-badge [label]="deviceStatusLabel()" [tone]="deviceStatusTone()"></app-status-badge>
               }
@@ -245,6 +263,18 @@
                   }
                 </p>
               }
+              @if (currentTrustedDevice(); as td) {
+                @if (td.operatingSystem || td.os || td.platform) {
+                  <p class="mt-1 text-[11px] text-slate-500">
+                    سیستم‌عامل: {{ td.operatingSystem || td.os || td.platform }}{{ td.operatingSystemVersion || td.osVersion ? ' ' + (td.operatingSystemVersion || td.osVersion) : '' }}
+                  </p>
+                }
+                @if (td.browser || td.browserName) {
+                  <p class="mt-1 text-[11px] text-slate-500">
+                    مرورگر: {{ td.browser || td.browserName }}{{ td.browserVersion ? ' ' + td.browserVersion : '' }}
+                  </p>
+                }
+              }
               @if (deviceStatus()?.statusMessage) {
                 <p class="mt-1 text-[11px] text-slate-500">{{ deviceStatus()?.statusMessage }}</p>
               }
@@ -265,6 +295,13 @@
                   هنوز دستگاه مورد اعتمادی برای شما ثبت نشده است. در اولین ثبت تردد موفق، دستگاه فعلی به‌صورت خودکار ثبت می‌شود.
                 </p>
               }
+              @if (deviceStatusKey() === 'approved') {
+                <p class="mt-1 text-[11px] font-medium text-emerald-700">مجاز برای ثبت حضور</p>
+              }
+              <a routerLink="/employee/devices" class="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-700">
+                مشاهده دستگاه‌های من
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+              </a>
             }
           </div>
 

@@ -10,6 +10,9 @@ import {
   RegisterTrustedDeviceRequestDto,
   TrustedDeviceDto,
 } from '../models/trusted-device.models';
+import {
+  MyTrustedDevicesResponseDto,
+} from '../models/my-trusted-devices.models';
 
 /**
  * Feature API service for `TrustedDeviceController` (`/api/trusted-devices`).
@@ -75,6 +78,14 @@ export class TrustedDeviceService {
     return this.http.post<DeviceChallengeResponseDto>(
       `${this.apiUrl}/challenge`,
       request,
+      { context },
+    );
+  }
+
+  /** GET /api/trusted-devices/my-devices (employee only). Returns the employee's own trusted devices. */
+  getMyDevices(context?: HttpContext): Observable<MyTrustedDevicesResponseDto> {
+    return this.http.get<MyTrustedDevicesResponseDto>(
+      `${this.apiUrl}/my-devices`,
       { context },
     );
   }
