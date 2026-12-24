@@ -27,7 +27,7 @@ jobs:
         run: npm ci
       - name: Resolve patched dependency versions
         run: |
-          npm audit fix --package-lock-only
+          npm install --package-lock-only --ignore-scripts
           echo "-----LOCKFILE_DIFF_BEGIN-----"
           git --no-pager diff -- package-lock.json
           echo "-----LOCKFILE_DIFF_END-----"
