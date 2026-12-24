@@ -324,12 +324,29 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
 
     let device: Awaited<ReturnType<TrustedDeviceFlowService['ensureDevice']>> | undefined;
     const flow = this.trustedDeviceFlow;
-    if (flow) {
-      try {
-        device = (await flow.ensureDevice()) ?? undefined;
-      } catch {
-        device = undefined;
-      }
+
+    // Device binding is a prerequisite for an employee's first login. Do not
+    // silently continue with OTP verification when crypto/storage is unavailable.
+    if (!flow) {
+      this.submitState.set('error');
+      this.errorMessage.set('سرویس شناسایی دستگاه در دسترس نیست. صفحه را تازه‌سازی کنید و دوباره تلاش کنید.');
+      this.focusOtpForRetry();
+      return;
+    }
+
+    try {
+      device = (await flow.ensureDevice()) ?? undefined;
+    } catch {
+      device = undefined;
+    }
+
+    if (!device) {
+      this.submitState.set('error');
+      this.errorMessage.set(
+        flow.lastError() || 'ساخت شناسه امن دستگاه انجام نشد. دسترسی مرورگر به ذخیره‌سازی امن را بررسی و دوباره تلاش کنید.',
+      );
+      this.focusOtpForRetry();
+      return;
     }
 
     this.authService.verifyOtp(currentPhone, this.fullCode(), device).subscribe({
