@@ -95,6 +95,7 @@ export class CenterManagerLeaveRequestsListComponent implements OnInit {
   readonly pendingCount = computed(() => this.requests().filter((r) => r.status === 'pending').length);
   readonly approvedCount = computed(() => this.requests().filter((r) => r.status === 'approved').length);
   readonly rejectedCount = computed(() => this.requests().filter((r) => r.status === 'rejected').length);
+  readonly cancelledCount = computed(() => this.requests().filter((r) => r.status === 'cancelled').length);
 
   ngOnInit(): void {
     this.route.queryParams.subscribe((params) => {
