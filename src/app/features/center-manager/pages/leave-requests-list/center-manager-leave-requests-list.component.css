@@ -1,1 +1,28 @@
-/* Custom component styles for Center Manager leave requests list */
+/* The page intentionally follows employee-list spacing and shared Tailwind design tokens. */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+:host th,
+:host td {
+  vertical-align: middle;
+}
+
+:host input,
+:host select,
+:host button,
+:host a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 639px) {
+  :host section[aria-label='خلاصه درخواست‌های مرخصی'] {
+    gap: 0.625rem;
+  }
+}
