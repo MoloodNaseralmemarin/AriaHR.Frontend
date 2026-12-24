@@ -21,6 +21,8 @@ export interface DeviceReplacementRequestDto {
   cancelledAtUtc?: string | null;
   createdAtUtc: string;
   organizationId: string;
+  newDeviceName?: string | null;
+  newDevicePlatform?: string | null;
 }
 
 export interface SubmitDeviceReplacementRequestDto {

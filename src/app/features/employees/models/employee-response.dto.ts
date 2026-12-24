@@ -1,3 +1,5 @@
+import { EmployeeDeviceDto } from './employee-device.dto';
+
 /**
  * Read model returned by `api/organizations/employees`.
  *
@@ -23,6 +25,7 @@ export interface EmployeeResponseDto {
   profileImageUrl?: string | null;
   createdAtUtc?: string | null;
   createdByUserId?: string | null;
+  devices?: EmployeeDeviceDto[];
   isOnApprovedLeave?: boolean;
   currentLeaveType?: string | null;
   leaveStartTime?: string | null;

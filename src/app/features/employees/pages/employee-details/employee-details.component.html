@@ -112,4 +112,36 @@
       </div>
     </div>
   </div>
+
+  <!-- Trusted Devices -->
+  <div *ngIf="!isLoading() && employee(); let emp" class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="border-b border-slate-100 bg-slate-50/60 px-6 py-4 flex items-center justify-between">
+      <h3 class="text-sm font-bold text-slate-800">دستگاه‌های مورد اعتماد</h3>
+      <span class="text-[11px] text-slate-400">{{ (emp.devices?.length ?? 0) | persianDigits }} دستگاه</span>
+    </div>
+
+    <div *ngIf="!emp.devices || emp.devices.length === 0" class="px-6 py-8 text-center text-xs text-slate-500">
+      هیچ دستگاه مورد اعتمادی برای این کارمند ثبت نشده است.
+    </div>
+
+    <div *ngIf="emp.devices && emp.devices.length > 0" class="divide-y divide-slate-100">
+      <div *ngFor="let device of emp.devices; let i = index" class="px-6 py-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-start gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
+          </div>
+          <div class="space-y-1">
+            <p class="text-sm font-semibold text-slate-800">{{ device.deviceName || 'دستگاه بدون نام' }}</p>
+            <p class="text-[11px] text-slate-500">{{ getDeviceTypeLabel(device.deviceType) }}</p>
+            <p class="text-[11px] text-slate-400">تاریخ ثبت: <bdi dir="ltr">{{ device.registeredAtUtc | jalali }}</bdi></p>
+            <p *ngIf="device.revokedAtUtc" class="text-[11px] text-slate-400">تاریخ لغو: <bdi dir="ltr">{{ device.revokedAtUtc | jalali }}</bdi></p>
+          </div>
+        </div>
+        <app-status-badge
+          [tone]="getDeviceStatusTone(device.status)"
+          [label]="getDeviceStatusLabel(device.status)"
+        ></app-status-badge>
+      </div>
+    </div>
+  </div>
 </div>
