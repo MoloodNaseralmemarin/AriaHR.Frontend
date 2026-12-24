@@ -96,7 +96,6 @@ export class TrustedDeviceFlowService {
 
     try {
       localStorage.setItem(`${STORAGE_PREFIX}${userId}`, JSON.stringify(device));
-      localStorage.removeItem(`${STORAGE_PREFIX}default`);
       this.device.set(device);
     } catch {
       // Keep the in-memory device; storage may be blocked or full.
