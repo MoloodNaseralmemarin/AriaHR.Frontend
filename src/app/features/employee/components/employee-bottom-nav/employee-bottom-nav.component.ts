@@ -83,6 +83,7 @@ export class EmployeeBottomNavComponent {
   ]);
 
   readonly drawerItems = computed<MobileDrawerNavItem[]>(() => [
+    { label: 'دستگاه‌های من', route: '/employee/devices', icon: 'devices' },
     { label: 'تنظیمات حساب', route: '/employee/settings', icon: 'settings' },
     { label: 'پروفایل من', route: '/employee/profile', icon: 'profile' },
   ]);

@@ -44,6 +44,7 @@ import { EmployeeProfileComponent } from './features/employee/pages/profile/empl
 import { EmployeeNotificationsComponent } from './features/employee/pages/notifications/employee-notifications.component';
 import { EmployeeCorrectionRequestsComponent } from './features/employee/pages/correction-requests/employee-correction-requests.component';
 import { EmployeeSettingsComponent } from './features/employee/pages/settings/employee-settings.component';
+import { EmployeeDevicesComponent } from './features/employee/pages/devices/employee-devices.component';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -130,6 +131,7 @@ export const routes: Routes = [
       { path: 'notifications', component: EmployeeNotificationsComponent },
       { path: 'correction-requests', component: EmployeeCorrectionRequestsComponent },
       { path: 'settings', component: EmployeeSettingsComponent },
+      { path: 'devices', component: EmployeeDevicesComponent },
     ],
   },
 

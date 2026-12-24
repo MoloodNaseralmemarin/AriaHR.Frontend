@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpContext } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -39,7 +40,10 @@ import {
   resolveAttendanceFailureMessage,
 } from '../../utils/attendance-error.util';
 import { parseApiError } from '../../../../core/http/api-error.util';
+import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
 import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
+import { TrustedDeviceService } from '../../services/trusted-device.service';
+import { MyTrustedDeviceDto } from '../../models/my-trusted-devices.models';
 import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
@@ -116,6 +120,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   private readonly persianDateService = inject(PersianDateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly trustedDeviceFlow = inject(TrustedDeviceFlowService, { optional: true });
+  private readonly trustedDeviceService = inject(TrustedDeviceService, { optional: true });
 
   readonly todayFormattedDate = this.persianDateService.getTodayFormatted();
 
@@ -227,6 +232,21 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   // Trusted-device approval status for the current attendance device.
   readonly deviceStatus = signal<DeviceStatusDto | null>(null);
+  readonly currentTrustedDevice = signal<MyTrustedDeviceDto | null>(null);
+
+  readonly dashboardDeviceIcon = computed(() => {
+    const td = this.currentTrustedDevice();
+    if (td) {
+      const type = (td.deviceType || td.type || '').toLowerCase();
+      if (type === 'tablet') return 'tablet';
+      if (type === 'mobile') return 'smartphone';
+      if (type === 'desktop') return 'desktop';
+    }
+    const raw = (this.deviceStatus()?.deviceType || '').toLowerCase();
+    if (raw === 'android' || raw === 'ios') return 'smartphone';
+    if (raw === 'web') return 'laptop';
+    return 'desktop';
+  });
   readonly isLoadingDeviceStatus = signal<boolean>(true);
   readonly deviceStatusErrorMessage = signal<string | null>(null);
   readonly deviceStatusError = computed(() => this.deviceStatusErrorMessage() !== null);
@@ -713,6 +733,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.loadLeaveData();
     this.loadWorkLocations();
     this.loadDeviceStatus();
+    this.loadCurrentTrustedDevice();
     this.listenForContextChanges();
   }
 
@@ -806,6 +827,27 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       return '';
     }
     return this.toApiDate(date);
+  }
+
+  loadCurrentTrustedDevice(): void {
+    if (!this.trustedDeviceService) {
+      return;
+    }
+    const context = new HttpContext().set(SILENT_API_ERROR, true);
+    this.trustedDeviceService.getMyDevices(context).subscribe({
+      next: (response) => {
+        const current =
+          response?.currentDevice ||
+          response?.currentActiveDevice ||
+          response?.current ||
+          (response?.devices || []).find((d) => d.isCurrentDevice || d.isCurrent) ||
+          null;
+        this.currentTrustedDevice.set(current);
+      },
+      error: () => {
+        // Keep dashboard functional even if the device list is unavailable.
+      },
+    });
   }
 
   loadDeviceStatus(): void {
