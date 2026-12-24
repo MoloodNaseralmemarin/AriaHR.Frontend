@@ -335,6 +335,9 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
     this.authService.verifyOtp(currentPhone, this.fullCode(), device).subscribe({
       next: (res: OtpVerifyResponse) => {
         if (res.success) {
+          if (device) {
+            flow?.persistForAuthenticatedUser(device);
+          }
           const targetRoute = this.authService.getDefaultDashboardRoute();
           if (targetRoute === '/login') {
             this.hasFailedAttempt.set(true);
