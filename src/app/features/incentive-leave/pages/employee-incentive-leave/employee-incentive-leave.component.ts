@@ -2,7 +2,6 @@ import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } 
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { NotificationService } from '../../../../core/services/notification.service';
-import { PersianDateService } from '../../../../core/services/persian-date.service';
 import { IncentiveLeaveService } from '../../services/incentive-leave.service';
 import {
   IncentiveLeaveEntitlement,
@@ -11,6 +10,7 @@ import {
   IncentiveLeaveUsageType,
   IncentiveLeaveUnit,
   IncentiveLeavePeriod,
+  CreateIncentiveLeaveUsageRequest,
 } from '../../models/incentive-leave.model';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
 import { TimeInputComponent } from '../../../../shared/components/time-input/time-input.component';
@@ -40,7 +40,6 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 export class EmployeeIncentiveLeaveComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly notificationService = inject(NotificationService);
-  private readonly persianDateService = inject(PersianDateService);
   private readonly incentiveLeaveService = inject(IncentiveLeaveService);
 
   readonly isLoading = signal<boolean>(true);
@@ -53,12 +52,29 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
 
   readonly selectedUsageType = signal<number>(IncentiveLeaveUsageType.LateArrival);
   readonly idempotencyKey = signal<string | null>(null);
+  readonly idempotencyFingerprint = signal<string | null>(null);
+  readonly selectedEntitlementId = signal<string | null>(null);
 
-  readonly usageTypeOptions: SelectOption[] = [
+  private readonly allUsageTypeOptions: SelectOption[] = [
     { value: IncentiveLeaveUsageType.LateArrival, label: 'تأخیر مجاز' },
     { value: IncentiveLeaveUsageType.EarlyDeparture, label: 'خروج زودتر' },
     { value: IncentiveLeaveUsageType.FullDayAbsence, label: 'غیبت یک روز کامل' },
   ];
+
+  readonly availableEntitlements = computed(() =>
+    this.entitlements().filter((entitlement) => entitlement.isActive === true)
+  );
+
+  readonly usageTypeOptions = computed<SelectOption[]>(() => {
+    const entitlement = this.availableEntitlements().find(
+      (item) => item.id === this.selectedEntitlementId()
+    );
+    if (!entitlement) return this.allUsageTypeOptions;
+
+    return entitlement.unit === IncentiveLeaveUnit.Hours
+      ? this.allUsageTypeOptions.filter((option) => option.value !== IncentiveLeaveUsageType.FullDayAbsence)
+      : this.allUsageTypeOptions.filter((option) => option.value === IncentiveLeaveUsageType.FullDayAbsence);
+  });
 
   readonly entitlementOptions = computed<SelectOption[]>(() =>
     this.availableEntitlements().map((e) => ({
