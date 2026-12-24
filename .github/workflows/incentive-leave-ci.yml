@@ -25,6 +25,13 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Resolve patched dependency versions
+        run: |
+          npm audit fix --package-lock-only
+          echo "-----LOCKFILE_DIFF_BEGIN-----"
+          git --no-pager diff -- package-lock.json
+          echo "-----LOCKFILE_DIFF_END-----"
+          npm ci
       - name: Production build
         run: npm run build
       - name: Unit tests
