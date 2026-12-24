@@ -29,34 +29,19 @@ describe('JalaliDatePickerComponent', () => {
     expect(comp.displayValue()).toBe('');
   });
 
-  it('should handle user input in Persian or English digits and notify onChange with Gregorian value', () => {
+  it('should build the date from the day, month and year fields', () => {
     const comp = createComponent();
     const onChangeSpy = vi.fn();
     comp.registerOnChange(onChangeSpy);
 
-    const event = {
-      target: { value: '1405/02/15' },
-    } as unknown as Event;
+    comp.onSegmentInput('day', { target: { value: '15' } } as unknown as Event);
+    comp.onSegmentSelect('month', { target: { value: '2' } } as unknown as Event);
+    comp.onSegmentInput('year', { target: { value: '1405' } } as unknown as Event);
 
-    comp.onInputChange(event);
-
-    expect(comp.displayValue()).toBe('1405/02/15');
-    expect(onChangeSpy).toHaveBeenCalledWith('2026-05-05');
-  });
-
-  it('should handle continuous digit typing (e.g. "14050215") and format it as YYYY-MM-DD in ASCII digits', () => {
-    const comp = createComponent();
-    const onChangeSpy = vi.fn();
-    comp.registerOnChange(onChangeSpy);
-
-    const event = {
-      target: { value: '14050215' },
-    } as unknown as Event;
-
-    comp.onInputChange(event);
-
-    expect(comp.displayValue()).toBe('1405/02/15');
-    expect(onChangeSpy).toHaveBeenCalledWith('2026-05-05');
+    expect(comp.dayInput()).toBe('15');
+    expect(comp.monthSelect()).toBe('2');
+    expect(comp.yearInput()).toBe('1405');
+    expect(onChangeSpy).toHaveBeenLastCalledWith('2026-05-05');
   });
 
   it('should return error validation object if Jalali date is invalid', () => {
