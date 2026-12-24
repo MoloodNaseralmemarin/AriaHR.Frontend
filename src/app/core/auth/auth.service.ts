@@ -102,17 +102,32 @@ export class AuthService {
   verifyOtp(
     mobileNumber: string,
     code: string,
-    deviceId?: string | { deviceId?: string; deviceInfo?: string },
+    deviceId?: string | {
+      deviceId?: string;
+      deviceInfo?: string;
+      deviceName?: string;
+      platform?: string;
+      publicKeyPem?: string;
+      keyAlgorithm?: string;
+    },
     deviceInfo?: string,
   ): Observable<OtpVerifyResponse> {
     let resolvedDeviceId: string | undefined;
     let resolvedDeviceInfo: string | undefined;
+    let resolvedDeviceName: string | undefined;
+    let resolvedPlatform: string | undefined;
+    let resolvedPublicKey: string | undefined;
+    let resolvedKeyAlgorithm: string | undefined;
     if (typeof deviceId === 'string') {
       resolvedDeviceId = deviceId;
       resolvedDeviceInfo = deviceInfo;
     } else if (deviceId && typeof deviceId === 'object') {
       resolvedDeviceId = deviceId.deviceId;
       resolvedDeviceInfo = deviceId.deviceInfo ?? deviceInfo;
+      resolvedDeviceName = deviceId.deviceName;
+      resolvedPlatform = deviceId.platform;
+      resolvedPublicKey = deviceId.publicKeyPem;
+      resolvedKeyAlgorithm = deviceId.keyAlgorithm;
     }
     const normalizedCode = code ? code.trim() : '';
     const normalizedPhone = mobileNumber ? mobileNumber.trim() : '';
@@ -138,6 +153,10 @@ export class AuthService {
         otpCode: normalizedCode,
         deviceId: resolvedDeviceId,
         deviceInfo: resolvedDeviceInfo,
+        deviceName: resolvedDeviceName,
+        platform: resolvedPlatform,
+        publicKey: resolvedPublicKey,
+        keyAlgorithm: resolvedKeyAlgorithm,
       })
       .pipe(
         map((res: VerifyOtpResponseDto) => {
