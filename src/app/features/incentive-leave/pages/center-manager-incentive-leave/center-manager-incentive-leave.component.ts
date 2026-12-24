@@ -128,7 +128,9 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
     const orgId = this.authService.userDetails()?.organizationId ?? undefined;
     this.incentiveLeaveService.getUsages(orgId ? { organizationId: orgId } : undefined).subscribe({
       next: (items: IncentiveLeaveUsage[]) => {
-        this.reviewUsages.set(items.filter((u) => u.usageType === 3 && (String(u.status).toLowerCase() === 'pending' || u.status === 1)));
+        this.reviewUsages.set(items.filter((u) =>
+          u.usageType === 3 && ['pending', '1'].includes(String(u.status ?? '').toLowerCase())
+        ));
       },
       error: () => {},
     });
