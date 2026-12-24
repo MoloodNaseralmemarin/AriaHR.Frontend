@@ -1,12 +1,9 @@
 import {
   Component,
   Input,
-  Output,
-  EventEmitter,
   forwardRef,
   inject,
   signal,
-  computed,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
@@ -120,25 +117,7 @@ const PERSIAN_MONTH_NAMES = [
         </div>
       </div>
 
-      <!-- Quick Continuous Input & Formatted Jalali Display Preview -->
-      <div class="relative w-full">
-        <input
-          type="text"
-          [id]="id"
-          [placeholder]="placeholder"
-          [disabled]="disabled"
-          [value]="displayValue()"
-          (input)="onInputChange($event)"
-          (blur)="onBlur()"
-          dir="ltr"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-left text-xs text-slate-700 transition duration-200 focus:bg-white focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-400"
-        />
-        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
-          </svg>
-        </div>
-      </div>
+
     </div>
   `,
   styles: [],
@@ -291,50 +270,6 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
       this.gregorianValue = null;
       this.onChange(null);
     }
-  }
-
-  onInputChange(event: Event): void {
-    const rawInput = (event.target as HTMLInputElement).value;
-    const asciiInput = normalizeMobileNumber(rawInput);
-
-    const formatDigits = (str: string) =>
-      this.digitsFormat === 'persian' ? toPersianDigits(str) : str;
-
-    let formattedDisplay = '';
-
-    if (this.dateFormat === 'YYYY-MM-DD') {
-      // Auto-format continuous digits YYYYMMDD
-      if (asciiInput.length <= 4) {
-        formattedDisplay = formatDigits(asciiInput);
-      } else if (asciiInput.length <= 6) {
-        formattedDisplay = `${formatDigits(asciiInput.slice(0, 4))}/${formatDigits(asciiInput.slice(4))}`;
-      } else {
-        formattedDisplay = `${formatDigits(asciiInput.slice(0, 4))}/${formatDigits(asciiInput.slice(4, 6))}/${formatDigits(asciiInput.slice(6, 8))}`;
-      }
-    } else {
-      // Auto-format continuous digits DDMMYYYY
-      if (asciiInput.length <= 2) {
-        formattedDisplay = formatDigits(asciiInput);
-      } else if (asciiInput.length <= 4) {
-        formattedDisplay = `${formatDigits(asciiInput.slice(0, 2))}/${formatDigits(asciiInput.slice(2))}`;
-      } else {
-        formattedDisplay = `${formatDigits(asciiInput.slice(0, 2))}/${formatDigits(asciiInput.slice(2, 4))}/${formatDigits(asciiInput.slice(4, 8))}`;
-      }
-    }
-
-    // Preserve explicit dash or slash separators typed by user
-    if (rawInput.includes('-') || rawInput.includes('/')) {
-      const parts = rawInput.split(/[-/]/).map((p) => normalizeMobileNumber(p));
-      formattedDisplay = parts.map((p) => formatDigits(p)).join('/');
-    }
-
-    this.displayValue.set(formattedDisplay);
-    this.updateSegmentsFromJalali(formattedDisplay);
-
-    // Convert display Jalali to Gregorian for forms model
-    const gVal = this.persianDateService.toGregorianString(formattedDisplay);
-    this.gregorianValue = gVal;
-    this.onChange(gVal);
   }
 
   onBlur(): void {
