@@ -157,6 +157,10 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
       return;
     }
     const v = this.form.value;
+    const actionLabel = this.editingId() ? 'ویرایش سهمیه' : 'تخصیص سهمیه';
+    if (!confirm(`آیا از ${actionLabel} مرخصی تشویقی برای کارمند انتخاب‌شده اطمینان دارید؟`)) {
+      return;
+    }
     // validate expiration
     if (v.expirationDate && v.effectiveStartDate && v.expirationDate < v.effectiveStartDate) {
       this.notificationService.showError('تاریخ انقضا باید بعد از تاریخ شروع باشد.');
