@@ -40,13 +40,13 @@
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">سهمیه</label>
-            <select formControlName="entitlementId" class="w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">انتخاب کنید...</option>
-            @for (e of entitlements(); track e.id) { <option [value]="e.id">{{ periodLabel(e.period) }} - {{ unitLabel(e.unit) }}</option> }</select>
+            <select formControlName="entitlementId" (change)="onEntitlementSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">انتخاب کنید...</option>
+            @for (e of availableEntitlements(); track e.id) { <option [value]="e.id">{{ periodLabel(e.period) }} - {{ unitLabel(e.unit) }}</option> }</select>
           </div>
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">نوع استفاده</label>
             <select formControlName="usageType" (change)="onUsageTypeSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2">
-            @for (opt of usageTypeOptions; track opt.value) { <option [value]="opt.value">{{ opt.label }}</option> }</select>
+            @for (opt of usageTypeOptions(); track opt.value) { <option [value]="opt.value">{{ opt.label }}</option> }</select>
           </div>
         </div>
 
