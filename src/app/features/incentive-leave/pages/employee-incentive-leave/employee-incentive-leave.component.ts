@@ -110,11 +110,10 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
           ? IncentiveLeaveUsageType.FullDayAbsence
           : IncentiveLeaveUsageType.LateArrival;
         this.selectedEntitlementId.set(firstActive?.id ?? null);
-        this.selectedUsageType.set(defaultUsageType);
         this.form.patchValue({
           entitlementId: firstActive?.id ?? '',
-          usageType: defaultUsageType,
         });
+        this.onUsageTypeChange(defaultUsageType);
 
         this.loadUsages();
         this.isLoading.set(false);
