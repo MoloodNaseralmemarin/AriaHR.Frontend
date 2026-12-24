@@ -30,8 +30,8 @@
     "tslib": "^2.3.0"
   },
   "devDependencies": {
-    "@angular/build": "22.3.4",
-    "@angular/cli": "22.3.4",
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.3.4",
     "@tailwindcss/postcss": "^4.1.12",
     "@types/qrcode": "^1.5.6",
