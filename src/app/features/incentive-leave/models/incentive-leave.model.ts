@@ -30,8 +30,6 @@ export interface CreateIncentiveLeaveEntitlementRequest {
 }
 
 export interface UpdateIncentiveLeaveEntitlementRequest {
-  employeeId?: string;
-  organizationId?: string;
   period?: 1 | 2 | 3;
   unit?: 1 | 2;
   allocatedAmount?: number;
