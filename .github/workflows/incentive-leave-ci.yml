@@ -10,7 +10,7 @@ on:
       - master
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-and-test:
@@ -25,10 +25,8 @@ jobs:
           cache: npm
       - name: Resolve patched dependency versions
         run: |
+          rm -f package-lock.json
           npm install --package-lock-only --ignore-scripts
-          echo "-----LOCKFILE_DIFF_BEGIN-----"
-          git --no-pager diff -- package-lock.json
-          echo "-----LOCKFILE_DIFF_END-----"
       - name: Install dependencies
         run: npm ci
       - name: Production build
@@ -37,3 +35,15 @@ jobs:
         run: npm test -- --watch=false
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+      - name: Commit verified lockfile
+        if: success() && github.event_name == 'push' && github.ref_name == 'ci/incentive-leave-frontend'
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "Lockfile is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "fix(deps): refresh patched Angular lockfile [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
