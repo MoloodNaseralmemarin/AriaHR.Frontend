@@ -1,263 +1,210 @@
-<div class="space-y-6">
-  <!-- Header -->
+<div dir="rtl" class="space-y-6">
+  <!-- Page Header: follows the employee-list page pattern -->
   <app-page-header
     title="درخواست‌های مرخصی"
-    description="مدیریت و بررسی درخواست‌های مرخصی کارکنان مرکز"
+    subtitle="مشاهده، جستجو و مدیریت درخواست‌های مرخصی کارکنان مرکز"
   >
     <a
+      actions
       routerLink="/center-manager/incentive-leave"
-      class="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 transition-colors"
+      class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700"
     >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
       ثبت مرخصی تشویقی
     </a>
   </app-page-header>
 
-  <!-- Summary KPI Cards -->
-  <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-    <app-summary-card
-      label="کل درخواست‌ها"
-      [value]="summary().totalCount | persianDigits"
-      tone="default"
-    >
-      <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+  <!-- Summary cards remain specific to leave management -->
+  <section aria-label="خلاصه درخواست‌های مرخصی" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <app-summary-card label="کل درخواست‌ها" [value]="summary().totalCount | persianDigits" tone="default">
+      <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
     </app-summary-card>
-
-    <app-summary-card
-      label="در انتظار بررسی"
-      [value]="summary().pendingCount | persianDigits"
-      tone="warning"
-    >
+    <app-summary-card label="در انتظار بررسی" [value]="summary().pendingCount | persianDigits" tone="warning">
       <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
     </app-summary-card>
-
-    <app-summary-card
-      label="تأیید شده"
-      [value]="summary().approvedCount | persianDigits"
-      tone="success"
-    >
+    <app-summary-card label="تأیید شده" [value]="summary().approvedCount | persianDigits" tone="success">
       <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
     </app-summary-card>
-
-    <app-summary-card
-      label="رد شده"
-      [value]="summary().rejectedCount | persianDigits"
-      tone="danger"
-    >
+    <app-summary-card label="رد شده" [value]="summary().rejectedCount | persianDigits" tone="danger">
       <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
     </app-summary-card>
-  </div>
+  </section>
 
   <!-- Loading State -->
   <div *ngIf="isLoading()" class="space-y-4">
-    <app-skeleton-loader variant="row" [count]="3"></app-skeleton-loader>
+    <app-skeleton-loader variant="row" [count]="5"></app-skeleton-loader>
   </div>
 
   <!-- Error State -->
-  <div *ngIf="!isLoading() && errorMsg()" class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800">
+  <div *ngIf="!isLoading() && errorMsg()" class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-rose-700" role="alert">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2 text-sm font-medium">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-rose-600"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-        <span>{{ errorMsg() }}</span>
-      </div>
+      <p class="text-sm font-medium">{{ errorMsg() }}</p>
       <button
         type="button"
         (click)="loadRequests()"
-        class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-rose-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-rose-700 transition-colors"
+        class="inline-flex h-10 items-center justify-center rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
         تلاش مجدد
       </button>
     </div>
   </div>
 
-  <!-- Main Content Container -->
-  <div *ngIf="!isLoading() && !errorMsg()" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-    <!-- Filter Bar -->
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-      <!-- Status Tabs -->
-      <div class="flex flex-wrap gap-1.5">
-        <button
-          type="button"
-          (click)="setStatusFilter('all')"
-          [class.bg-blue-600]="selectedStatusFilter() === 'all'"
-          [class.text-white]="selectedStatusFilter() === 'all'"
-          [class.bg-slate-100]="selectedStatusFilter() !== 'all'"
-          [class.text-slate-600]="selectedStatusFilter() !== 'all'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors"
-        >
-          همه ({{ summary().totalCount | persianDigits }})
-        </button>
-        <button
-          type="button"
-          (click)="setStatusFilter('pending')"
-          [class.bg-amber-600]="selectedStatusFilter() === 'pending'"
-          [class.text-white]="selectedStatusFilter() === 'pending'"
-          [class.bg-slate-100]="selectedStatusFilter() !== 'pending'"
-          [class.text-slate-600]="selectedStatusFilter() !== 'pending'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors"
-        >
-          در انتظار بررسی ({{ summary().pendingCount | persianDigits }})
-        </button>
-        <button
-          type="button"
-          (click)="setStatusFilter('approved')"
-          [class.bg-emerald-600]="selectedStatusFilter() === 'approved'"
-          [class.text-white]="selectedStatusFilter() === 'approved'"
-          [class.bg-slate-100]="selectedStatusFilter() !== 'approved'"
-          [class.text-slate-600]="selectedStatusFilter() !== 'approved'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors"
-        >
-          تأیید شده ({{ summary().approvedCount | persianDigits }})
-        </button>
-        <button
-          type="button"
-          (click)="setStatusFilter('rejected')"
-          [class.bg-rose-600]="selectedStatusFilter() === 'rejected'"
-          [class.text-white]="selectedStatusFilter() === 'rejected'"
-          [class.bg-slate-100]="selectedStatusFilter() !== 'rejected'"
-          [class.text-slate-600]="selectedStatusFilter() !== 'rejected'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors"
-        >
-          رد شده ({{ summary().rejectedCount | persianDigits }})
-        </button>
+  <!-- Search and filters: same spacing, controls and visual language as employee list -->
+  <section *ngIf="!isLoading() && !errorMsg()" class="space-y-4">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="relative w-full lg:w-80">
+        <input
+          type="text"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="onSearchChange($event)"
+          placeholder="جستجو بر اساس نام کارمند، دسته یا توضیحات..."
+          aria-label="جستجوی درخواست‌های مرخصی"
+          class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-4 ps-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+        />
+        <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </span>
       </div>
 
-      <!-- Type Filter & Search -->
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <select
           [ngModel]="selectedTypeFilter()"
           (ngModelChange)="setTypeFilter($event)"
-          class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none"
+          aria-label="فیلتر نوع مرخصی"
+          class="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 sm:w-auto"
         >
           <option value="all">همه انواع مرخصی</option>
           <option value="daily">روزانه</option>
           <option value="hourly">ساعتی</option>
         </select>
 
-        <div class="relative min-w-[200px]">
-          <input
-            type="text"
-            [ngModel]="searchTerm()"
-            (ngModelChange)="onSearchChange($event)"
-            placeholder="جستجو بر اساس نام یا دسته..."
-            class="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pr-8 pl-3 text-xs text-slate-700 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
-          />
-          <svg class="absolute right-2.5 top-2 h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <div class="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1" role="group" aria-label="فیلتر وضعیت درخواست">
+          <button
+            type="button"
+            (click)="setStatusFilter('all')"
+            [ngClass]="selectedStatusFilter() === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+          >همه</button>
+          <button
+            type="button"
+            (click)="setStatusFilter('pending')"
+            [ngClass]="selectedStatusFilter() === 'pending' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+          >در انتظار</button>
+          <button
+            type="button"
+            (click)="setStatusFilter('approved')"
+            [ngClass]="selectedStatusFilter() === 'approved' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+          >تأیید شده</button>
+          <button
+            type="button"
+            (click)="setStatusFilter('rejected')"
+            [ngClass]="selectedStatusFilter() === 'rejected' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+          >رد شده</button>
         </div>
       </div>
     </div>
 
-    <!-- Empty Filtered Results -->
-    <div *ngIf="filteredRequests().length === 0" class="py-8">
-      <app-empty-state
-        title="درخواستی یافت نشد"
-        description="هیچ درخواست مرخصی با فیلترهای انتخاب شده مطابقت ندارد."
-      ></app-empty-state>
+    <div class="flex items-center justify-between text-xs text-slate-500">
+      <span>نمایش {{ filteredRequests().length | persianDigits }} درخواست از {{ requests().length | persianDigits }}</span>
     </div>
 
-    <!-- Desktop Table View -->
-    <div *ngIf="filteredRequests().length > 0" class="hidden overflow-x-auto sm:block">
-      <table class="w-full text-start text-sm">
-        <thead>
-          <tr class="border-b border-slate-100 text-xs text-slate-400">
-            <th class="pb-3 text-start font-medium">نام کارمند</th>
-            <th class="pb-3 text-start font-medium">نوع مرخصی</th>
-            <th class="pb-3 text-start font-medium">دسته‌بندی</th>
-            <th class="pb-3 text-start font-medium">تاریخ / زمان</th>
-            <th class="pb-3 text-start font-medium">وضعیت</th>
-            <th class="pb-3 text-end font-medium">عملیات</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100 text-slate-700">
-          <tr *ngFor="let req of filteredRequests()" class="hover:bg-slate-50/80 transition-colors">
-            <td class="py-3.5 font-semibold text-slate-800">
-              {{ req.employeeName || req.employeeFullName || 'ثبت نشده' }}
-            </td>
-            <td class="py-3.5">
-              <span class="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                {{ getLeaveTypeLabel(req.leaveType) }}
-              </span>
-            </td>
-            <td class="py-3.5 text-xs text-slate-600">
-              {{ req.categoryName || 'ثبت نشده' }}
-            </td>
-            <td class="py-3.5 text-xs">
-              <div class="space-y-0.5">
-                <div>
-                  <bdi dir="ltr">{{ req.startDate | jalali }}</bdi>
-                  <span *ngIf="req.endDate && req.endDate !== req.startDate">
-                    تا <bdi dir="ltr">{{ req.endDate | jalali }}</bdi>
-                  </span>
+    <!-- Empty State -->
+    <app-empty-state
+      *ngIf="filteredRequests().length === 0"
+      title="درخواستی یافت نشد"
+      description="درخواستی با جستجو یا فیلترهای انتخاب‌شده مطابقت ندارد."
+    ></app-empty-state>
+
+    <!-- Desktop table follows the employee-list container and breakpoint -->
+    <div *ngIf="filteredRequests().length > 0" class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block">
+      <div class="overflow-x-auto">
+        <table class="w-full text-right text-sm text-slate-700">
+          <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
+            <tr>
+              <th class="whitespace-nowrap px-4 py-3.5">نام کارمند</th>
+              <th class="whitespace-nowrap px-4 py-3.5">نوع مرخصی</th>
+              <th class="whitespace-nowrap px-4 py-3.5">دسته‌بندی</th>
+              <th class="whitespace-nowrap px-4 py-3.5">تاریخ / زمان</th>
+              <th class="whitespace-nowrap px-4 py-3.5">وضعیت</th>
+              <th class="whitespace-nowrap px-4 py-3.5 text-left">عملیات</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let req of filteredRequests()" class="transition hover:bg-slate-50/80">
+              <td class="whitespace-nowrap px-4 py-4 font-semibold text-slate-800">
+                {{ req.employeeName || req.employeeFullName || 'ثبت نشده' }}
+              </td>
+              <td class="whitespace-nowrap px-4 py-4">
+                <span class="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                  {{ getLeaveTypeLabel(req.leaveType) }}
+                </span>
+              </td>
+              <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">{{ req.categoryName || 'ثبت نشده' }}</td>
+              <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
+                <div class="space-y-1">
+                  <div>
+                    <bdi dir="ltr">{{ req.startDate | jalali }}</bdi>
+                    <span *ngIf="req.endDate && req.endDate !== req.startDate"> تا <bdi dir="ltr">{{ req.endDate | jalali }}</bdi></span>
+                  </div>
+                  <div *ngIf="req.leaveType === 'hourly'" class="text-slate-400">ساعت {{ getTimeDisplay(req) | persianDigits }}</div>
                 </div>
-                <div *ngIf="req.leaveType === 'hourly'" class="text-slate-400">
-                  ساعت {{ getTimeDisplay(req) | persianDigits }}
-                </div>
-              </div>
-            </td>
-            <td class="py-3.5">
-              <app-status-badge
-                [label]="getStatusLabel(req.status)"
-                [tone]="getStatusTone(req.status)"
-              ></app-status-badge>
-            </td>
-            <td class="py-3.5 text-end">
-              <a
-                [routerLink]="['/center-manager/leave-requests', req.id]"
-                class="inline-flex items-center gap-1 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
-              >
-                بررسی و جزئیات
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-              </a>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              </td>
+              <td class="px-4 py-4">
+                <app-status-badge [label]="getStatusLabel(req.status)" [tone]="getStatusTone(req.status)"></app-status-badge>
+              </td>
+              <td class="px-4 py-4 text-left">
+                <a
+                  [routerLink]="['/center-manager/leave-requests', req.id]"
+                  [attr.aria-label]="'بررسی درخواست مرخصی ' + (req.employeeName || req.employeeFullName || '')"
+                  class="inline-flex h-9 items-center justify-center gap-1 rounded-lg px-3 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
+                >
+                  بررسی و جزئیات
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
-    <!-- Mobile Stacked Card View -->
-    <div *ngIf="filteredRequests().length > 0" class="space-y-3 sm:hidden">
-      <div
-        *ngFor="let req of filteredRequests()"
-        class="rounded-xl border border-slate-100 bg-slate-50/50 p-4 space-y-3"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <p class="font-bold text-slate-800">
-            {{ req.employeeName || req.employeeFullName || 'ثبت نشده' }}
-          </p>
-          <app-status-badge
-            [label]="getStatusLabel(req.status)"
-            [tone]="getStatusTone(req.status)"
-          ></app-status-badge>
+    <!-- Responsive cards use the same breakpoint, border, radius and spacing as employee list -->
+    <div *ngIf="filteredRequests().length > 0" class="grid grid-cols-1 gap-3 xl:hidden">
+      <article *ngFor="let req of filteredRequests()" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="truncate text-sm font-bold text-slate-800">{{ req.employeeName || req.employeeFullName || 'ثبت نشده' }}</p>
+            <p class="mt-1 text-xs text-slate-500">{{ req.categoryName || 'بدون دسته‌بندی' }}</p>
+          </div>
+          <app-status-badge [label]="getStatusLabel(req.status)" [tone]="getStatusTone(req.status)"></app-status-badge>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 text-xs text-slate-600">
+        <div class="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+          <div><span class="text-slate-400">نوع مرخصی:</span><span class="mr-1">{{ getLeaveTypeLabel(req.leaveType) }}</span></div>
           <div>
-            <span class="text-slate-400">نوع: </span>
-            <span>{{ getLeaveTypeLabel(req.leaveType) }}</span>
+            <span class="text-slate-400">تاریخ:</span>
+            <span class="mr-1"><bdi dir="ltr">{{ req.startDate | jalali }}</bdi></span>
+            <span *ngIf="req.endDate && req.endDate !== req.startDate"> تا <bdi dir="ltr">{{ req.endDate | jalali }}</bdi></span>
           </div>
-          <div>
-            <span class="text-slate-400">دسته: </span>
-            <span>{{ req.categoryName || 'ثبت نشده' }}</span>
-          </div>
-          <div class="col-span-2">
-            <span class="text-slate-400">تاریخ: </span>
-            <bdi dir="ltr">{{ req.startDate | jalali }}</bdi>
-            <span *ngIf="req.endDate && req.endDate !== req.startDate">
-              تا <bdi dir="ltr">{{ req.endDate | jalali }}</bdi>
-            </span>
+          <div *ngIf="req.leaveType === 'hourly'" class="col-span-2">
+            <span class="text-slate-400">ساعت:</span>
+            <span class="mr-1">{{ getTimeDisplay(req) | persianDigits }}</span>
           </div>
         </div>
 
-        <div class="pt-2 border-t border-slate-200/60 flex justify-end">
+        <div class="mt-3 flex justify-end border-t border-slate-100 pt-3">
           <a
             [routerLink]="['/center-manager/leave-requests', req.id]"
-            class="inline-flex items-center gap-1 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
-          >
-            بررسی و جزئیات
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-          </a>
+            class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
+          >بررسی و جزئیات</a>
         </div>
-      </div>
+      </article>
     </div>
-  </div>
+  </section>
 </div>
