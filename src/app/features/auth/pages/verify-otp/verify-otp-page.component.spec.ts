@@ -59,6 +59,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
   });
 
   afterEach(() => {
+    fixture.destroy();
     fixture.nativeElement.remove();
     history.replaceState(null, '');
     vi.restoreAllMocks();
