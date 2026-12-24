@@ -29,6 +29,18 @@
     </div>
   </app-page-header>
 
+  <section aria-label="خلاصه مراکز" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+      <p class="text-xs font-medium text-slate-500">کل مراکز</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ summary().total | persianDigits }}</p><p class="mt-1 text-[11px] text-slate-400">تمام مراکز ثبت‌شده در سامانه</p>
+    </article>
+    <article class="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 shadow-xs">
+      <p class="text-xs font-medium text-emerald-700">مراکز فعال</p><p class="mt-2 text-2xl font-bold text-emerald-800">{{ summary().active | persianDigits }}</p><p class="mt-1 text-[11px] text-emerald-600">دارای دسترسی به سامانه</p>
+    </article>
+    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+      <p class="text-xs font-medium text-slate-500">مراکز غیرفعال</p><p class="mt-2 text-2xl font-bold text-slate-700">{{ summary().inactive | persianDigits }}</p><p class="mt-1 text-[11px] text-slate-400">نیازمند بررسی یا فعال‌سازی</p>
+    </article>
+  </section>
+
   <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
     <div class="relative w-full lg:w-80">
       <input
@@ -45,9 +57,15 @@
     </div>
 
     <div class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1">
-      <button type="button" (click)="setFilter('all')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'all' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">همه</button>
-      <button type="button" (click)="setFilter('active')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'active' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">فعال</button>
-      <button type="button" (click)="setFilter('inactive')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'inactive' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">غیرفعال</button>
+      <button type="button" (click)="setFilter('all')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'all' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">همه <span class="mr-1 rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px]">{{ summary().total | persianDigits }}</span></button>
+      <button type="button" (click)="setFilter('active')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'active' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">فعال <span class="mr-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px]">{{ summary().active | persianDigits }}</span></button>
+      <button type="button" (click)="setFilter('inactive')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'inactive' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">غیرفعال <span class="mr-1 rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px]">{{ summary().inactive | persianDigits }}</span></button>
+    </div>
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <label for="center-sort" class="text-xs font-medium text-slate-500">مرتب‌سازی:</label>
+      <select id="center-sort" [ngModel]="sort()" (ngModelChange)="setSort($event)" class="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15">
+        <option value="newest">جدیدترین ثبت‌شده</option><option value="name">نام مرکز</option><option value="type">نوع مرکز</option><option value="status">وضعیت</option>
+      </select>
     </div>
   </div>
 
@@ -61,12 +79,13 @@
       [isError]="true"
       (action)="loadOrganizations()"
     ></app-empty-state>
+  } @else if (organizations().length === 0) {
+    <app-empty-state title="هنوز مرکزی ثبت نشده است" description="برای شروع، اولین مرکز را از طریق دکمه ثبت مرکز جدید ایجاد کنید."></app-empty-state>
   } @else if (filteredOrganizations().length === 0) {
-    <app-empty-state
-      title="مرکزی با این مشخصات یافت نشد."
-      description="عبارت دیگری را جستجو کرده یا فیلتر را تغییر دهید."
-    ></app-empty-state>
+    <app-empty-state title="نتیجه‌ای پیدا نشد" description="عبارت جستجو یا فیلترهای انتخاب‌شده را تغییر دهید." actionLabel="پاک کردن جستجو و فیلترها" (action)="onQueryChange(''); setFilter('all')"></app-empty-state>
   } @else {
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>نمایش {{ resultStart | persianDigits }} تا {{ resultEnd | persianDigits }} از {{ sortedOrganizations().length | persianDigits }} مرکز</span><span>هر صفحه {{ pageSize | persianDigits }} مورد</span></div>
+
     <!-- Desktop Table View -->
     <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs xl:block">
       <div class="overflow-x-auto">
