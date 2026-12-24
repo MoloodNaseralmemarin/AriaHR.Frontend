@@ -146,7 +146,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
 
     await fixture.whenStable();
     // Any digit script is accepted and normalized to ASCII for the API payload.
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565', undefined);
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565', mockDevice);
     expect(component.digits()).toEqual(['', '', '', '']);
   });
 
@@ -312,7 +312,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     await fixture.whenStable();
 
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565', undefined);
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565', mockDevice);
     expect(component.digits()).toEqual(['', '', '', '']);
   });
 
