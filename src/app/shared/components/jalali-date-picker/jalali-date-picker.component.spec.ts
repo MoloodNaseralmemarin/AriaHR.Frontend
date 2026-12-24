@@ -46,11 +46,10 @@ describe('JalaliDatePickerComponent', () => {
 
   it('should return error validation object if Jalali date is invalid', () => {
     const comp = createComponent();
-    const event = {
-      target: { value: '31-07-1403' }, // Invalid because Month 7 has max 30 days
-    } as unknown as Event;
-
-    comp.onInputChange(event);
+    // Month 7 has a maximum of 30 days; exercise the current segmented-input API.
+    comp.onSegmentInput('day', { target: { value: '31' } } as unknown as Event);
+    comp.onSegmentSelect('month', { target: { value: '7' } } as unknown as Event);
+    comp.onSegmentInput('year', { target: { value: '1403' } } as unknown as Event);
 
     const mockControl = { value: '31-07-1403' } as any;
     expect(comp.validate(mockControl)).toEqual({ invalidJalaliDate: true });
