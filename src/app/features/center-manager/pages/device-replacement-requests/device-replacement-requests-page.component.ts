@@ -66,7 +66,6 @@ interface EmployeeInfo {
               <tr>
                 <th class="px-4 py-3 text-right font-medium">کارمند</th>
                 <th class="px-4 py-3 text-right font-medium">دستگاه درخواستی</th>
-                <th class="px-4 py-3 text-right font-medium">دستگاه قبلی</th>
                 <th class="px-4 py-3 text-right font-medium">دلیل</th>
                 <th class="px-4 py-3 text-right font-medium">تاریخ ثبت</th>
                 <th class="px-4 py-3 text-right font-medium">وضعیت</th>
@@ -88,8 +87,7 @@ interface EmployeeInfo {
                       <span class="font-medium text-slate-700">{{ employeeName(r.employeeId) }}</span>
                     </div>
                   </td>
-                  <td class="px-4 py-3"><bdi dir="ltr" class="font-mono text-[10px]">{{ r.newDeviceId || '—' }}</bdi></td>
-                  <td class="px-4 py-3"><bdi dir="ltr" class="font-mono text-[10px]">{{ r.oldTrustedDeviceId || '—' }}</bdi></td>
+                  <td class="px-4 py-3">{{ r.newDeviceName || '—' }} <span class="text-slate-400">({{ deviceTypeLabel(r.newDevicePlatform) }})</span></td>
                   <td class="px-4 py-3">{{ r.replacementReason }}</td>
                   <td class="px-4 py-3">{{ formatDate(r.createdAtUtc) }}</td>
                   <td class="px-4 py-3">
@@ -159,8 +157,7 @@ interface EmployeeInfo {
               </div>
 
               <div class="text-xs text-slate-600 space-y-1">
-                <p><span class="font-medium">دستگاه درخواستی:</span> <bdi dir="ltr" class="font-mono text-[10px]">{{ r.newDeviceId || '—' }}</bdi></p>
-                <p><span class="font-medium">دستگاه قبلی:</span> <bdi dir="ltr" class="font-mono text-[10px]">{{ r.oldTrustedDeviceId || '—' }}</bdi></p>
+                <p><span class="font-medium">دستگاه درخواستی:</span> {{ r.newDeviceName || '—' }} ({{ deviceTypeLabel(r.newDevicePlatform) }})</p>
                 <p><span class="font-medium">دلیل:</span> {{ r.replacementReason }}</p>
                 @if (r.rejectionReason) {
                   <p><span class="font-medium">دلیل رد:</span> {{ r.rejectionReason }}</p>
@@ -242,8 +239,7 @@ interface EmployeeInfo {
             <div class="mt-3 space-y-2 text-xs text-slate-600">
               <p><span class="font-medium">کارمند:</span> {{ employeeName(d.employeeId) }}</p>
               <p><span class="font-medium">شناسه درخواست:</span> <bdi dir="ltr" class="font-mono text-[10px]">{{ d.id }}</bdi></p>
-              <p><span class="font-medium">دستگاه درخواستی:</span> <bdi dir="ltr" class="font-mono text-[10px]">{{ d.newDeviceId || '—' }}</bdi></p>
-              <p><span class="font-medium">دستگاه قبلی:</span> <bdi dir="ltr" class="font-mono text-[10px]">{{ d.oldTrustedDeviceId || '—' }}</bdi></p>
+              <p><span class="font-medium">دستگاه درخواستی:</span> {{ d.newDeviceName || '—' }} ({{ deviceTypeLabel(d.newDevicePlatform) }})</p>
               <p><span class="font-medium">دلیل:</span> {{ d.replacementReason }}</p>
               @if (d.rejectionReason) {
                 <p><span class="font-medium">دلیل رد:</span> {{ d.rejectionReason }}</p>
@@ -365,6 +361,21 @@ export class DeviceReplacementRequestsPageComponent implements OnInit {
 
   formatDate(value: string | null | undefined): string {
     return this.persianDate.toJalaliString(value, 'persian', 'YYYY-MM-DD') || (value ?? '');
+  }
+
+  deviceTypeLabel(type?: string | null): string {
+    switch ((type ?? '').toLowerCase()) {
+      case 'android':
+        return 'اندروید';
+      case 'ios':
+        return 'iOS';
+      case 'web':
+        return 'وب';
+      case 'windows':
+        return 'ویندوز';
+      default:
+        return type || 'نامشخص';
+    }
   }
 
   isPendingStatus(status: unknown): boolean {

@@ -136,6 +136,54 @@ export class EmployeeDetailsComponent implements OnInit, OnDestroy {
     return `${emp.leaveStartTime.slice(0, 5)} تا ${emp.leaveEndTime.slice(0, 5)}`;
   }
 
+  getDeviceStatusLabel(status?: string | null): string {
+    switch (status) {
+      case 'Active':
+        return 'فعال';
+      case 'Pending':
+        return 'در انتظار تأیید';
+      case 'Replaced':
+        return 'جایگزین شده';
+      case 'Revoked':
+        return 'لغو شده';
+      case 'Deactivated':
+        return 'غیرفعال';
+      default:
+        return 'نامشخص';
+    }
+  }
+
+  getDeviceStatusTone(status?: string | null): 'success' | 'warning' | 'neutral' | 'danger' {
+    switch (status) {
+      case 'Active':
+        return 'success';
+      case 'Pending':
+        return 'warning';
+      case 'Replaced':
+        return 'neutral';
+      case 'Revoked':
+      case 'Deactivated':
+        return 'danger';
+      default:
+        return 'neutral';
+    }
+  }
+
+  getDeviceTypeLabel(type?: string | null): string {
+    switch ((type ?? '').toLowerCase()) {
+      case 'android':
+        return 'اندروید';
+      case 'ios':
+        return 'iOS';
+      case 'web':
+        return 'وب';
+      case 'windows':
+        return 'ویندوز';
+      default:
+        return type || 'نامشخص';
+    }
+  }
+
   ngOnDestroy(): void {
     this.clearProfileImage();
   }
