@@ -95,7 +95,18 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
 
   onEmployeeChange(id: string): void {
     this.selectedEmployeeId.set(id);
-    this.form.get('employeeId')?.setValue(id);
+    this.editingId.set(null);
+    this.form.reset({
+      employeeId: id,
+      period: IncentiveLeavePeriod.Monthly,
+      unit: IncentiveLeaveUnit.Hours,
+      allocatedAmount: 1,
+      effectiveStartDate: '',
+      expirationDate: '',
+      description: '',
+      autoApproveLateArrival: true,
+      autoApproveEarlyDeparture: true,
+    });
     this.loadData(id);
   }
 
