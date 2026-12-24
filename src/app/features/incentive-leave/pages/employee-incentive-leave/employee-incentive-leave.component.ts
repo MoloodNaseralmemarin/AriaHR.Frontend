@@ -165,6 +165,15 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
   onUsageTypeChange(value: number): void {
     this.selectedUsageType.set(value);
     this.form.get('usageType')?.setValue(value);
+
+    const reasonControl = this.form.get('reason');
+    if (value === IncentiveLeaveUsageType.FullDayAbsence) {
+      reasonControl?.setValidators([Validators.required]);
+    } else {
+      reasonControl?.clearValidators();
+    }
+    reasonControl?.updateValueAndValidity({ emitEvent: false });
+
     // A changed usage type represents a new operation.
     this.idempotencyKey.set(null);
     this.idempotencyFingerprint.set(null);
