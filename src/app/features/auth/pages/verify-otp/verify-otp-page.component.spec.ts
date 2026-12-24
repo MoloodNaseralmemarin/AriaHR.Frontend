@@ -10,6 +10,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
   let component: VerifyOtpPageComponent;
   let fixture: ComponentFixture<VerifyOtpPageComponent>;
   let mockAuthService: { verifyOtp: any; resendOtp: any; getDefaultDashboardRoute: any };
+  let mockTrustedDeviceFlow: { ensureDevice: any; persistForAuthenticatedUser: any };
   let navigateSpy: any;
 
   beforeEach(async () => {
@@ -21,6 +22,10 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       resendOtp: vi.fn().mockReturnValue(of({ success: true })),
       getDefaultDashboardRoute: vi.fn().mockReturnValue('/employee/dashboard'),
     };
+    mockTrustedDeviceFlow = {
+      ensureDevice: vi.fn().mockResolvedValue(null),
+      persistForAuthenticatedUser: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [VerifyOtpPageComponent],
@@ -28,7 +33,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
         { provide: AuthService, useValue: mockAuthService },
         {
           provide: TrustedDeviceFlowService,
-          useValue: { ensureDevice: vi.fn().mockResolvedValue(null) },
+          useValue: mockTrustedDeviceFlow,
         },
         provideRouter([]),
       ],
@@ -362,5 +367,25 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     await fixture.whenStable();
 
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
+  });
+
+  it('should send complete trusted-device metadata with OTP verification and persist it for the authenticated user', async () => {
+    const device = {
+      deviceId: 'device-key-thumbprint',
+      deviceName: 'Chrome on Windows',
+      platform: 'web',
+      publicKeyPem: '-----BEGIN PUBLIC KEY-----\\nTEST\\n-----END PUBLIC KEY-----',
+      keyAlgorithm: 'RS256',
+      keyId: 'device-key-thumbprint',
+      status: 'Active',
+      createdAtUtc: new Date().toISOString(),
+    };
+    mockTrustedDeviceFlow.ensureDevice.mockResolvedValue(device);
+    component.digits.set(['2', '4', '6', '8']);
+
+    await component.onSubmit();
+
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2468', device);
+    expect(mockTrustedDeviceFlow.persistForAuthenticatedUser).toHaveBeenCalledWith(device);
   });
 });
