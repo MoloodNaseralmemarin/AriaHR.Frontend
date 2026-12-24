@@ -87,31 +87,31 @@
             (click)="setStatusFilter('all')"
             [ngClass]="selectedStatusFilter() === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
             class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
-          >همه</button>
+          >همه <span class="mr-1 rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px]">{{ summary().totalCount | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('pending')"
             [ngClass]="selectedStatusFilter() === 'pending' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
             class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
-          >در انتظار</button>
+          >در انتظار <span class="mr-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px]">{{ pendingCount() | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('approved')"
             [ngClass]="selectedStatusFilter() === 'approved' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
             class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
-          >تأیید شده</button>
+          >تأیید شده <span class="mr-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px]">{{ approvedCount() | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('rejected')"
             [ngClass]="selectedStatusFilter() === 'rejected' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
             class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
-          >رد شده</button>
+          >رد شده <span class="mr-1 rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px]">{{ rejectedCount() | persianDigits }}</span></button>
         </div>
       </div>
     </div>
 
     <div class="flex items-center justify-between text-xs text-slate-500">
-      <span>نمایش {{ filteredRequests().length | persianDigits }} درخواست از {{ requests().length | persianDigits }}</span>
+      <span>نمایش {{ resultStart | persianDigits }} تا {{ resultEnd | persianDigits }} از {{ filteredRequests().length | persianDigits }} درخواست</span><span>هر صفحه {{ pageSize | persianDigits }} مورد</span>
     </div>
 
     <!-- Empty State -->
@@ -136,7 +136,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            <tr *ngFor="let req of filteredRequests()" class="transition hover:bg-slate-50/80">
+            <tr *ngFor="let req of paginatedRequests()" class="transition hover:bg-slate-50/80">
               <td class="whitespace-nowrap px-4 py-4 font-semibold text-slate-800">
                 {{ req.employeeName || req.employeeFullName || 'ثبت نشده' }}
               </td>
@@ -176,7 +176,7 @@
 
     <!-- Responsive cards use the same breakpoint, border, radius and spacing as employee list -->
     <div *ngIf="filteredRequests().length > 0" class="grid grid-cols-1 gap-3 xl:hidden">
-      <article *ngFor="let req of filteredRequests()" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300">
+      <article *ngFor="let req of paginatedRequests()" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
             <p class="truncate text-sm font-bold text-slate-800">{{ req.employeeName || req.employeeFullName || 'ثبت نشده' }}</p>
@@ -206,5 +206,13 @@
         </div>
       </article>
     </div>
+
+    @if (totalPages() > 1) {
+      <nav class="flex items-center justify-center gap-2 pt-2" aria-label="صفحه‌بندی درخواست‌های مرخصی">
+        <button type="button" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() <= 1" class="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">قبلی</button>
+        <span class="min-w-24 text-center text-xs text-slate-500">صفحه {{ currentPage() | persianDigits }} از {{ totalPages() | persianDigits }}</span>
+        <button type="button" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() >= totalPages()" class="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">بعدی</button>
+      </nav>
+    }
   </section>
 </div>

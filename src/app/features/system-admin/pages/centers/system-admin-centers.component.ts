@@ -21,6 +21,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
 import { toAsciiDigits } from '../../../../shared/utils/time.util';
 
 type CenterFilter = 'all' | 'active' | 'inactive';
+type CenterSort = 'name' | 'newest' | 'type' | 'status';
 
 const PAGE_SIZE = 10;
 
@@ -51,6 +52,7 @@ export class SystemAdminCentersComponent implements OnInit {
   readonly filter = signal<CenterFilter>('all');
   readonly page = signal(1);
   readonly pageSize = PAGE_SIZE;
+  readonly sort = signal<CenterSort>('newest');
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
@@ -60,6 +62,11 @@ export class SystemAdminCentersComponent implements OnInit {
   readonly pendingStatus = signal<OrganizationListItemDto | null>(null);
   /** Id of the center whose status request is in flight. */
   readonly updatingId = signal<string | null>(null);
+
+  readonly summary = computed(() => {
+    const list = this.organizations();
+    return { total: list.length, active: list.filter((item) => item.isActive).length, inactive: list.filter((item) => !item.isActive).length };
+  });
 
   readonly filteredOrganizations = computed(() => {
     const text = toAsciiDigits(this.query().trim()).toLowerCase();
@@ -82,9 +89,18 @@ export class SystemAdminCentersComponent implements OnInit {
     });
   });
 
-  readonly totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredOrganizations().length / this.pageSize))
-  );
+  readonly sortedOrganizations = computed(() => {
+    const list = [...this.filteredOrganizations()];
+    switch (this.sort()) {
+      case 'name': return list.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'fa'));
+      case 'type': return list.sort((a, b) => this.getTypeLabel(a).localeCompare(this.getTypeLabel(b), 'fa'));
+      case 'status': return list.sort((a, b) => Number(b.isActive) - Number(a.isActive));
+      case 'newest':
+      default: return list.sort((a, b) => new Date(b.createdAtUtc ?? 0).getTime() - new Date(a.createdAtUtc ?? 0).getTime());
+    }
+  });
+
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.sortedOrganizations().length / this.pageSize)));
 
   readonly currentPage = computed(() =>
     Math.min(Math.max(1, this.page()), this.totalPages())
@@ -92,7 +108,7 @@ export class SystemAdminCentersComponent implements OnInit {
 
   readonly paginatedOrganizations = computed(() => {
     const start = (this.currentPage() - 1) * this.pageSize;
-    return this.filteredOrganizations().slice(start, start + this.pageSize);
+    return this.sortedOrganizations().slice(start, start + this.pageSize);
   });
 
   ngOnInit(): void {
@@ -130,6 +146,14 @@ export class SystemAdminCentersComponent implements OnInit {
     this.filter.set(filter);
     this.page.set(1);
   }
+
+  setSort(sort: CenterSort): void {
+    this.sort.set(sort);
+    this.page.set(1);
+  }
+
+  get resultStart(): number { return this.sortedOrganizations().length ? (this.currentPage() - 1) * this.pageSize + 1 : 0; }
+  get resultEnd(): number { return Math.min(this.currentPage() * this.pageSize, this.sortedOrganizations().length); }
 
   goToPage(page: number): void {
     if (page < 1 || page > this.totalPages()) return;
