@@ -86,6 +86,7 @@ export class EmployeeBottomNavComponent {
     { label: 'دستگاه‌های من', route: '/employee/devices', icon: 'devices' },
     { label: 'تنظیمات حساب', route: '/employee/settings', icon: 'settings' },
     { label: 'پروفایل من', route: '/employee/profile', icon: 'profile' },
+    { label: 'مرخصی تشویقی', route: '/employee/incentive-leave', icon: 'leave' },
   ]);
 
   openMoreDrawer(): void {
