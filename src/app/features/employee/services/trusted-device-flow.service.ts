@@ -84,6 +84,27 @@ export class TrustedDeviceFlowService {
   }
 
   /**
+   * Moves a device created before authentication from the anonymous storage key
+   * to the authenticated employee key. This preserves the same private key
+   * after a page reload or a later login.
+   */
+  persistForAuthenticatedUser(device: StoredTrustedDevice): void {
+    const userId = this.authService.userDetails()?.id ?? this.authService.currentUser()?.id;
+    if (!userId || typeof localStorage === 'undefined') {
+      return;
+    }
+
+    try {
+      localStorage.setItem(`${STORAGE_PREFIX}${userId}`, JSON.stringify(device));
+      localStorage.removeItem(`${STORAGE_PREFIX}default`);
+      this.device.set(device);
+    } catch {
+      // Keep the in-memory device; storage may be blocked or full.
+      this.device.set(device);
+    }
+  }
+
+  /**
    * Builds the three signing fields for one attendance call.
    *
    * Always requests a new challenge. Any client-side or server-side failure
