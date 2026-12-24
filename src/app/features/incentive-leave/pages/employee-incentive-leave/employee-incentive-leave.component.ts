@@ -1,0 +1,276 @@
+import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { NotificationService } from '../../../../core/services/notification.service';
+import { PersianDateService } from '../../../../core/services/persian-date.service';
+import { IncentiveLeaveService } from '../../services/incentive-leave.service';
+import {
+  IncentiveLeaveEntitlement,
+  IncentiveLeaveUsage,
+  IncentiveLeaveBalanceResponse,
+  IncentiveLeaveUsageType,
+  IncentiveLeaveUnit,
+  IncentiveLeavePeriod,
+} from '../../models/incentive-leave.model';
+import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
+import { TimeInputComponent } from '../../../../shared/components/time-input/time-input.component';
+import { SelectOption } from '../../../../shared/components/custom-select/custom-select.component';
+import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
+import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
+
+@Component({
+  selector: 'app-employee-incentive-leave',
+  standalone: true,
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    JalaliDatePickerComponent,
+    TimeInputComponent,
+    EmptyStateComponent,
+    SkeletonLoaderComponent,
+    PersianDigitsPipe,
+    JalaliPipe,
+  ],
+  templateUrl: './employee-incentive-leave.component.html',
+  styleUrls: ['./employee-incentive-leave.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class EmployeeIncentiveLeaveComponent implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly persianDateService = inject(PersianDateService);
+  private readonly incentiveLeaveService = inject(IncentiveLeaveService);
+
+  readonly isLoading = signal<boolean>(true);
+  readonly errorMessage = signal<string | null>(null);
+  readonly entitlements = signal<IncentiveLeaveEntitlement[]>([]);
+  readonly balances = signal<Record<string, IncentiveLeaveBalanceResponse>>({});
+  readonly usages = signal<IncentiveLeaveUsage[]>([]);
+  readonly isSubmitting = signal<boolean>(false);
+  readonly cancellingId = signal<string | null>(null);
+
+  readonly selectedUsageType = signal<number>(IncentiveLeaveUsageType.LateArrival);
+  readonly idempotencyKey = signal<string | null>(null);
+
+  readonly usageTypeOptions: SelectOption[] = [
+    { value: IncentiveLeaveUsageType.LateArrival, label: 'تأخیر مجاز' },
+    { value: IncentiveLeaveUsageType.EarlyDeparture, label: 'خروج زودتر' },
+    { value: IncentiveLeaveUsageType.FullDayAbsence, label: 'غیبت یک روز کامل' },
+  ];
+
+  readonly entitlementOptions = computed<SelectOption[]>(() =>
+    this.entitlements().map((e) => ({
+      value: e.id,
+      label: `${this.periodLabel(e.period)} - ${this.unitLabel(e.unit)} (${e.allocatedAmount})`,
+    }))
+  );
+
+  readonly form: FormGroup = this.fb.group({
+    entitlementId: ['', [Validators.required]],
+    usageType: [IncentiveLeaveUsageType.LateArrival, [Validators.required]],
+    amount: [1, [Validators.required, Validators.min(0.01)]],
+    date: ['', [Validators.required]],
+    startTime: [''],
+    endTime: [''],
+    reason: [''],
+  });
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  private load(): void {
+    const employeeId = this.authService.userDetails()?.id;
+    if (!employeeId) {
+      this.errorMessage.set('اطلاعات کاربر یافت نشد.');
+      this.isLoading.set(false);
+      return;
+    }
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+    this.incentiveLeaveService.getEntitlements(employeeId).subscribe({
+      next: (items) => {
+        this.entitlements.set(items);
+        this.loadBalances(items);
+        this.loadUsages(employeeId);
+        this.isLoading.set(false);
+      },
+      error: (err) => {
+        this.errorMessage.set(this.parseError(err));
+        this.isLoading.set(false);
+      },
+    });
+  }
+
+  private loadBalances(items: IncentiveLeaveEntitlement[]): void {
+    const map: Record<string, IncentiveLeaveBalanceResponse> = {};
+    items.forEach((e) => {
+      this.incentiveLeaveService.getEntitlementBalance(e.id).subscribe({
+        next: (b) => {
+          map[e.id] = b;
+          this.balances.set({ ...map });
+        },
+        error: () => {},
+      });
+    });
+    this.balances.set(map);
+  }
+
+  private loadUsages(employeeId: string): void {
+    this.incentiveLeaveService.getUsages({ employeeId }).subscribe({
+      next: (items) => this.usages.set(items),
+      error: () => {},
+    });
+  }
+
+  onUsageTypeSelect(event: Event): void {
+    const value = (event.target as HTMLSelectElement | null)?.value;
+    this.onUsageTypeChange(Number(value));
+  }
+
+  onUsageTypeChange(value: number): void {
+    this.selectedUsageType.set(value);
+    this.form.get('usageType')?.setValue(value);
+    // reset idempotency key for new usage
+    this.idempotencyKey.set(null);
+  }
+
+  submit(): void {
+    if (this.isSubmitting()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const employeeId = this.authService.userDetails()?.id;
+    if (!employeeId) return;
+
+    const v = this.form.value;
+    const usageType = Number(v.usageType);
+    // idempotency key handling
+    if (usageType === IncentiveLeaveUsageType.LateArrival || usageType === IncentiveLeaveUsageType.EarlyDeparture) {
+      if (!this.idempotencyKey()) {
+        this.idempotencyKey.set(this.generateKey());
+      }
+    }
+
+    const payload: any = {
+      entitlementId: v.entitlementId,
+      usageType,
+      amount: Number(v.amount),
+      date: v.date,
+      reason: v.reason ? v.reason.trim() : undefined,
+    };
+    if (v.startTime) payload.startTime = this.normalizeTime(v.startTime);
+    if (v.endTime) payload.endTime = this.normalizeTime(v.endTime);
+    if (this.idempotencyKey()) payload.idempotencyKey = this.idempotencyKey();
+
+    this.isSubmitting.set(true);
+    this.incentiveLeaveService.createUsage(payload).subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.notificationService.showSuccess?.('درخواست با موفقیت ثبت شد.');
+        this.idempotencyKey.set(null);
+        this.form.reset({
+          entitlementId: v.entitlementId,
+          usageType: usageType,
+          amount: usageType === IncentiveLeaveUsageType.FullDayAbsence ? 1 : 1,
+          date: '',
+          startTime: '',
+          endTime: '',
+          reason: '',
+        });
+        const eid = employeeId;
+        this.loadUsages(eid);
+        this.loadBalances(this.entitlements());
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        this.notificationService.showError(this.parseError(err));
+      },
+    });
+  }
+
+  cancelUsage(usage: IncentiveLeaveUsage): void {
+    if (this.cancellingId()) return;
+    if (!confirm('آیا از لغو این درخواست اطمینان دارید؟')) return;
+    this.cancellingId.set(usage.id);
+    this.incentiveLeaveService.cancelUsage(usage.id).subscribe({
+      next: () => {
+        this.cancellingId.set(null);
+        const employeeId = this.authService.userDetails()?.id;
+        if (employeeId) this.loadUsages(employeeId);
+        this.notificationService.showSuccess?.('درخواست لغو شد.');
+      },
+      error: (err) => {
+        this.cancellingId.set(null);
+        this.notificationService.showError(this.parseError(err));
+      },
+    });
+  }
+
+  canCancel(usage: IncentiveLeaveUsage): boolean {
+    const s = String(usage.status ?? '').toLowerCase();
+    return s === 'pending' || s === 'approved' || s === '1' || usage.status === 1 || usage.status === 0;
+  }
+
+  periodLabel(p: number): string {
+    switch (p) {
+      case IncentiveLeavePeriod.Weekly: return 'هفتگی';
+      case IncentiveLeavePeriod.Monthly: return 'ماهانه';
+      case IncentiveLeavePeriod.Yearly: return 'سالانه';
+      default: return 'نامشخص';
+    }
+  }
+
+  unitLabel(u: number): string {
+    return u === IncentiveLeaveUnit.Hours ? 'ساعت' : 'روز';
+  }
+
+  usageTypeLabel(t: number): string {
+    switch (t) {
+      case IncentiveLeaveUsageType.LateArrival: return 'تأخیر مجاز';
+      case IncentiveLeaveUsageType.EarlyDeparture: return 'خروج زودتر';
+      case IncentiveLeaveUsageType.FullDayAbsence: return 'غیبت یک روز کامل';
+      default: return 'نامشخص';
+    }
+  }
+
+  statusLabel(s: any): string {
+    const v = String(s ?? '').toLowerCase();
+    if (v === '0' || v === 'pending') return 'در انتظار';
+    if (v === '1' || v === 'approved') return 'تأیید شده';
+    if (v === '2' || v === 'rejected') return 'رد شده';
+    if (v === '3' || v === 'cancelled') return 'لغو شده';
+    return String(s ?? 'نامشخص');
+  }
+
+  balanceFor(id: string): IncentiveLeaveBalanceResponse | undefined {
+    return this.balances()[id];
+  }
+
+  isFullDay(): boolean {
+    return this.selectedUsageType() === IncentiveLeaveUsageType.FullDayAbsence;
+  }
+
+  private normalizeTime(v: string): string {
+    if (!v) return v;
+    return v.length === 5 ? `${v}:00` : v;
+  }
+
+  private generateKey(): string {
+    try {
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+      }
+    } catch {}
+    return `ilk-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  private parseError(err: any): string {
+    return err?.error?.detail || err?.error?.message || err?.error?.title || err?.message || 'خطا در ارتباط با سرور.';
+  }
+}
