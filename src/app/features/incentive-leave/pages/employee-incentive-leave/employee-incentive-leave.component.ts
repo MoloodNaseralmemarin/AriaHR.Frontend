@@ -220,7 +220,6 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
     }
     if (v.startTime) payload.startTime = this.normalizeTime(v.startTime);
     if (v.endTime) payload.endTime = this.normalizeTime(v.endTime);
-    if (this.idempotencyKey()) payload.idempotencyKey = this.idempotencyKey();
 
     this.isSubmitting.set(true);
     this.incentiveLeaveService.createUsage(payload).subscribe({
