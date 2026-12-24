@@ -75,8 +75,11 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    const orgId = this.authService.userDetails()?.organizationId ?? undefined;
-    this.employeeService.getEmployees(orgId ?? undefined).subscribe({
+    const currentUser = this.authService.userDetails();
+    const systemAdminOrganizationId = currentUser?.roles?.includes('SystemAdmin')
+      ? currentUser.organizationId ?? undefined
+      : undefined;
+    this.employeeService.getEmployees(systemAdminOrganizationId).subscribe({
       next: (items: EmployeeResponseDto[]) => {
         this.employees.set(items);
         this.isLoadingEmployees.set(false);
@@ -114,7 +117,7 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
     const orgId = this.authService.userDetails()?.organizationId ?? undefined;
     this.incentiveLeaveService.getUsages(orgId ? { organizationId: orgId } : undefined).subscribe({
       next: (items: IncentiveLeaveUsage[]) => {
-        this.reviewUsages.set(items.filter((u) => u.usageType === 3 && (String(u.status).toLowerCase() === 'pending' || u.status === 0)));
+        this.reviewUsages.set(items.filter((u) => u.usageType === 3 && (String(u.status).toLowerCase() === 'pending' || u.status === 1)));
       },
       error: () => {},
     });
@@ -161,8 +164,18 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
 
     this.isSubmitting.set(true);
     const editId = this.editingId();
+    const updatePayload: UpdateIncentiveLeaveEntitlementRequest = {
+      period: payload.period,
+      unit: payload.unit,
+      allocatedAmount: payload.allocatedAmount,
+      effectiveStartDate: payload.effectiveStartDate,
+      expirationDate: payload.expirationDate,
+      description: payload.description,
+      autoApproveLateArrival: payload.autoApproveLateArrival,
+      autoApproveEarlyDeparture: payload.autoApproveEarlyDeparture,
+    };
     const obs = editId
-      ? this.incentiveLeaveService.updateEntitlement(editId, payload as any)
+      ? this.incentiveLeaveService.updateEntitlement(editId, updatePayload)
       : this.incentiveLeaveService.createEntitlement(payload);
 
     obs.subscribe({
@@ -262,10 +275,10 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   }
   statusLabel(s: any): string {
     const v = String(s ?? '').toLowerCase();
-    if (v === '0' || v === 'pending') return 'در انتظار';
-    if (v === '1' || v === 'approved') return 'تأیید شده';
-    if (v === '2' || v === 'rejected') return 'رد شده';
-    if (v === '3' || v === 'cancelled') return 'لغو شده';
+    if (v === '1' || v === 'pending') return 'در انتظار';
+    if (v === '2' || v === 'approved') return 'تأیید شده';
+    if (v === '3' || v === 'rejected') return 'رد شده';
+    if (v === '4' || v === 'cancelled') return 'لغو شده';
     return String(s ?? 'نامشخص');
   }
   balanceFor(id: string): IncentiveLeaveBalanceResponse | undefined { return this.balances()[id]; }
