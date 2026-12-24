@@ -29,3 +29,5 @@ jobs:
         run: npm run build
       - name: Unit tests
         run: npm test -- --watch=false
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
