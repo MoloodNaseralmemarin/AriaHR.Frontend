@@ -39,6 +39,18 @@ export class AuthApiService {
     if (request.deviceInfo) {
       payload['deviceInfo'] = request.deviceInfo;
     }
+    if (request.deviceName) {
+      payload['deviceName'] = request.deviceName;
+    }
+    if (request.platform) {
+      payload['platform'] = request.platform;
+    }
+    if (request.publicKey) {
+      payload['publicKey'] = request.publicKey;
+    }
+    if (request.keyAlgorithm) {
+      payload['keyAlgorithm'] = request.keyAlgorithm;
+    }
     return this.http.post<VerifyOtpResponseDto>(
       `${this.baseUrl}/api/auth/verify-otp`,
       payload
