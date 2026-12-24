@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
 import { IncentiveLeaveService } from '../../services/incentive-leave.service';
@@ -40,7 +39,6 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 })
 export class EmployeeIncentiveLeaveComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
-  private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
   private readonly persianDateService = inject(PersianDateService);
   private readonly incentiveLeaveService = inject(IncentiveLeaveService);
@@ -63,7 +61,7 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
   ];
 
   readonly entitlementOptions = computed<SelectOption[]>(() =>
-    this.entitlements().map((e) => ({
+    this.availableEntitlements().map((e) => ({
       value: e.id,
       label: `${this.periodLabel(e.period)} - ${this.unitLabel(e.unit)} (${e.allocatedAmount})`,
     }))
@@ -84,19 +82,25 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
   }
 
   private load(): void {
-    const employeeId = this.authService.userDetails()?.id;
-    if (!employeeId) {
-      this.errorMessage.set('اطلاعات کاربر یافت نشد.');
-      this.isLoading.set(false);
-      return;
-    }
     this.isLoading.set(true);
     this.errorMessage.set(null);
-    this.incentiveLeaveService.getEntitlements(employeeId).subscribe({
+    this.incentiveLeaveService.getEntitlements().subscribe({
       next: (items) => {
         this.entitlements.set(items);
         this.loadBalances(items);
-        this.loadUsages(employeeId);
+
+        const firstActive = items.find((item) => item.isActive === true);
+        const defaultUsageType = firstActive?.unit === IncentiveLeaveUnit.Days
+          ? IncentiveLeaveUsageType.FullDayAbsence
+          : IncentiveLeaveUsageType.LateArrival;
+        this.selectedEntitlementId.set(firstActive?.id ?? null);
+        this.selectedUsageType.set(defaultUsageType);
+        this.form.patchValue({
+          entitlementId: firstActive?.id ?? '',
+          usageType: defaultUsageType,
+        });
+
+        this.loadUsages();
         this.isLoading.set(false);
       },
       error: (err) => {
@@ -120,11 +124,21 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
     this.balances.set(map);
   }
 
-  private loadUsages(employeeId: string): void {
-    this.incentiveLeaveService.getUsages({ employeeId }).subscribe({
+  private loadUsages(): void {
+    this.incentiveLeaveService.getUsages().subscribe({
       next: (items) => this.usages.set(items),
       error: () => {},
     });
+  }
+
+  onEntitlementSelect(event: Event): void {
+    const entitlementId = (event.target as HTMLSelectElement | null)?.value || null;
+    this.selectedEntitlementId.set(entitlementId);
+    const entitlement = this.availableEntitlements().find((item) => item.id === entitlementId);
+    const defaultUsageType = entitlement?.unit === IncentiveLeaveUnit.Days
+      ? IncentiveLeaveUsageType.FullDayAbsence
+      : IncentiveLeaveUsageType.LateArrival;
+    this.onUsageTypeChange(defaultUsageType);
   }
 
   onUsageTypeSelect(event: Event): void {
@@ -135,8 +149,9 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
   onUsageTypeChange(value: number): void {
     this.selectedUsageType.set(value);
     this.form.get('usageType')?.setValue(value);
-    // reset idempotency key for new usage
+    // A changed usage type represents a new operation.
     this.idempotencyKey.set(null);
+    this.idempotencyFingerprint.set(null);
   }
 
   submit(): void {
@@ -145,25 +160,48 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
-    const employeeId = this.authService.userDetails()?.id;
-    if (!employeeId) return;
-
     const v = this.form.value;
     const usageType = Number(v.usageType);
-    // idempotency key handling
-    if (usageType === IncentiveLeaveUsageType.LateArrival || usageType === IncentiveLeaveUsageType.EarlyDeparture) {
-      if (!this.idempotencyKey()) {
-        this.idempotencyKey.set(this.generateKey());
-      }
+    const entitlement = this.availableEntitlements().find((item) => item.id === v.entitlementId);
+    if (!entitlement) {
+      this.notificationService.showError('سهمیه فعال معتبری برای استفاده انتخاب نشده است.');
+      return;
     }
 
-    const payload: any = {
+    const isHourlyUsage = usageType === IncentiveLeaveUsageType.LateArrival
+      || usageType === IncentiveLeaveUsageType.EarlyDeparture;
+    if ((entitlement.unit === IncentiveLeaveUnit.Hours && !isHourlyUsage)
+      || (entitlement.unit === IncentiveLeaveUnit.Days && usageType !== IncentiveLeaveUsageType.FullDayAbsence)) {
+      this.notificationService.showError('نوع استفاده با واحد سهمیه انتخاب‌شده سازگار نیست.');
+      return;
+    }
+
+    const payload: CreateIncentiveLeaveUsageRequest = {
       entitlementId: v.entitlementId,
-      usageType,
+      usageType: usageType as 1 | 2 | 3,
       amount: Number(v.amount),
       date: v.date,
       reason: v.reason ? v.reason.trim() : undefined,
     };
+    if (isHourlyUsage) {
+      const fingerprint = JSON.stringify({
+        entitlementId: v.entitlementId,
+        usageType,
+        amount: Number(v.amount),
+        date: v.date,
+        startTime: v.startTime || null,
+        endTime: v.endTime || null,
+        reason: v.reason ? v.reason.trim() : null,
+      });
+      if (!this.idempotencyKey() || this.idempotencyFingerprint() !== fingerprint) {
+        this.idempotencyKey.set(this.generateKey());
+        this.idempotencyFingerprint.set(fingerprint);
+      }
+      payload.idempotencyKey = this.idempotencyKey() ?? undefined;
+    } else {
+      this.idempotencyKey.set(null);
+      this.idempotencyFingerprint.set(null);
+    }
     if (v.startTime) payload.startTime = this.normalizeTime(v.startTime);
     if (v.endTime) payload.endTime = this.normalizeTime(v.endTime);
     if (this.idempotencyKey()) payload.idempotencyKey = this.idempotencyKey();
@@ -174,6 +212,7 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
         this.isSubmitting.set(false);
         this.notificationService.showSuccess?.('درخواست با موفقیت ثبت شد.');
         this.idempotencyKey.set(null);
+        this.idempotencyFingerprint.set(null);
         this.form.reset({
           entitlementId: v.entitlementId,
           usageType: usageType,
@@ -183,8 +222,7 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
           endTime: '',
           reason: '',
         });
-        const eid = employeeId;
-        this.loadUsages(eid);
+        this.loadUsages();
         this.loadBalances(this.entitlements());
       },
       error: (err) => {
@@ -201,8 +239,7 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
     this.incentiveLeaveService.cancelUsage(usage.id).subscribe({
       next: () => {
         this.cancellingId.set(null);
-        const employeeId = this.authService.userDetails()?.id;
-        if (employeeId) this.loadUsages(employeeId);
+        this.loadUsages();
         this.notificationService.showSuccess?.('درخواست لغو شد.');
       },
       error: (err) => {
@@ -214,7 +251,7 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
 
   canCancel(usage: IncentiveLeaveUsage): boolean {
     const s = String(usage.status ?? '').toLowerCase();
-    return s === 'pending' || s === 'approved' || s === '1' || usage.status === 1 || usage.status === 0;
+    return s === 'pending' || s === 'approved' || s === '1' || s === '2';
   }
 
   periodLabel(p: number): string {
@@ -241,10 +278,10 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
 
   statusLabel(s: any): string {
     const v = String(s ?? '').toLowerCase();
-    if (v === '0' || v === 'pending') return 'در انتظار';
-    if (v === '1' || v === 'approved') return 'تأیید شده';
-    if (v === '2' || v === 'rejected') return 'رد شده';
-    if (v === '3' || v === 'cancelled') return 'لغو شده';
+    if (v === '1' || v === 'pending') return 'در انتظار';
+    if (v === '2' || v === 'approved') return 'تأیید شده';
+    if (v === '3' || v === 'rejected') return 'رد شده';
+    if (v === '4' || v === 'cancelled') return 'لغو شده';
     return String(s ?? 'نامشخص');
   }
 
