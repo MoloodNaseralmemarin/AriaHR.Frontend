@@ -109,6 +109,7 @@ export class EmployeeSidebarNavComponent {
     { label: 'داشبورد', route: '/employee/dashboard', icon: 'dashboard' },
     { label: 'تردد و حضور', route: '/employee/attendance', icon: 'attendance' },
     { label: 'مرخصی‌ها', route: '/employee/leave-requests', icon: 'leave' },
+    { label: 'مرخصی تشویقی', route: '/employee/incentive-leave', icon: 'leave' },
     { label: 'اعلان‌ها', route: '/employee/notifications', icon: 'notifications', badge: this.unreadCount() },
     { label: 'دستگاه‌های من', route: '/employee/devices', icon: 'devices' },
     { label: 'تنظیمات', route: '/employee/settings', icon: 'settings' },
