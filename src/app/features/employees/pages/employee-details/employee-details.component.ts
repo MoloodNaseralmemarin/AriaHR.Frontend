@@ -72,6 +72,15 @@ export class EmployeeDetailsComponent implements OnInit, OnDestroy {
     this.loadEmployee(id);
   }
 
+  retryLoad(): void {
+    const id = this.route.snapshot.paramMap.get('id');
+    if (!id) {
+      this.errorMessage.set('شناسه کارمند نامعتبر است.');
+      return;
+    }
+    this.loadEmployee(id);
+  }
+
   loadEmployee(id: string): void {
     this.isLoading.set(true);
     this.errorMessage.set(null);
