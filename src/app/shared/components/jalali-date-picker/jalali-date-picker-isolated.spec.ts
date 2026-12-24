@@ -32,7 +32,7 @@ describe('JalaliDatePickerComponent (Isolated Unit Tests)', () => {
     expect(picker.yearInput()).toBe('۱۴۰۵');
   });
 
-  it('should format continuous user input in YYYY-MM-DD format with ASCII digits', () => {
+  it('should convert segmented user input to the Gregorian model value', () => {
     const injector = createEnvironmentInjector([
       { provide: PersianDateService, useClass: PersianDateService },
     ], {} as EnvironmentInjector);
@@ -50,11 +50,9 @@ describe('JalaliDatePickerComponent (Isolated Unit Tests)', () => {
       lastOutput = val;
     });
 
-    const mockEvent = {
-      target: { value: '14050215' }
-    } as unknown as Event;
-
-    picker.onInputChange(mockEvent);
+    picker.onSegmentInput('day', { target: { value: '15' } } as unknown as Event);
+    picker.onSegmentSelect('month', { target: { value: '2' } } as unknown as Event);
+    picker.onSegmentInput('year', { target: { value: '1405' } } as unknown as Event);
 
     expect(picker.displayValue()).toBe('1405/02/15');
     expect(lastOutput).toBe('2026-05-05');
