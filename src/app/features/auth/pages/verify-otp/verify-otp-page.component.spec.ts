@@ -12,6 +12,16 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
   let mockAuthService: { verifyOtp: any; resendOtp: any; getDefaultDashboardRoute: any };
   let mockTrustedDeviceFlow: { ensureDevice: any; persistForAuthenticatedUser: any };
   let navigateSpy: any;
+  const mockDevice = {
+    deviceId: 'test-device-thumbprint',
+    deviceName: 'Chrome on Windows',
+    platform: 'web',
+    publicKeyPem: '-----BEGIN PUBLIC KEY-----\\nTEST\\n-----END PUBLIC KEY-----',
+    keyAlgorithm: 'RS256',
+    keyId: 'test-device-thumbprint',
+    status: 'Active',
+    createdAtUtc: '2026-12-24T00:00:00.000Z',
+  };
 
   beforeEach(async () => {
     // The page only works when the login flow handed it a mobile number.
@@ -23,7 +33,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
       getDefaultDashboardRoute: vi.fn().mockReturnValue('/employee/dashboard'),
     };
     mockTrustedDeviceFlow = {
-      ensureDevice: vi.fn().mockResolvedValue(null),
+      ensureDevice: vi.fn().mockResolvedValue(mockDevice),
       persistForAuthenticatedUser: vi.fn(),
     };
 
@@ -116,7 +126,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
 
     await fixture.whenStable();
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565', undefined);
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '2565', mockDevice);
     // A successful verification clears the boxes while navigating to the dashboard.
     expect(component.digits()).toEqual(['', '', '', '']);
   });
@@ -154,7 +164,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     }
 
     await fixture.whenStable();
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '7890', undefined);
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '7890', mockDevice);
     expect(component.digits()).toEqual(['', '', '', '']);
   });
 
@@ -176,7 +186,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
 
     await fixture.whenStable();
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '1234', undefined);
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '1234', mockDevice);
     expect(component.submitState()).toBe('error');
     expect(component.hasFailedAttempt()).toBe(true);
 
@@ -245,7 +255,7 @@ describe('VerifyOtpPageComponent (OTP flow & LTR alignment)', () => {
     await fixture.whenStable();
 
     expect(mockAuthService.verifyOtp).toHaveBeenCalledTimes(1);
-    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '1534', undefined);
+    expect(mockAuthService.verifyOtp).toHaveBeenCalledWith('09123456789', '1534', mockDevice);
   });
 
   it('Test F & Backspace: should move focus LEFT and clear digits correctly', () => {
