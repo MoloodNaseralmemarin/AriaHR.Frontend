@@ -322,18 +322,17 @@ export class VerifyOtpPageComponent implements OnInit, AfterViewInit, OnDestroy 
     this.submitState.set('loading');
     this.errorMessage.set('');
 
-    let deviceId: string | undefined;
+    let device: Awaited<ReturnType<TrustedDeviceFlowService['ensureDevice']>> | undefined;
     const flow = this.trustedDeviceFlow;
     if (flow) {
       try {
-        const device = await flow.ensureDevice();
-        deviceId = device?.deviceId;
+        device = (await flow.ensureDevice()) ?? undefined;
       } catch {
-        deviceId = undefined;
+        device = undefined;
       }
     }
 
-    this.authService.verifyOtp(currentPhone, this.fullCode(), deviceId).subscribe({
+    this.authService.verifyOtp(currentPhone, this.fullCode(), device).subscribe({
       next: (res: OtpVerifyResponse) => {
         if (res.success) {
           const targetRoute = this.authService.getDefaultDashboardRoute();
