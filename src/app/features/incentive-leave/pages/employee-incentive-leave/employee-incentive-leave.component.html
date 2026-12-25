@@ -117,11 +117,14 @@
                   <td class="px-2 py-2">{{ statusLabel(u.status) }}</td>
                   <td class="px-2 py-2">{{ u.reason || '-' }}</td>
                   <td class="px-2 py-2">
-                    @if (canCancel(u)) {
-                      <button (click)="cancelUsage(u)" [disabled]="cancellingId() === u.id" class="text-rose-600">
-                        {{ cancellingId() === u.id ? '...' : 'لغو' }}
-                      </button>
-                    }
+                    <div class="flex items-center gap-2">
+                      <app-view-details-action [ariaLabel]="'مشاهده جزئیات استفاده مرخصی تشویقی'" (activate)="showUsageDetails(u)"></app-view-details-action>
+                      @if (canCancel(u)) {
+                        <button (click)="cancelUsage(u)" [disabled]="cancellingId() === u.id" class="text-rose-600">
+                          {{ cancellingId() === u.id ? '...' : 'لغو' }}
+                        </button>
+                      }
+                    </div>
                   </td>
                 </tr>
               }
@@ -131,6 +134,12 @@
       }
     </div>
   }
+  <app-record-details-dialog
+    [open]="!!selectedUsage()"
+    title="جزئیات استفاده از مرخصی تشویقی"
+    [items]="selectedUsage() ? usageDetails(selectedUsage()!) : []"
+    (closed)="selectedUsage.set(null)"
+  ></app-record-details-dialog>
   <app-record-details-dialog
     [open]="!!selectedEntitlement()"
     title="جزئیات سهمیه مرخصی تشویقی"
