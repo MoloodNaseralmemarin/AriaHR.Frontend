@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { LeaveRequestService } from '../../services/leave-request.service';
 import { LeaveRequestDto, LeaveSummaryDto, LeaveType, LeaveRequestStatus } from '../../models/leave-request.model';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -21,6 +22,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
     CommonModule,
     RouterLink,
     PageHeaderComponent,
+    ListToolbarComponent,
     ViewDetailsActionComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
