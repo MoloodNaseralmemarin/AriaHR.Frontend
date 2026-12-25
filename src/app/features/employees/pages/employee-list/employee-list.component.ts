@@ -13,6 +13,7 @@ import { parseApiError } from '../../../../core/http/api-error.util';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -36,6 +37,7 @@ type EmployeeFilter = 'all' | 'active' | 'inactive';
     PageHeaderComponent,
     ListToolbarComponent,
     ListResultsMetaComponent,
+    ListPaginationComponent,
     ViewDetailsActionComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
@@ -73,6 +75,8 @@ export class EmployeeListComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly searchTerm = signal('');
   readonly activeFilter = signal<EmployeeFilter>('all');
+  readonly page = signal(1);
+  readonly pageSize = 10;
 
   readonly toastMessage = signal<string | null>(null);
   readonly toastTone = signal<ToastTone>('success');
@@ -128,6 +132,20 @@ export class EmployeeListComponent implements OnInit {
     return list;
   });
 
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredEmployees().length / this.pageSize)));
+  readonly currentPage = computed(() => Math.min(Math.max(1, this.page()), this.totalPages()));
+  readonly paginatedEmployees = computed(() => {
+    const start = (this.currentPage() - 1) * this.pageSize;
+    return this.filteredEmployees().slice(start, start + this.pageSize);
+  });
+
+  get resultStart(): number { return this.filteredEmployees().length ? (this.currentPage() - 1) * this.pageSize + 1 : 0; }
+  get resultEnd(): number { return Math.min(this.currentPage() * this.pageSize, this.filteredEmployees().length); }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages()) this.page.set(page);
+  }
+
   ngOnInit(): void {
     if (!this.authService.userDetails()) {
       this.authService.getCurrentUser().subscribe({
@@ -159,10 +177,12 @@ export class EmployeeListComponent implements OnInit {
 
   onSearchInput(value: string): void {
     this.searchTerm.set(value);
+    this.page.set(1);
   }
 
   setFilter(filter: EmployeeFilter): void {
     this.activeFilter.set(filter);
+    this.page.set(1);
   }
 
   loadImages(employees: EmployeeResponseDto[]): void {
