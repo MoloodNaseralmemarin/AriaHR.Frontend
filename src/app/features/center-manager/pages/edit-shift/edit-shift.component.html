@@ -98,7 +98,7 @@
       <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-5" novalidate>
         <!-- Shift Name -->
         <div>
-          <label for="name" class="mb-1.5 block text-xs font-semibold text-slate-700">
+          <label for="name" class="mb-1.5 block text-xs font-semibold text-slate-700 app-form-label">
             نام شیفت <span class="text-rose-500">*</span>
           </label>
           <input
@@ -107,7 +107,7 @@
             formControlName="name"
             [attr.maxlength]="maxNameLength"
             placeholder="مثلاً: شیفت صبح، شیفت شب"
-            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 app-form-control"
             [ngClass]="{ 'border-rose-300 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-100': isControlInvalid('name') }"
           />
           @if (nameErrorMessage(); as message) {
@@ -118,7 +118,7 @@
         <!-- Time Range (24h) -->
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
-            <label for="startTime" class="mb-1.5 block text-xs font-semibold text-slate-700">
+            <label for="startTime" class="mb-1.5 block text-xs font-semibold text-slate-700 app-form-label">
               ساعت شروع <span class="text-rose-500">*</span>
             </label>
             <app-time-input
@@ -132,7 +132,7 @@
           </div>
 
           <div>
-            <label for="endTime" class="mb-1.5 block text-xs font-semibold text-slate-700">
+            <label for="endTime" class="mb-1.5 block text-xs font-semibold text-slate-700 app-form-label">
               ساعت پایان <span class="text-rose-500">*</span>
             </label>
             <app-time-input
@@ -168,7 +168,7 @@
             formControlName="isActive"
             class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
           />
-          <label for="isActive" class="cursor-pointer select-none text-xs font-medium text-slate-700">
+          <label for="isActive" class="cursor-pointer select-none text-xs font-medium text-slate-700 app-form-label">
             شیفت کاری فعال باشد
           </label>
         </div>
