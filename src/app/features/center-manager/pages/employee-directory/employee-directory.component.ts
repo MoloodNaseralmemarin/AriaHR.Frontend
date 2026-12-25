@@ -5,6 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, finalize } from 'rxjs';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
+import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -19,7 +21,7 @@ import { parseApiError } from '../../../../core/http/api-error.util';
 @Component({
   selector: 'app-employee-directory',
   standalone: true,
-  imports: [CommonModule, RouterLink, PageHeaderComponent, ViewDetailsActionComponent, StatusBadgeComponent, EmptyStateComponent, SkeletonLoaderComponent, PersianDigitsPipe],
+  imports: [CommonModule, RouterLink, PageHeaderComponent, ListPaginationComponent, ListResultsMetaComponent, ViewDetailsActionComponent, StatusBadgeComponent, EmptyStateComponent, SkeletonLoaderComponent, PersianDigitsPipe],
   templateUrl: './employee-directory.component.html',
   styleUrls: ['./employee-directory.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -130,6 +132,14 @@ export class EmployeeDirectoryComponent implements OnInit {
       if (typeof URL !== 'undefined') URL.revokeObjectURL(url);
     });
     this.imageUrls.set(new Map());
+  }
+
+  get resultStart(): number {
+    return this.totalCount() === 0 ? 0 : (this.pageNumber() - 1) * this.pageSize() + 1;
+  }
+
+  get resultEnd(): number {
+    return Math.min(this.pageNumber() * this.pageSize(), this.totalCount());
   }
 
   goToPage(page: number): void {
