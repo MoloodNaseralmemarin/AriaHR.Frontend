@@ -197,7 +197,7 @@
             <app-empty-state title="نتیجه‌ای برای بررسی پیدا نشد" description="عبارت جستجو را در تاریخچه استفاده تغییر دهید."></app-empty-state>
           } @else {
             <div class="space-y-3">
-              @for (u of filteredReviewUsages(); track u.id) {
+              @for (u of paginatedReviewUsages(); track u.id) {
                 <div class="rounded-xl border border-slate-100 p-3">
                   <div class="text-sm">
                     <div>کارمند: {{ u.employeeFullName || u.employeeName || u.employeeId }}</div>
@@ -213,6 +213,10 @@
                 </div>
               }
             </div>
+            <app-list-results-meta [start]="reviewResultStart" [end]="reviewResultEnd" [total]="filteredReviewUsages().length" itemLabel="درخواست" [pageSize]="reviewPageSize"></app-list-results-meta>
+            @if (reviewTotalPages() > 1) {
+              <app-list-pagination [page]="currentReviewPage()" [totalPages]="reviewTotalPages()" (pageChange)="goToReviewPage($event)"></app-list-pagination>
+            }
           }
         </div>
       }
