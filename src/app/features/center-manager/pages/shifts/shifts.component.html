@@ -115,7 +115,9 @@
   } @else if (filteredShifts().length === 0) {
     <app-empty-state
       title="شیفتی با این مشخصات یافت نشد"
-      description="عبارت دیگری را جستجو کرده یا فیلتر را تغییر دهید."
+      description="عبارت جستجو یا فیلترهای انتخاب‌شده را پاک کنید تا همه شیفت‌ها نمایش داده شوند."
+      actionLabel="پاک کردن جستجو و فیلترها"
+      (action)="clearFilters()"
     ></app-empty-state>
   } @else {
     <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="filteredShifts().length" itemLabel="شیفت" [pageSize]="pageSize"></app-list-results-meta>
