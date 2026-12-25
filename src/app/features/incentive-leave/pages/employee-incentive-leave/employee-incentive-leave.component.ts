@@ -13,6 +13,7 @@ import {
   CreateIncentiveLeaveUsageRequest,
 } from '../../models/incentive-leave.model';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
+import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { TimeInputComponent } from '../../../../shared/components/time-input/time-input.component';
 import { SelectOption } from '../../../../shared/components/custom-select/custom-select.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -27,6 +28,7 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
     CommonModule,
     ReactiveFormsModule,
     JalaliDatePickerComponent,
+    PageHeaderComponent,
     TimeInputComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
