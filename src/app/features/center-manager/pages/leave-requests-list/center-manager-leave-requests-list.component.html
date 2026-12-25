@@ -103,9 +103,7 @@
       (action)="clearFilters()"
     ></app-empty-state>
   } @else {
-<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-      <span>نمایش {{ resultStart | persianDigits }} تا {{ resultEnd | persianDigits }} از {{ filteredRequests().length | persianDigits }} درخواست</span><span>هر صفحه {{ pageSize | persianDigits }} مورد</span>
-    </div>
+<app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="filteredRequests().length" itemLabel="درخواست" [pageSize]="pageSize"></app-list-results-meta>
 
 <!-- Desktop table follows the employee-list container and breakpoint -->
     <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs xl:block">
