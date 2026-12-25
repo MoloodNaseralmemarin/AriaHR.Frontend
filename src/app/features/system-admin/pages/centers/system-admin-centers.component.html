@@ -72,7 +72,7 @@
   } @else if (filteredOrganizations().length === 0) {
     <app-empty-state title="نتیجه‌ای پیدا نشد" description="عبارت جستجو یا فیلترهای انتخاب‌شده را تغییر دهید." actionLabel="پاک کردن جستجو و فیلترها" (action)="onQueryChange(''); setFilter('all')"></app-empty-state>
   } @else {
-    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>نمایش {{ resultStart | persianDigits }} تا {{ resultEnd | persianDigits }} از {{ sortedOrganizations().length | persianDigits }} مرکز</span><span>هر صفحه {{ pageSize | persianDigits }} مورد</span></div>
+    <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="sortedOrganizations().length" itemLabel="مرکز" [pageSize]="pageSize"></app-list-results-meta>
 
     <!-- Desktop Table View -->
     <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs xl:block">
@@ -240,31 +240,8 @@
       }
     </div>
 
-    <!-- Pagination (client-side over the loaded centers) -->
     @if (totalPages() > 1) {
-      <div class="flex items-center justify-center gap-2">
-        <button
-          type="button"
-          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
-          [disabled]="currentPage() <= 1"
-          aria-label="صفحه قبلی"
-          (click)="goToPage(currentPage() - 1)"
-        >
-          قبلی
-        </button>
-        <span class="text-xs text-slate-500">
-          صفحه {{ currentPage() | persianDigits }} از {{ totalPages() | persianDigits }}
-        </span>
-        <button
-          type="button"
-          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
-          [disabled]="currentPage() >= totalPages()"
-          aria-label="صفحه بعدی"
-          (click)="goToPage(currentPage() + 1)"
-        >
-          بعدی
-        </button>
-      </div>
+      <app-list-pagination [page]="currentPage()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
     }
   }
 </div>
