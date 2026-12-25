@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  HostListener,
   OnDestroy,
   OnInit,
   computed,
@@ -17,6 +18,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
 import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -50,6 +52,7 @@ type ShiftFilter = 'all' | 'active' | 'inactive';
     ListToolbarComponent,
     ListResultsMetaComponent,
     ListPaginationComponent,
+    ViewDetailsActionComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
@@ -68,6 +71,7 @@ export class ShiftsComponent implements OnInit, OnDestroy {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly shifts = signal<ShiftDto[]>([]);
+  readonly selectedShift = signal<ShiftDto | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly searchTerm = signal('');
@@ -130,6 +134,17 @@ export class ShiftsComponent implements OnInit, OnDestroy {
   readonly isConfirmBusy = computed(
     () => !!this.togglingId() && this.togglingId() === this.pendingStatus()?.id
   );
+
+  showShiftDetails(shift: ShiftDto): void {
+    this.selectedShift.set(shift);
+  }
+
+  @HostListener('document:keydown.escape')
+  closeShiftDetailsOnEscape(): void {
+    if (this.selectedShift()) {
+      this.selectedShift.set(null);
+    }
+  }
 
   ngOnInit(): void {
     this.loadShifts();

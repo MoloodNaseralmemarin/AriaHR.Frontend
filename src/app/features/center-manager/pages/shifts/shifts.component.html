@@ -49,6 +49,17 @@
     </div>
   </app-list-toolbar>
 
+  <!-- Action Error -->
+  @if (actionError(); as message) {
+    <div class="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" role="alert">
+      <svg class="mt-0.5 h-4 w-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 8v5M12 16h.01"></path>
+      </svg>
+      <span>{{ message }}</span>
+    </div>
+  }
+
   <!-- Loading State -->
   @if (isLoading()) {
     <app-skeleton-loader variant="row" [count]="5"></app-skeleton-loader>
@@ -134,9 +145,36 @@
                   ></app-status-badge>
                 </td>
                 <td class="px-4 py-4 text-left">
-                  <div class="flex items-center justify-end gap-2"><a [routerLink]="['/center-manager/shifts', shift.id]" [attr.aria-label]="'مشاهده جزئیات شیفت ' + shift.name" [title]="'مشاهده جزئیات ' + shift.name" class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-blue-700 transition hover:bg-blue-50 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="2.8"></circle></svg>
-            </a></div>
+                  <div class="flex items-center justify-end gap-2">
+                    <app-view-details-action
+                      [ariaLabel]="'مشاهده جزئیات شیفت ' + shift.name"
+                      (activate)="showShiftDetails(shift)"
+                    ></app-view-details-action>
+                    <a
+                      [routerLink]="['/center-manager/shifts', shift.id, 'edit']"
+                      class="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-amber-600"
+                      title="ویرایش"
+                      [attr.aria-label]="'ویرایش ' + shift.name"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                      </svg>
+                    </a>
+                    <button
+                      type="button"
+                      (click)="requestStatusChange(shift)"
+                      [disabled]="!!togglingId()"
+                      class="inline-flex h-9 w-9 items-center justify-center rounded-lg p-0 text-slate-500 transition hover:bg-slate-100 hover:text-emerald-600 disabled:opacity-50"
+                      [title]="shift.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'"
+                      [attr.aria-label]="(shift.isActive ? 'غیرفعال‌سازی ' : 'فعال‌سازی ') + shift.name"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                        <line x1="12" y1="2" x2="12" y2="12"></line>
+                      </svg>
+                    </button>
+                  </div>
                 </td>
               </tr>
             }
@@ -199,12 +237,167 @@
             </p>
           }
 
-          <div class="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-3"><a [routerLink]="['/center-manager/shifts', shift.id]" [attr.aria-label]="'مشاهده جزئیات شیفت ' + shift.name" [title]="'مشاهده جزئیات ' + shift.name" class="inline-flex h-11 w-11 items-center justify-center rounded-xl text-blue-700 transition hover:bg-blue-50 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="2.8"></circle></svg>
-            </a></div>
+          <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <app-view-details-action
+              [ariaLabel]="'مشاهده جزئیات شیفت ' + shift.name"
+              (activate)="showShiftDetails(shift)"
+            ></app-view-details-action>
+            <a
+              [routerLink]="['/center-manager/shifts', shift.id, 'edit']"
+              class="text-xs font-semibold text-blue-700 hover:underline"
+            >
+              ویرایش
+            </a>
+            <button
+              type="button"
+              (click)="requestStatusChange(shift)"
+              [disabled]="!!togglingId()"
+              class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 text-sm font-semibold transition disabled:opacity-50"
+              [ngClass]="shift.isActive
+                ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'"
+            >
+              {{ shift.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی' }}
+            </button>
+          </div>
         </div>
       }
     </div>
     <app-list-pagination *ngIf="totalPages() > 1" [page]="currentPage()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
+  }
+  @if (selectedShift(); as shift) {
+    <div
+      class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-5"
+      (click)="selectedShift.set(null)"
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shift-details-title"
+        class="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
+          <div class="min-w-0">
+            <div class="mb-2 flex flex-wrap items-center gap-2">
+              <app-status-badge
+                [tone]="shift.isActive ? 'success' : 'neutral'"
+                [label]="shift.isActive ? 'فعال' : 'غیرفعال'"
+              ></app-status-badge>
+              @if (isOvernight(shift)) {
+                <app-status-badge label="شبانه‌روزی" tone="info"></app-status-badge>
+              }
+            </div>
+            <h2 id="shift-details-title" class="truncate text-base font-bold text-slate-900 sm:text-lg">
+              {{ shift.name }}
+            </h2>
+            <p class="mt-1 text-xs leading-5 text-slate-500">جزئیات و اطلاعات ثبت‌شده برای این شیفت کاری</p>
+          </div>
+          <button
+            type="button"
+            (click)="selectedShift.set(null)"
+            aria-label="بستن جزئیات شیفت"
+            class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="m18 6-12 12M6 6l12 12"></path>
+            </svg>
+          </button>
+        </header>
+
+        <div class="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+            <h3 class="mb-4 border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">اطلاعات شیفت</h3>
+            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div class="space-y-1">
+                <dt class="text-xs font-medium text-slate-400">نام شیفت</dt>
+                <dd class="text-sm font-semibold text-slate-800">{{ shift.name }}</dd>
+              </div>
+              <div class="space-y-1">
+                <dt class="text-xs font-medium text-slate-400">ساعت شروع</dt>
+                <dd class="text-sm font-semibold text-slate-800"><bdi dir="ltr" class="font-mono">{{ displayTime(shift.startTime) | persianDigits }}</bdi></dd>
+              </div>
+              <div class="space-y-1">
+                <dt class="text-xs font-medium text-slate-400">ساعت پایان</dt>
+                <dd class="text-sm font-semibold text-slate-800"><bdi dir="ltr" class="font-mono">{{ displayTime(shift.endTime) | persianDigits }}</bdi></dd>
+              </div>
+              <div class="space-y-1">
+                <dt class="text-xs font-medium text-slate-400">مدت شیفت</dt>
+                <dd class="text-sm font-semibold text-slate-800">{{ durationLabel(shift) | persianDigits }}</dd>
+              </div>
+              <div class="space-y-1">
+                <dt class="text-xs font-medium text-slate-400">نوع شیفت</dt>
+                <dd class="text-sm font-semibold text-slate-800">{{ isOvernight(shift) ? 'شبانه‌روزی' : 'روزانه' }}</dd>
+              </div>
+              <div class="space-y-1">
+                <dt class="text-xs font-medium text-slate-400">وضعیت</dt>
+                <dd>
+                  <app-status-badge
+                    [tone]="shift.isActive ? 'success' : 'neutral'"
+                    [label]="shift.isActive ? 'فعال' : 'غیرفعال'"
+                  ></app-status-badge>
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          @if (!shift.isActive) {
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <h3 class="mb-4 border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">سوابق غیرفعال‌سازی</h3>
+              <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="space-y-1 sm:col-span-2">
+                  <dt class="text-xs font-medium text-slate-400">دلیل غیرفعال‌سازی</dt>
+                  <dd class="rounded-xl bg-slate-50 p-3 text-sm font-medium leading-6 text-slate-700">
+                    {{ shift.deactivationReason || 'دلیلی ثبت نشده است.' }}
+                  </dd>
+                </div>
+                <div class="space-y-1">
+                  <dt class="text-xs font-medium text-slate-400">تاریخ غیرفعال‌سازی</dt>
+                  <dd class="text-sm font-semibold text-slate-800">
+                    @if (shift.deactivatedAtUtc) {
+                      <bdi>{{ shift.deactivatedAtUtc | jalali }}</bdi>
+                    } @else {
+                      ثبت نشده
+                    }
+                  </dd>
+                </div>
+                @if (shift.deactivatedByUserId) {
+                  <div class="min-w-0 space-y-1">
+                    <dt class="text-xs font-medium text-slate-400">شناسه ثبت‌کننده تغییر وضعیت</dt>
+                    <dd class="break-all font-mono text-xs text-slate-700"><bdi>{{ shift.deactivatedByUserId }}</bdi></dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          }
+
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+            <h3 class="mb-4 border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">شناسه‌های سیستمی</h3>
+            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="min-w-0 space-y-1">
+                <dt class="text-xs font-medium text-slate-400">شناسه شیفت</dt>
+                <dd class="break-all font-mono text-xs text-slate-700"><bdi>{{ shift.id }}</bdi></dd>
+              </div>
+              @if (shift.organizationId) {
+                <div class="min-w-0 space-y-1">
+                  <dt class="text-xs font-medium text-slate-400">شناسه سازمان</dt>
+                  <dd class="break-all font-mono text-xs text-slate-700"><bdi>{{ shift.organizationId }}</bdi></dd>
+                </div>
+              }
+            </dl>
+          </section>
+        </div>
+
+        <footer class="flex justify-end border-t border-slate-200 bg-white px-5 py-3 sm:px-6">
+          <button
+            type="button"
+            (click)="selectedShift.set(null)"
+            class="inline-flex h-10 items-center justify-center rounded-xl bg-slate-100 px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+          >
+            بستن
+          </button>
+        </footer>
+      </section>
+    </div>
   }
 </div>
