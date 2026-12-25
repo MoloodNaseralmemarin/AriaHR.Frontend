@@ -171,8 +171,9 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
     this.usagePage.set(1);
   }
 
-  setUsageStatusFilter(status: 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'): void {
-    this.usageStatusFilter.set(status);
+  setUsageStatusFilter(status: string): void {
+    if (!['all', 'pending', 'approved', 'rejected', 'cancelled'].includes(status)) return;
+    this.usageStatusFilter.set(status as 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled');
     this.usagePage.set(1);
   }
 
