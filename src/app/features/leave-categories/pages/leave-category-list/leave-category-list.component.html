@@ -124,6 +124,10 @@
             <!-- Actions -->
             <td class="py-4 px-6 text-left">
               <div class="flex items-center justify-end gap-2">
+                <app-view-details-action
+                  [ariaLabel]="'مشاهده جزئیات دسته‌بندی ' + cat.name"
+                  (activate)="showCategoryDetails(cat)"
+                ></app-view-details-action>
                 <!-- Edit Button -->
                 <a
                   [routerLink]="['/center-manager/leave-categories', cat.id, 'edit']"
@@ -214,4 +218,10 @@
       </div>
     </div>
   </div>
+  <app-record-details-dialog
+    [open]="!!selectedCategory()"
+    title="جزئیات دسته‌بندی مرخصی"
+    [items]="selectedCategory() ? categoryDetails(selectedCategory()!) : []"
+    (closed)="selectedCategory.set(null)"
+  ></app-record-details-dialog>
 </div>
