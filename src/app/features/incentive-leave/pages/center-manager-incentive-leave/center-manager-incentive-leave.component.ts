@@ -76,6 +76,18 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   readonly usageStatusFilter = signal<'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'>('all');
   readonly usagePage = signal(1);
   readonly pageSize = 10;
+  readonly entitlementStatusOptions = [
+    { value: 'all' as const, label: 'همه' },
+    { value: 'active' as const, label: 'فعال' },
+    { value: 'inactive' as const, label: 'غیرفعال' },
+  ];
+  readonly usageStatusOptions = [
+    { value: 'all' as const, label: 'همه' },
+    { value: 'pending' as const, label: 'در انتظار' },
+    { value: 'approved' as const, label: 'تأیید شده' },
+    { value: 'rejected' as const, label: 'رد شده' },
+    { value: 'cancelled' as const, label: 'لغو شده' },
+  ];
   readonly filteredEntitlements = computed(() => {
     const query = this.entitlementSearchTerm().trim().toLocaleLowerCase('fa');
     const status = this.entitlementStatusFilter();
@@ -87,6 +99,8 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   readonly entitlementTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredEntitlements().length / this.pageSize)));
   readonly currentEntitlementPage = computed(() => Math.min(Math.max(1, this.entitlementPage()), this.entitlementTotalPages()));
   readonly paginatedEntitlements = computed(() => this.filteredEntitlements().slice((this.currentEntitlementPage() - 1) * this.pageSize, this.currentEntitlementPage() * this.pageSize));
+  get entitlementResultStart(): number { return this.filteredEntitlements().length ? (this.currentEntitlementPage() - 1) * this.pageSize + 1 : 0; }
+  get entitlementResultEnd(): number { return Math.min(this.currentEntitlementPage() * this.pageSize, this.filteredEntitlements().length); }
   readonly filteredUsages = computed(() => {
     const query = this.usageSearchTerm().trim().toLocaleLowerCase('fa');
     const status = this.usageStatusFilter();
@@ -98,6 +112,8 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   readonly usageTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredUsages().length / this.pageSize)));
   readonly currentUsagePage = computed(() => Math.min(Math.max(1, this.usagePage()), this.usageTotalPages()));
   readonly paginatedUsages = computed(() => this.filteredUsages().slice((this.currentUsagePage() - 1) * this.pageSize, this.currentUsagePage() * this.pageSize));
+  get usageResultStart(): number { return this.filteredUsages().length ? (this.currentUsagePage() - 1) * this.pageSize + 1 : 0; }
+  get usageResultEnd(): number { return Math.min(this.currentUsagePage() * this.pageSize, this.filteredUsages().length); }
   readonly filteredReviewUsages = computed(() => {
     const query = this.usageSearchTerm().trim().toLocaleLowerCase('fa');
     return this.reviewUsages().filter((item) => [item.employeeFullName, item.employeeName, item.date, item.reason].filter(Boolean).join(' ').toLocaleLowerCase('fa').includes(query));
