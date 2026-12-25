@@ -15,6 +15,7 @@ import { Subscription, finalize } from 'rxjs';
 import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
+import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -48,6 +49,7 @@ type ShiftFilter = 'all' | 'active' | 'inactive';
     DeleteConfirmationComponent,
     PageHeaderComponent,
     ListToolbarComponent,
+    ListResultsMetaComponent,
     ViewDetailsActionComponent,
     RecordDetailsDialogComponent,
     StatusBadgeComponent,
