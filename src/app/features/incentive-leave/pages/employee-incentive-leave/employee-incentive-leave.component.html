@@ -10,31 +10,19 @@
     <app-empty-state [title]="errorMessage()!" icon="error"></app-empty-state>
   } @else {
     <!-- Balance cards -->
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
       @for (ent of entitlements(); track ent.id) {
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div class="mb-2 flex items-center justify-between">
-            <span class="font-semibold text-slate-800">{{ periodLabel(ent.period) }} - {{ unitLabel(ent.unit) }}</span>
-            <span class="text-xs text-slate-400">{{ ent.isActive ? 'فعال' : 'غیرفعال' }}</span>
-          </div>
-          @if (balanceFor(ent.id); as b) {
-            <div class="space-y-1 text-sm">
-              <div>سهمیه: {{ b.allocatedAmount | persianDigits }} {{ unitLabel(b.unit) }}</div>
-              <div>استفاده شده: {{ b.usedAmount | persianDigits }} {{ unitLabel(b.unit) }}</div>
-              <div class="font-bold text-blue-600">باقیمانده: {{ b.remainingAmount | persianDigits }} {{ unitLabel(b.unit) }}</div>
-            </div>
-          }
-          <div class="mt-2 text-xs text-slate-500">
-            از {{ ent.effectiveStartDate | jalali }} @if (ent.expirationDate) { تا {{ ent.expirationDate | jalali }} }
-          </div>
-          <div class="mt-3 border-t border-slate-100 pt-3">
-            <app-view-details-action
-              [block]="true"
-              [ariaLabel]="'مشاهده جزئیات سهمیه ' + periodLabel(ent.period)"
-              (activate)="showEntitlementDetails(ent)"
-            ></app-view-details-action>
-          </div>
-        </div>
+        <app-incentive-leave-entitlement-card
+          [title]="periodLabel(ent.period)"
+          [unitLabel]="unitLabel(ent.unit)"
+          [isActive]="!!ent.isActive"
+          [allocatedAmount]="balanceFor(ent.id)?.allocatedAmount ?? ent.allocatedAmount"
+          [usedAmount]="balanceFor(ent.id)?.usedAmount ?? null"
+          [remainingAmount]="balanceFor(ent.id)?.remainingAmount ?? null"
+          [effectiveStartDate]="ent.effectiveStartDate"
+          [expirationDate]="ent.expirationDate ?? null"
+          (detailsRequested)="showEntitlementDetails(ent)"
+        ></app-incentive-leave-entitlement-card>
       }
     </div>
 
