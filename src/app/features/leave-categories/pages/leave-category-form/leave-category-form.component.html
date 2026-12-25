@@ -33,7 +33,7 @@
     <form *ngIf="!isLoading()" [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6 max-w-2xl">
       <!-- Name Field -->
       <div>
-        <label for="name" class="block text-xs font-semibold text-slate-700 mb-2">
+        <label for="name" class="block text-xs font-semibold text-slate-700 mb-2 app-form-label">
           عنوان دسته‌بندی مرخصی <span class="text-rose-500">*</span>
         </label>
         <input
@@ -41,7 +41,7 @@
           type="text"
           formControlName="name"
           placeholder="مانند: مرخصی استحقاقی، مرخصی استعلاجی..."
-          class="w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 focus:bg-white"
+          class="w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 focus:bg-white app-form-control"
           [ngClass]="{
             'border-rose-300 focus:ring-rose-500/20 focus:border-rose-500': form.get('name')?.invalid && form.get('name')?.touched,
             'border-slate-200 focus:ring-blue-500/20 focus:border-blue-500': !(form.get('name')?.invalid && form.get('name')?.touched)
@@ -56,7 +56,7 @@
 
       <!-- Max Days Per Year Field -->
       <div>
-        <label for="maxDaysPerYear" class="block text-xs font-semibold text-slate-700 mb-2">
+        <label for="maxDaysPerYear" class="block text-xs font-semibold text-slate-700 mb-2 app-form-label">
           حداکثر روز مجاز در سال <span class="text-rose-500">*</span>
         </label>
         <input
@@ -65,7 +65,7 @@
           min="0"
           formControlName="maxDaysPerYear"
           placeholder="0"
-          class="w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 focus:bg-white"
+          class="w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 focus:bg-white app-form-control"
           [ngClass]="{
             'border-rose-300 focus:ring-rose-500/20 focus:border-rose-500': form.get('maxDaysPerYear')?.invalid && form.get('maxDaysPerYear')?.touched,
             'border-slate-200 focus:ring-blue-500/20 focus:border-blue-500': !(form.get('maxDaysPerYear')?.invalid && form.get('maxDaysPerYear')?.touched)
