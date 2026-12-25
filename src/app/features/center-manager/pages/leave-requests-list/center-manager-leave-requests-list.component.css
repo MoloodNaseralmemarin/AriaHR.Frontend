@@ -21,11 +21,4 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-@media (max-width: 639px) {
-  :host section[aria-label='خلاصه درخواست‌های مرخصی'] {
-    gap: 0.625rem;
-  }
-}
-
-:host section[aria-label='خلاصه درخواست‌های مرخصی'] article { min-width: 0; }
 :host button:focus-visible, :host a:focus-visible, :host input:focus-visible, :host select:focus-visible { outline: 2px solid rgb(59 130 246 / 70%); outline-offset: 2px; }
