@@ -16,6 +16,7 @@ import { DeleteConfirmationComponent } from '../../../../shared/components/delet
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -50,6 +51,7 @@ type ShiftFilter = 'all' | 'active' | 'inactive';
     PageHeaderComponent,
     ListToolbarComponent,
     ListResultsMetaComponent,
+    ListPaginationComponent,
     ViewDetailsActionComponent,
     RecordDetailsDialogComponent,
     StatusBadgeComponent,
@@ -75,6 +77,8 @@ export class ShiftsComponent implements OnInit, OnDestroy {
   readonly errorMessage = signal<string | null>(null);
   readonly searchTerm = signal('');
   readonly activeFilter = signal<ShiftFilter>('all');
+  readonly page = signal(1);
+  readonly pageSize = 10;
 
   readonly togglingId = signal<string | null>(null);
   readonly pendingStatus = signal<ShiftDto | null>(null);
@@ -113,6 +117,20 @@ export class ShiftsComponent implements OnInit, OnDestroy {
 
     return list;
   });
+
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredShifts().length / this.pageSize)));
+  readonly currentPage = computed(() => Math.min(Math.max(1, this.page()), this.totalPages()));
+  readonly paginatedShifts = computed(() => {
+    const start = (this.currentPage() - 1) * this.pageSize;
+    return this.filteredShifts().slice(start, start + this.pageSize);
+  });
+
+  get resultStart(): number { return this.filteredShifts().length ? (this.currentPage() - 1) * this.pageSize + 1 : 0; }
+  get resultEnd(): number { return Math.min(this.currentPage() * this.pageSize, this.filteredShifts().length); }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages()) this.page.set(page);
+  }
 
   readonly isConfirmBusy = computed(
     () => !!this.togglingId() && this.togglingId() === this.pendingStatus()?.id
@@ -170,10 +188,12 @@ export class ShiftsComponent implements OnInit, OnDestroy {
 
   onSearchInput(value: string): void {
     this.searchTerm.set(value);
+    this.page.set(1);
   }
 
   setFilter(filter: ShiftFilter): void {
     this.activeFilter.set(filter);
+    this.page.set(1);
   }
 
   /** Opens the confirmation dialog; the API call only runs after confirmation. */
