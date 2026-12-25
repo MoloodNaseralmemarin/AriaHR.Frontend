@@ -2,7 +2,7 @@ import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } 
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { LeaveRequestService } from '../../services/leave-request.service';
-import { LeaveRequestDto, LeaveSummaryDto, LeaveType, LeaveRequestStatus } from '../../models/leave-request.model';
+import { LeaveRequestDto, LeaveType, LeaveRequestStatus } from '../../models/leave-request.model';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
@@ -47,12 +47,6 @@ export class LeaveRequestsListComponent implements OnInit {
   readonly errorMsg = signal<string | null>(null);
 
   readonly requests = signal<LeaveRequestDto[]>([]);
-  readonly summary = signal<LeaveSummaryDto>({
-    pendingCount: 0,
-    approvedCount: 0,
-    rejectedCount: 0,
-  });
-
   // Filtering signals
   readonly searchTerm = signal('');
   readonly selectedStatusFilter = signal<LeaveRequestStatus | 'all'>('all');
@@ -112,25 +106,12 @@ export class LeaveRequestsListComponent implements OnInit {
       next: (data) => {
         const list = data || [];
         this.requests.set(list);
-        this.computeSummaryFromList(list);
         this.isLoading.set(false);
       },
       error: () => {
         this.isLoading.set(false);
         this.errorMsg.set('خطا در دریافت اطلاعات درخواست‌های مرخصی. لطفاً مجدداً تلاش کنید.');
       },
-    });
-  }
-
-  private computeSummaryFromList(list: LeaveRequestDto[]): void {
-    const pending = list.filter((r) => r.status === 'pending').length;
-    const approved = list.filter((r) => r.status === 'approved').length;
-    const rejected = list.filter((r) => r.status === 'rejected').length;
-
-    this.summary.set({
-      pendingCount: pending,
-      approvedCount: approved,
-      rejectedCount: rejected,
     });
   }
 
@@ -184,7 +165,6 @@ export class LeaveRequestsListComponent implements OnInit {
             item.id === req.id ? { ...item, status: 'cancelled' as LeaveRequestStatus } : item
           )
         );
-        this.computeSummaryFromList(this.requests());
         if (this.selectedRequest()?.id === req.id) {
           this.selectedRequest.set({ ...this.selectedRequest()!, status: 'cancelled' });
         }
