@@ -267,3 +267,40 @@ button:disabled {
   vertical-align: middle;
 }
 .app-list-table tbody tr:hover { background: #f8fafc; }
+
+
+/* Shared form field tokens used by create/edit flows across management areas. */
+.app-form-control {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: .75rem;
+  background: #fff;
+  padding: .625rem .875rem;
+  color: #1e293b;
+  font-size: .875rem;
+  line-height: 1.5;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.app-form-control:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgb(59 130 246 / 12%);
+}
+.app-form-control:disabled {
+  cursor: not-allowed;
+  background: #f8fafc;
+  color: #94a3b8;
+}
+.app-form-control::placeholder { color: #94a3b8; }
+.app-form-control.border-rose-300,
+.app-form-control.border-rose-200 { border-color: #fda4af; }
+textarea.app-form-control { min-height: 6rem; resize: vertical; }
+.app-form-label {
+  display: block;
+  margin-bottom: .375rem;
+  color: #334155;
+  font-size: .8125rem;
+  font-weight: 600;
+}
