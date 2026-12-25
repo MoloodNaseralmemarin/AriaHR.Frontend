@@ -14,6 +14,9 @@ import {
 } from '../../models/incentive-leave.model';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
+import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
 import { IncentiveLeaveEntitlementCardComponent } from '../../../../shared/components/incentive-leave-entitlement-card/incentive-leave-entitlement-card.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
@@ -32,6 +35,9 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
     ReactiveFormsModule,
     JalaliDatePickerComponent,
     PageHeaderComponent,
+    ListToolbarComponent,
+    ListResultsMetaComponent,
+    ListPaginationComponent,
     IncentiveLeaveEntitlementCardComponent,
     ViewDetailsActionComponent,
     RecordDetailsDialogComponent,
@@ -57,6 +63,24 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
   readonly selectedUsage = signal<IncentiveLeaveUsage | null>(null);
   readonly balances = signal<Record<string, IncentiveLeaveBalanceResponse>>({});
   readonly usages = signal<IncentiveLeaveUsage[]>([]);
+  readonly usageSearchTerm = signal('');
+  readonly usageStatusFilter = signal<'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'>('all');
+  readonly usagePage = signal(1);
+  readonly usagePageSize = 10;
+  readonly filteredUsages = computed(() => {
+    const query = this.usageSearchTerm().trim().toLocaleLowerCase('fa');
+    const status = this.usageStatusFilter();
+    return this.usages().filter((usage) => {
+      const searchable = [usage.date, this.usageTypeLabel(usage.usageType), usage.reason, this.statusLabel(usage.status)].filter(Boolean).join(' ').toLocaleLowerCase('fa');
+      return (!query || searchable.includes(query)) && (status === 'all' || this.normalizedUsageStatus(usage.status) === status);
+    });
+  });
+  readonly usageTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredUsages().length / this.usagePageSize)));
+  readonly currentUsagePage = computed(() => Math.min(Math.max(1, this.usagePage()), this.usageTotalPages()));
+  readonly paginatedUsages = computed(() => {
+    const start = (this.currentUsagePage() - 1) * this.usagePageSize;
+    return this.filteredUsages().slice(start, start + this.usagePageSize);
+  });
   readonly isSubmitting = signal<boolean>(false);
   readonly cancellingId = signal<string | null>(null);
 
@@ -122,6 +146,35 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
       { label: 'توضیحات', value: entitlement.description || '—' },
       { label: 'وضعیت', value: entitlement.isActive ? 'فعال' : 'غیرفعال' },
     ];
+  }
+
+  normalizedUsageStatus(status: number | string | undefined): 'pending' | 'approved' | 'rejected' | 'cancelled' | 'unknown' {
+    const value = String(status ?? '').toLowerCase();
+    if (value === '1' || value === 'pending') return 'pending';
+    if (value === '2' || value === 'approved') return 'approved';
+    if (value === '3' || value === 'rejected') return 'rejected';
+    if (value === '4' || value === 'cancelled') return 'cancelled';
+    return 'unknown';
+  }
+
+  onUsageSearch(event: Event): void {
+    this.usageSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? '');
+    this.usagePage.set(1);
+  }
+
+  setUsageStatusFilter(status: 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'): void {
+    this.usageStatusFilter.set(status);
+    this.usagePage.set(1);
+  }
+
+  clearUsageFilters(): void {
+    this.usageSearchTerm.set('');
+    this.usageStatusFilter.set('all');
+    this.usagePage.set(1);
+  }
+
+  goToUsagePage(page: number): void {
+    if (page >= 1 && page <= this.usageTotalPages()) this.usagePage.set(page);
   }
 
   showUsageDetails(usage: IncentiveLeaveUsage): void {
