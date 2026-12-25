@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { JalaliPipe } from '../../pipes/jalali.pipe';
 import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
+import { ViewDetailsActionComponent } from '../view-details-action/view-details-action.component';
 
 @Component({
   selector: 'app-incentive-leave-entitlement-card',
   standalone: true,
-  imports: [JalaliPipe, PersianDigitsPipe],
+  imports: [JalaliPipe, PersianDigitsPipe, ViewDetailsActionComponent],
   template: `
     <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
       <div class="flex items-start justify-between gap-3">
@@ -43,10 +44,11 @@ import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
       </div>
 
       <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-        <button type="button" (click)="detailsRequested.emit()"
-          class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-100 bg-blue-50 px-3.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
-          مشاهده جزئیات
-        </button>
+        <app-view-details-action
+          label="مشاهده جزئیات"
+          ariaLabel="مشاهده جزئیات سهمیه مرخصی تشویقی"
+          (activate)="detailsRequested.emit()"
+        ></app-view-details-action>
         <ng-content select="[entitlement-actions]"></ng-content>
       </div>
     </article>
