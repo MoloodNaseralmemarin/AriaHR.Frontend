@@ -25,9 +25,9 @@
 
   @if (!isLoading() && !errorMessage() && items().length > 0) {
     <!-- Desktop table -->
-    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
+    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white lg:block">
       <div class="overflow-x-auto">
-        <table class="w-full text-start text-sm">
+        <table class="w-full text-start text-sm app-list-table">
           <caption class="sr-only">دایرکتوری کارکنان</caption>
           <thead>
             <tr class="border-b border-slate-100 bg-slate-50/70 text-xs text-slate-500">
@@ -69,7 +69,7 @@
     </div>
 
     <!-- Mobile cards -->
-    <div class="grid grid-cols-1 gap-3 md:hidden">
+    <div class="grid grid-cols-1 gap-3 lg:hidden">
       @for (item of items(); track item.employeeId) {
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
           <div class="flex items-center gap-3">
