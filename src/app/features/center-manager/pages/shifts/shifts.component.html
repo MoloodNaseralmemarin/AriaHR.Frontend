@@ -118,6 +118,8 @@
       description="عبارت دیگری را جستجو کرده یا فیلتر را تغییر دهید."
     ></app-empty-state>
   } @else {
+    <app-list-results-meta [start]="1" [end]="filteredShifts().length" [total]="filteredShifts().length" itemLabel="شیفت"></app-list-results-meta>
+
     <!-- Desktop Table -->
     <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block">
       <div class="overflow-x-auto">
