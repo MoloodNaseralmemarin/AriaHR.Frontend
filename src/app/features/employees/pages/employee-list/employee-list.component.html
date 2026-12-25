@@ -51,7 +51,7 @@
       <input
         type="text"
         placeholder="جستجو بر اساس نام، کد پرسنلی، کد ملی..."
-        class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-4 ps-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+        class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-4 ps-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 app-list-search-field"
         [value]="searchTerm()"
         (input)="onSearchInput($any($event.target).value)"
       />
@@ -64,7 +64,7 @@
     </div>
 
     <!-- Status Filters -->
-    <div list-filters class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1">
+    <div list-filters class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1 app-list-filter-group">
       <button
         *ngFor="let filter of filters"
         type="button"
@@ -120,7 +120,7 @@
       <!-- Desktop Table (hidden on mobile) -->
       <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block">
         <div class="overflow-x-auto">
-        <table class="w-full text-right text-sm text-slate-700">
+        <table class="w-full text-right text-sm text-slate-700 app-list-table">
           <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
             <tr>
               <th class="whitespace-nowrap px-4 py-3.5">کد پرسنلی</th>
