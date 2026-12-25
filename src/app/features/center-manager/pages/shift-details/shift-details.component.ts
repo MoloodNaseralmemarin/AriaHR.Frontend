@@ -56,6 +56,10 @@ export class ShiftDetailsComponent implements OnInit {
       });
   }
 
+  getStatusLabel(isActive: boolean): string {
+    return isActive ? 'فعال' : 'غیرفعال';
+  }
+
   displayTime(value: string): string {
     return normalizeTimeString(value);
   }
