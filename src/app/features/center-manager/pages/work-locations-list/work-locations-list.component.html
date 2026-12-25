@@ -125,7 +125,7 @@
         />
       </div>
     } @else {
-      <app-list-results-meta [start]="1" [end]="filteredWorkLocations().length" [total]="filteredWorkLocations().length" itemLabel="محل کار"></app-list-results-meta>
+      <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="filteredWorkLocations().length" itemLabel="محل کار" [pageSize]="pageSize"></app-list-results-meta>
       <!-- Desktop table -->
       <div class="hidden lg:block">
         <table class="w-full app-list-table">
@@ -139,7 +139,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (item of filteredWorkLocations(); track item.id) {
+            @for (item of paginatedWorkLocations(); track item.id) {
               <tr class="border-b border-slate-100 last:border-0 hover:bg-slate-50/60">
                 <td class="px-5 py-4">
                   <p class="text-sm font-semibold text-slate-800">{{ item.name }}</p>
@@ -280,6 +280,7 @@
           </article>
         }
       </div>
+      <app-list-pagination *ngIf="totalPages() > 1" [page]="currentPage()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
     }
   </div>
   <app-record-details-dialog
