@@ -8,6 +8,7 @@ import { LeaveCategoryDto } from '../../models/leave-category.dto';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
@@ -28,6 +29,7 @@ type LeaveCategoryFilter = 'all' | 'active' | 'inactive';
     RouterLink,
     FormsModule,
     PageHeaderComponent,
+    DeleteConfirmationComponent,
     ListToolbarComponent,
     ListResultsMetaComponent,
     ViewDetailsActionComponent,
