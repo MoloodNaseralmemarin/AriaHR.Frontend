@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
 
 export interface RecordDetailItem {
   label: string;
@@ -9,7 +10,7 @@ export interface RecordDetailItem {
 @Component({
   selector: 'app-record-details-dialog',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, PersianDigitsPipe],
   templateUrl: './record-details-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
