@@ -8,6 +8,7 @@ import { CustomSelectComponent, SelectOption } from '../../../../shared/componen
 import { ToastComponent, ToastTone } from '../../../../shared/components/toast/toast.component';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
 import { LeaveRequestService } from '../../services/leave-request.service';
+import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { LeaveCategoryService } from '../../../leave-categories/services/leave-category.service';
 import { LeaveCategoryDto } from '../../../leave-categories/models/leave-category.dto';
 import { CreateLeaveRequestApiDto, LeaveRequestDto, LeaveType } from '../../models/leave-request.model';
@@ -19,6 +20,7 @@ import { normalizeTimeValue } from '../../../../shared/utils/time-input.util';
   selector: 'app-leave-request-form',
   standalone: true,
   imports: [
+    PageHeaderComponent,
     CommonModule,
     RouterLink,
     ReactiveFormsModule,
