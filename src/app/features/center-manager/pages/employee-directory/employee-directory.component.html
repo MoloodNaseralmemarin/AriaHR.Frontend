@@ -100,7 +100,6 @@
     <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="totalCount()" itemLabel="کارمند"></app-list-results-meta>
   @if (totalPages() > 1) {
       <app-list-pagination [page]="pageNumber()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
-      -->
     }
   }
 </div>
