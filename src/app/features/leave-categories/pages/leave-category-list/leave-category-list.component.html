@@ -70,7 +70,7 @@
     </div>
 
     <!-- Categories Table -->
-    <app-list-results-meta *ngIf="!isLoading() && !errorMessage() && filteredCategories().length > 0" [start]="1" [end]="filteredCategories().length" [total]="filteredCategories().length" itemLabel="دسته‌بندی"></app-list-results-meta>
+    <app-list-results-meta *ngIf="!isLoading() && !errorMessage() && filteredCategories().length > 0" [start]="resultStart" [end]="resultEnd" [total]="filteredCategories().length" itemLabel="دسته‌بندی" [pageSize]="pageSize"></app-list-results-meta>
     <div *ngIf="!isLoading() && !errorMessage() && filteredCategories().length > 0" class="hidden overflow-x-auto lg:block">
       <table class="w-full text-right border-collapse app-list-table">
         <thead>
@@ -84,7 +84,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100 text-sm">
-          <tr *ngFor="let cat of filteredCategories()" class="hover:bg-slate-50/50 transition-colors">
+          <tr *ngFor="let cat of paginatedCategories()" class="hover:bg-slate-50/50 transition-colors">
             <!-- Name -->
             <td class="py-4 px-6 font-semibold text-slate-800">
               {{ cat.name }}
@@ -190,6 +190,8 @@
         </div>
       </article>
     </div>
+
+    <app-list-pagination *ngIf="!isLoading() && !errorMessage() && totalPages() > 1" [page]="currentPage()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
 
     <!-- Empty State -->
     <div *ngIf="!isLoading() && !errorMessage() && filteredCategories().length === 0" class="p-8">
