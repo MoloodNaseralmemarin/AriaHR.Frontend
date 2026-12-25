@@ -85,6 +85,23 @@ describe('ShiftsComponent (Isolated Unit Tests)', () => {
     expect(comp.filteredShifts().map((s) => s.id)).toEqual(['shift-2']);
   });
 
+  it('showShiftDetails() should select the shift for the details modal', () => {
+    const comp = createComponent();
+
+    comp.showShiftDetails(dummyShifts[1]);
+
+    expect(comp.selectedShift()).toEqual(dummyShifts[1]);
+  });
+
+  it('closeShiftDetailsOnEscape() should close the details modal', () => {
+    const comp = createComponent();
+    comp.showShiftDetails(dummyShifts[0]);
+
+    comp.closeShiftDetailsOnEscape();
+
+    expect(comp.selectedShift()).toBeNull();
+  });
+
   it('requestStatusChange() should open the dialog without calling the API', () => {
     const comp = createComponent();
     comp.shifts.set(dummyShifts);
