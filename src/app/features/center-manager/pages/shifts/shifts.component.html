@@ -49,8 +49,8 @@
   </app-page-header>
 
   <!-- Search and status filters -->
-  <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-    <div class="relative w-full lg:w-80">
+  <app-list-toolbar>
+    <div list-search class="relative w-full lg:w-80">
       <input
         type="text"
         placeholder="جستجوی نام شیفت یا ساعت..."
@@ -67,7 +67,7 @@
       </span>
     </div>
 
-    <div class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1">
+    <div list-filters class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1">
       @for (filter of filters; track filter.value) {
         <button
           type="button"
@@ -81,7 +81,7 @@
         </button>
       }
     </div>
-  </div>
+  </app-list-toolbar>
 
   <!-- Action Error -->
   @if (actionError(); as message) {
