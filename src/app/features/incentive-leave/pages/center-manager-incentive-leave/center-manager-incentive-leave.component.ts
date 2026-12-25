@@ -73,6 +73,7 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   readonly entitlementStatusFilter = signal<'all' | 'active' | 'inactive'>('all');
   readonly entitlementPage = signal(1);
   readonly usageSearchTerm = signal('');
+  readonly reviewSearchTerm = signal('');
   readonly usageStatusFilter = signal<'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'>('all');
   readonly usagePage = signal(1);
   readonly pageSize = 10;
@@ -115,7 +116,7 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   get usageResultStart(): number { return this.filteredUsages().length ? (this.currentUsagePage() - 1) * this.pageSize + 1 : 0; }
   get usageResultEnd(): number { return Math.min(this.currentUsagePage() * this.pageSize, this.filteredUsages().length); }
   readonly filteredReviewUsages = computed(() => {
-    const query = this.usageSearchTerm().trim().toLocaleLowerCase('fa');
+    const query = this.reviewSearchTerm().trim().toLocaleLowerCase('fa');
     return this.reviewUsages().filter((item) => [item.employeeFullName, item.employeeName, item.date, item.reason].filter(Boolean).join(' ').toLocaleLowerCase('fa').includes(query));
   });
 
@@ -174,6 +175,7 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   clearEntitlementFilters(): void { this.entitlementSearchTerm.set(''); this.entitlementStatusFilter.set('all'); this.entitlementPage.set(1); }
   goToEntitlementPage(page: number): void { if (page >= 1 && page <= this.entitlementTotalPages()) this.entitlementPage.set(page); }
   onUsageSearch(event: Event): void { this.usageSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); this.usagePage.set(1); }
+  onReviewSearch(event: Event): void { this.reviewSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); }
   setUsageStatusFilter(status: string): void { if (!['all', 'pending', 'approved', 'rejected', 'cancelled'].includes(status)) return; this.usageStatusFilter.set(status as 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'); this.usagePage.set(1); }
   clearUsageFilters(): void { this.usageSearchTerm.set(''); this.usageStatusFilter.set('all'); this.usagePage.set(1); }
   goToUsagePage(page: number): void { if (page >= 1 && page <= this.usageTotalPages()) this.usagePage.set(page); }
