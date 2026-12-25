@@ -60,6 +60,28 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly entitlements = signal<IncentiveLeaveEntitlement[]>([]);
   readonly selectedEntitlement = signal<IncentiveLeaveEntitlement | null>(null);
+  readonly entitlementSearchTerm = signal('');
+  readonly entitlementStatusFilter = signal<'all' | 'active' | 'inactive'>('all');
+  readonly entitlementPage = signal(1);
+  readonly entitlementPageSize = 6;
+  readonly entitlementStatusOptions = [
+    { value: 'all' as const, label: 'همه' },
+    { value: 'active' as const, label: 'فعال' },
+    { value: 'inactive' as const, label: 'غیرفعال' },
+  ];
+  readonly filteredEntitlements = computed(() => {
+    const query = this.entitlementSearchTerm().trim().toLocaleLowerCase('fa');
+    const status = this.entitlementStatusFilter();
+    return this.entitlements().filter((item) => {
+      const searchable = [this.periodLabel(item.period), this.unitLabel(item.unit), item.description].filter(Boolean).join(' ').toLocaleLowerCase('fa');
+      return (!query || searchable.includes(query)) && (status === 'all' || (status === 'active' ? !!item.isActive : !item.isActive));
+    });
+  });
+  readonly entitlementTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredEntitlements().length / this.entitlementPageSize)));
+  readonly currentEntitlementPage = computed(() => Math.min(Math.max(1, this.entitlementPage()), this.entitlementTotalPages()));
+  readonly paginatedEntitlements = computed(() => this.filteredEntitlements().slice((this.currentEntitlementPage() - 1) * this.entitlementPageSize, this.currentEntitlementPage() * this.entitlementPageSize));
+  get entitlementResultStart(): number { return this.filteredEntitlements().length ? (this.currentEntitlementPage() - 1) * this.entitlementPageSize + 1 : 0; }
+  get entitlementResultEnd(): number { return Math.min(this.currentEntitlementPage() * this.entitlementPageSize, this.filteredEntitlements().length); }
   readonly selectedUsage = signal<IncentiveLeaveUsage | null>(null);
   readonly balances = signal<Record<string, IncentiveLeaveBalanceResponse>>({});
   readonly usages = signal<IncentiveLeaveUsage[]>([]);
@@ -156,6 +178,11 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
       { label: 'وضعیت', value: entitlement.isActive ? 'فعال' : 'غیرفعال' },
     ];
   }
+
+  onEntitlementSearch(event: Event): void { this.entitlementSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); this.entitlementPage.set(1); }
+  setEntitlementStatusFilter(status: string): void { if (!['all', 'active', 'inactive'].includes(status)) return; this.entitlementStatusFilter.set(status as 'all' | 'active' | 'inactive'); this.entitlementPage.set(1); }
+  clearEntitlementFilters(): void { this.entitlementSearchTerm.set(''); this.entitlementStatusFilter.set('all'); this.entitlementPage.set(1); }
+  goToEntitlementPage(page: number): void { if (page >= 1 && page <= this.entitlementTotalPages()) this.entitlementPage.set(page); }
 
   normalizedUsageStatus(status: number | string | undefined): 'pending' | 'approved' | 'rejected' | 'cancelled' | 'unknown' {
     const value = String(status ?? '').toLowerCase();
