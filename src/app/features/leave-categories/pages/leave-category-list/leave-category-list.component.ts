@@ -8,6 +8,7 @@ import { LeaveCategoryDto } from '../../models/leave-category.dto';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -26,6 +27,7 @@ type LeaveCategoryFilter = 'all' | 'active' | 'inactive';
     RouterLink,
     FormsModule,
     PageHeaderComponent,
+    ListToolbarComponent,
     ViewDetailsActionComponent,
     RecordDetailsDialogComponent,
     StatusBadgeComponent,
