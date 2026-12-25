@@ -27,6 +27,13 @@
           <div class="mt-2 text-xs text-slate-500">
             از {{ ent.effectiveStartDate | jalali }} @if (ent.expirationDate) { تا {{ ent.expirationDate | jalali }} }
           </div>
+          <div class="mt-3 border-t border-slate-100 pt-3">
+            <app-view-details-action
+              [block]="true"
+              [ariaLabel]="'مشاهده جزئیات سهمیه ' + periodLabel(ent.period)"
+              (activate)="showEntitlementDetails(ent)"
+            ></app-view-details-action>
+          </div>
         </div>
       }
     </div>
@@ -136,4 +143,10 @@
       }
     </div>
   }
+  <app-record-details-dialog
+    [open]="!!selectedEntitlement()"
+    title="جزئیات سهمیه مرخصی تشویقی"
+    [items]="selectedEntitlement() ? entitlementDetails(selectedEntitlement()!) : []"
+    (closed)="selectedEntitlement.set(null)"
+  ></app-record-details-dialog>
 </div>
