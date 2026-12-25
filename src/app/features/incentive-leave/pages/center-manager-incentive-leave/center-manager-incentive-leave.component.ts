@@ -74,6 +74,8 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   readonly entitlementPage = signal(1);
   readonly usageSearchTerm = signal('');
   readonly reviewSearchTerm = signal('');
+  readonly reviewPage = signal(1);
+  readonly reviewPageSize = 10;
   readonly usageStatusFilter = signal<'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'>('all');
   readonly usagePage = signal(1);
   readonly pageSize = 10;
@@ -119,6 +121,11 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
     const query = this.reviewSearchTerm().trim().toLocaleLowerCase('fa');
     return this.reviewUsages().filter((item) => [item.employeeFullName, item.employeeName, item.date, item.reason].filter(Boolean).join(' ').toLocaleLowerCase('fa').includes(query));
   });
+  readonly reviewTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredReviewUsages().length / this.reviewPageSize)));
+  readonly currentReviewPage = computed(() => Math.min(Math.max(1, this.reviewPage()), this.reviewTotalPages()));
+  readonly paginatedReviewUsages = computed(() => this.filteredReviewUsages().slice((this.currentReviewPage() - 1) * this.reviewPageSize, this.currentReviewPage() * this.reviewPageSize));
+  get reviewResultStart(): number { return this.filteredReviewUsages().length ? (this.currentReviewPage() - 1) * this.reviewPageSize + 1 : 0; }
+  get reviewResultEnd(): number { return Math.min(this.currentReviewPage() * this.reviewPageSize, this.filteredReviewUsages().length); }
 
   readonly isSubmitting = signal<boolean>(false);
   readonly editingId = signal<string | null>(null);
@@ -175,7 +182,8 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   clearEntitlementFilters(): void { this.entitlementSearchTerm.set(''); this.entitlementStatusFilter.set('all'); this.entitlementPage.set(1); }
   goToEntitlementPage(page: number): void { if (page >= 1 && page <= this.entitlementTotalPages()) this.entitlementPage.set(page); }
   onUsageSearch(event: Event): void { this.usageSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); this.usagePage.set(1); }
-  onReviewSearch(event: Event): void { this.reviewSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); }
+  onReviewSearch(event: Event): void { this.reviewSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); this.reviewPage.set(1); }
+  goToReviewPage(page: number): void { if (page >= 1 && page <= this.reviewTotalPages()) this.reviewPage.set(page); }
   setUsageStatusFilter(status: string): void { if (!['all', 'pending', 'approved', 'rejected', 'cancelled'].includes(status)) return; this.usageStatusFilter.set(status as 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'); this.usagePage.set(1); }
   clearUsageFilters(): void { this.usageSearchTerm.set(''); this.usageStatusFilter.set('all'); this.usagePage.set(1); }
   goToUsagePage(page: number): void { if (page >= 1 && page <= this.usageTotalPages()) this.usagePage.set(page); }
