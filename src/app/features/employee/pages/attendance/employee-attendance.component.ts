@@ -30,8 +30,6 @@ import {
   AttendanceWorkLocationDto,
   ScanAttendanceRequestDto,
 } from '../../models/employee-attendance.models';
-import { QrScannerComponent } from '../../components/qr-scanner/qr-scanner.component';
-import { AttendanceCircleComponent } from '../../../../shared/components/attendance-circle/attendance-circle.component';
 import {
   getAttendanceErrorCode,
   getAttendanceErrorMessage,
@@ -110,8 +108,6 @@ const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
-    QrScannerComponent,
-    AttendanceCircleComponent,
   ],
   templateUrl: './employee-attendance.component.html',
   styleUrls: ['./employee-attendance.component.css'],
