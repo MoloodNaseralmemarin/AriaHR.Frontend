@@ -164,6 +164,10 @@
                 </td>
                 <td class="px-5 py-4">
                   <div class="flex items-center justify-end gap-2">
+                    <app-view-details-action
+                      [ariaLabel]="'مشاهده جزئیات محل کار ' + item.name"
+                      (activate)="showWorkLocationDetails(item)"
+                    ></app-view-details-action>
                     <a
                       [routerLink]="['/center-manager/work-locations', item.id, 'edit']"
                       class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-blue-50 hover:text-blue-700"
@@ -236,6 +240,10 @@
             </div>
 
             <div class="flex items-center gap-2">
+              <app-view-details-action
+                [ariaLabel]="'مشاهده جزئیات محل کار ' + item.name"
+                (activate)="showWorkLocationDetails(item)"
+              ></app-view-details-action>
               <a
                 [routerLink]="['/center-manager/work-locations', item.id, 'edit']"
                 class="inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
@@ -271,4 +279,10 @@
       </div>
     }
   </div>
+  <app-record-details-dialog
+    [open]="!!selectedWorkLocation()"
+    title="جزئیات محل کار"
+    [items]="selectedWorkLocation() ? workLocationDetails(selectedWorkLocation()!) : []"
+    (closed)="selectedWorkLocation.set(null)"
+  ></app-record-details-dialog>
 </div>
