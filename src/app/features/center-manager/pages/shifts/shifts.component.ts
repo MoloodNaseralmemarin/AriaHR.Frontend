@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  HostListener,
   OnDestroy,
   OnInit,
   computed,
@@ -136,6 +137,13 @@ export class ShiftsComponent implements OnInit, OnDestroy {
 
   showShiftDetails(shift: ShiftDto): void {
     this.selectedShift.set(shift);
+  }
+
+  @HostListener('document:keydown.escape')
+  closeShiftDetailsOnEscape(): void {
+    if (this.selectedShift()) {
+      this.selectedShift.set(null);
+    }
   }
 
   ngOnInit(): void {
