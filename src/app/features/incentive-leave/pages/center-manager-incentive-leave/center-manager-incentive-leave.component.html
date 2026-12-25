@@ -60,7 +60,9 @@
                 </app-incentive-leave-entitlement-card>
               }
             </div>
-            <app-list-pagination [page]="currentEntitlementPage()" [totalPages]="entitlementTotalPages()" (pageChange)="goToEntitlementPage($event)"></app-list-pagination>
+            @if (entitlementTotalPages() > 1) {
+          <app-list-pagination [page]="currentEntitlementPage()" [totalPages]="entitlementTotalPages()" (pageChange)="goToEntitlementPage($event)"></app-list-pagination>
+        }
             }
           }
         </div>
@@ -171,7 +173,9 @@
                 </article>
               }
             </div>
-            <app-list-pagination [page]="currentUsagePage()" [totalPages]="usageTotalPages()" (pageChange)="goToUsagePage($event)"></app-list-pagination>
+            @if (usageTotalPages() > 1) {
+          <app-list-pagination [page]="currentUsagePage()" [totalPages]="usageTotalPages()" (pageChange)="goToUsagePage($event)"></app-list-pagination>
+        }
             }
           }
         </div>
