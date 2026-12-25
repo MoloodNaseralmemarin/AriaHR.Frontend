@@ -4,6 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
+import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { BadgeTone, StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -26,6 +30,10 @@ const PAGE_SIZE = 10;
     FormsModule,
     RouterLink,
     PageHeaderComponent,
+    ListToolbarComponent,
+    ListPaginationComponent,
+    ListResultsMetaComponent,
+    ViewDetailsActionComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,

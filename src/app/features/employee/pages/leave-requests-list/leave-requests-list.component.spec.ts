@@ -30,7 +30,7 @@ describe('LeaveRequestsListComponent', () => {
     });
   });
 
-  it('should load requests via getLeaveRequests and compute summary counts from list', () => {
+  it('should load requests via getLeaveRequests', () => {
     const mockData: LeaveRequestDto[] = [
       { id: '1', leaveType: 'daily', categoryName: 'استحقاقی', startDate: '2025-02-10', endDate: '2025-02-12', durationText: '3 روز', status: 'pending', createdAt: '2025-02-09T10:00:00Z' },
       { id: '2', leaveType: 'hourly', categoryName: 'ساعتی', date: '2025-02-15', startTime: '08:30', endTime: '12:30', durationText: '4 ساعت', status: 'approved', createdAt: '2025-02-10T12:00:00Z' },
@@ -43,11 +43,22 @@ describe('LeaveRequestsListComponent', () => {
     expect(leaveRequestServiceMock.getLeaveRequests).toHaveBeenCalled();
     expect(component.isLoading()).toBe(false);
     expect(component.requests().length).toBe(3);
-    expect(component.summary()).toEqual({
-      pendingCount: 1,
-      approvedCount: 1,
-      rejectedCount: 1,
-    });
+  });
+
+  it('should search requests by category and reason and clear the search with resetFilters', () => {
+    const mockData: LeaveRequestDto[] = [
+      { id: '1', leaveType: 'daily', categoryName: 'استحقاقی', reason: 'سفر خانوادگی', durationText: '3 روز', status: 'pending', createdAt: '2025-02-09T10:00:00Z' },
+      { id: '2', leaveType: 'hourly', categoryName: 'ساعتی', reason: 'مراجعه پزشک', durationText: '4 ساعت', status: 'approved', createdAt: '2025-02-10T12:00:00Z' },
+    ];
+    leaveRequestServiceMock.getLeaveRequests.mockReturnValue(of(mockData));
+    component.ngOnInit();
+
+    component.searchTerm.set('پزشک');
+    expect(component.filteredRequests().map((request) => request.id)).toEqual(['2']);
+
+    component.resetFilters();
+    expect(component.searchTerm()).toBe('');
+    expect(component.filteredRequests().length).toBe(2);
   });
 
   it('should filter requests by status and leave type', () => {

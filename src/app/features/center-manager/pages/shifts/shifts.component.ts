@@ -14,6 +14,11 @@ import { Subscription, finalize } from 'rxjs';
 
 import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
+import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
+import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -44,6 +49,11 @@ type ShiftFilter = 'all' | 'active' | 'inactive';
     RouterLink,
     DeleteConfirmationComponent,
     PageHeaderComponent,
+    ListToolbarComponent,
+    ListResultsMetaComponent,
+    ListPaginationComponent,
+    ViewDetailsActionComponent,
+    RecordDetailsDialogComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
@@ -62,10 +72,13 @@ export class ShiftsComponent implements OnInit, OnDestroy {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly shifts = signal<ShiftDto[]>([]);
+  readonly selectedShift = signal<ShiftDto | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly searchTerm = signal('');
   readonly activeFilter = signal<ShiftFilter>('all');
+  readonly page = signal(1);
+  readonly pageSize = 10;
 
   readonly togglingId = signal<string | null>(null);
   readonly pendingStatus = signal<ShiftDto | null>(null);
@@ -105,9 +118,39 @@ export class ShiftsComponent implements OnInit, OnDestroy {
     return list;
   });
 
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredShifts().length / this.pageSize)));
+  readonly currentPage = computed(() => Math.min(Math.max(1, this.page()), this.totalPages()));
+  readonly paginatedShifts = computed(() => {
+    const start = (this.currentPage() - 1) * this.pageSize;
+    return this.filteredShifts().slice(start, start + this.pageSize);
+  });
+
+  get resultStart(): number { return this.filteredShifts().length ? (this.currentPage() - 1) * this.pageSize + 1 : 0; }
+  get resultEnd(): number { return Math.min(this.currentPage() * this.pageSize, this.filteredShifts().length); }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages()) this.page.set(page);
+  }
+
   readonly isConfirmBusy = computed(
     () => !!this.togglingId() && this.togglingId() === this.pendingStatus()?.id
   );
+
+  showShiftDetails(shift: ShiftDto): void {
+    this.selectedShift.set(shift);
+  }
+
+  shiftDetails(shift: ShiftDto): RecordDetailItem[] {
+    return [
+      { label: 'نام شیفت', value: shift.name || '—' },
+      { label: 'ساعت شروع', value: normalizeTimeString(shift.startTime) || '—' },
+      { label: 'ساعت پایان', value: normalizeTimeString(shift.endTime) || '—' },
+      { label: 'مدت شیفت (دقیقه)', value: String(shift.durationMinutes ?? '—') },
+      { label: 'وضعیت', value: shift.isActive ? 'فعال' : 'غیرفعال' },
+      { label: 'دلیل غیرفعال‌سازی', value: shift.deactivationReason || '—' },
+      { label: 'تاریخ غیرفعال‌سازی', value: shift.deactivatedAtUtc || '—' },
+    ];
+  }
 
   ngOnInit(): void {
     this.loadShifts();
@@ -143,12 +186,20 @@ export class ShiftsComponent implements OnInit, OnDestroy {
     );
   }
 
+  clearFilters(): void {
+    this.searchTerm.set('');
+    this.activeFilter.set('all');
+    this.page.set(1);
+  }
+
   onSearchInput(value: string): void {
     this.searchTerm.set(value);
+    this.page.set(1);
   }
 
   setFilter(filter: ShiftFilter): void {
     this.activeFilter.set(filter);
+    this.page.set(1);
   }
 
   /** Opens the confirmation dialog; the API call only runs after confirmation. */

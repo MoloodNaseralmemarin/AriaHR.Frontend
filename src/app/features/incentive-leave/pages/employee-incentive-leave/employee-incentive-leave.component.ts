@@ -13,6 +13,14 @@ import {
   CreateIncentiveLeaveUsageRequest,
 } from '../../models/incentive-leave.model';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
+import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/status-badge/status-badge.component';
+import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
+import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
+import { IncentiveLeaveEntitlementCardComponent } from '../../../../shared/components/incentive-leave-entitlement-card/incentive-leave-entitlement-card.component';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
+import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { TimeInputComponent } from '../../../../shared/components/time-input/time-input.component';
 import { SelectOption } from '../../../../shared/components/custom-select/custom-select.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -27,6 +35,14 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
     CommonModule,
     ReactiveFormsModule,
     JalaliDatePickerComponent,
+    PageHeaderComponent,
+    StatusBadgeComponent,
+    ListToolbarComponent,
+    ListResultsMetaComponent,
+    ListPaginationComponent,
+    IncentiveLeaveEntitlementCardComponent,
+    ViewDetailsActionComponent,
+    RecordDetailsDialogComponent,
     TimeInputComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
@@ -45,8 +61,59 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly entitlements = signal<IncentiveLeaveEntitlement[]>([]);
+  readonly selectedEntitlement = signal<IncentiveLeaveEntitlement | null>(null);
+  readonly entitlementSearchTerm = signal('');
+  readonly entitlementStatusFilter = signal<'all' | 'active' | 'inactive'>('all');
+  readonly entitlementPage = signal(1);
+  readonly entitlementPageSize = 6;
+  readonly entitlementStatusOptions = [
+    { value: 'all' as const, label: 'همه' },
+    { value: 'active' as const, label: 'فعال' },
+    { value: 'inactive' as const, label: 'غیرفعال' },
+  ];
+  readonly filteredEntitlements = computed(() => {
+    const query = this.entitlementSearchTerm().trim().toLocaleLowerCase('fa');
+    const status = this.entitlementStatusFilter();
+    return this.entitlements().filter((item) => {
+      const searchable = [this.periodLabel(item.period), this.unitLabel(item.unit), item.description].filter(Boolean).join(' ').toLocaleLowerCase('fa');
+      return (!query || searchable.includes(query)) && (status === 'all' || (status === 'active' ? !!item.isActive : !item.isActive));
+    });
+  });
+  readonly entitlementTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredEntitlements().length / this.entitlementPageSize)));
+  readonly currentEntitlementPage = computed(() => Math.min(Math.max(1, this.entitlementPage()), this.entitlementTotalPages()));
+  readonly paginatedEntitlements = computed(() => this.filteredEntitlements().slice((this.currentEntitlementPage() - 1) * this.entitlementPageSize, this.currentEntitlementPage() * this.entitlementPageSize));
+  get entitlementResultStart(): number { return this.filteredEntitlements().length ? (this.currentEntitlementPage() - 1) * this.entitlementPageSize + 1 : 0; }
+  get entitlementResultEnd(): number { return Math.min(this.currentEntitlementPage() * this.entitlementPageSize, this.filteredEntitlements().length); }
+  readonly selectedUsage = signal<IncentiveLeaveUsage | null>(null);
   readonly balances = signal<Record<string, IncentiveLeaveBalanceResponse>>({});
   readonly usages = signal<IncentiveLeaveUsage[]>([]);
+  readonly usageSearchTerm = signal('');
+  readonly usageStatusFilter = signal<'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'>('all');
+  readonly usagePage = signal(1);
+  readonly usagePageSize = 10;
+  readonly usageStatusOptions = [
+    { value: 'all' as const, label: 'همه' },
+    { value: 'pending' as const, label: 'در انتظار' },
+    { value: 'approved' as const, label: 'تأیید شده' },
+    { value: 'rejected' as const, label: 'رد شده' },
+    { value: 'cancelled' as const, label: 'لغو شده' },
+  ];
+  readonly filteredUsages = computed(() => {
+    const query = this.usageSearchTerm().trim().toLocaleLowerCase('fa');
+    const status = this.usageStatusFilter();
+    return this.usages().filter((usage) => {
+      const searchable = [usage.date, this.usageTypeLabel(usage.usageType), usage.reason, this.statusLabel(usage.status)].filter(Boolean).join(' ').toLocaleLowerCase('fa');
+      return (!query || searchable.includes(query)) && (status === 'all' || this.normalizedUsageStatus(usage.status) === status);
+    });
+  });
+  readonly usageTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredUsages().length / this.usagePageSize)));
+  readonly currentUsagePage = computed(() => Math.min(Math.max(1, this.usagePage()), this.usageTotalPages()));
+  readonly paginatedUsages = computed(() => {
+    const start = (this.currentUsagePage() - 1) * this.usagePageSize;
+    return this.filteredUsages().slice(start, start + this.usagePageSize);
+  });
+  get usageResultStart(): number { return this.filteredUsages().length ? (this.currentUsagePage() - 1) * this.usagePageSize + 1 : 0; }
+  get usageResultEnd(): number { return Math.min(this.currentUsagePage() * this.usagePageSize, this.filteredUsages().length); }
   readonly isSubmitting = signal<boolean>(false);
   readonly cancellingId = signal<string | null>(null);
 
@@ -92,6 +159,89 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
     endTime: [''],
     reason: [''],
   });
+
+  showEntitlementDetails(entitlement: IncentiveLeaveEntitlement): void {
+    this.selectedEntitlement.set(entitlement);
+  }
+
+  entitlementDetails(entitlement: IncentiveLeaveEntitlement): RecordDetailItem[] {
+    const balance = this.balanceFor(entitlement.id);
+    return [
+      { label: 'دوره سهمیه', value: this.periodLabel(entitlement.period) },
+      { label: 'واحد', value: this.unitLabel(entitlement.unit) },
+      { label: 'مقدار تخصیص‌یافته', value: String(entitlement.allocatedAmount) },
+      { label: 'استفاده‌شده', value: String(balance?.usedAmount ?? 0) },
+      { label: 'باقی‌مانده', value: String(balance?.remainingAmount ?? '—') },
+      { label: 'تاریخ شروع', value: entitlement.effectiveStartDate || '—' },
+      { label: 'تاریخ انقضا', value: entitlement.expirationDate || 'بدون انقضا' },
+      { label: 'تأیید خودکار تأخیر', value: entitlement.autoApproveLateArrival ? 'فعال' : 'غیرفعال' },
+      { label: 'تأیید خودکار خروج زودتر', value: entitlement.autoApproveEarlyDeparture ? 'فعال' : 'غیرفعال' },
+      { label: 'توضیحات', value: entitlement.description || '—' },
+      { label: 'وضعیت', value: entitlement.isActive ? 'فعال' : 'غیرفعال' },
+    ];
+  }
+
+  onEntitlementSearch(event: Event): void { this.entitlementSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); this.entitlementPage.set(1); }
+  setEntitlementStatusFilter(status: string): void { if (!['all', 'active', 'inactive'].includes(status)) return; this.entitlementStatusFilter.set(status as 'all' | 'active' | 'inactive'); this.entitlementPage.set(1); }
+  clearEntitlementFilters(): void { this.entitlementSearchTerm.set(''); this.entitlementStatusFilter.set('all'); this.entitlementPage.set(1); }
+  goToEntitlementPage(page: number): void { if (page >= 1 && page <= this.entitlementTotalPages()) this.entitlementPage.set(page); }
+
+  usageStatusTone(status: number | string | undefined): BadgeTone {
+    switch (this.normalizedUsageStatus(status)) {
+      case 'pending': return 'warning';
+      case 'approved': return 'success';
+      case 'rejected': return 'danger';
+      case 'cancelled': return 'neutral';
+      default: return 'neutral';
+    }
+  }
+
+  normalizedUsageStatus(status: number | string | undefined): 'pending' | 'approved' | 'rejected' | 'cancelled' | 'unknown' {
+    const value = String(status ?? '').toLowerCase();
+    if (value === '1' || value === 'pending') return 'pending';
+    if (value === '2' || value === 'approved') return 'approved';
+    if (value === '3' || value === 'rejected') return 'rejected';
+    if (value === '4' || value === 'cancelled') return 'cancelled';
+    return 'unknown';
+  }
+
+  onUsageSearch(event: Event): void {
+    this.usageSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? '');
+    this.usagePage.set(1);
+  }
+
+  setUsageStatusFilter(status: string): void {
+    if (!['all', 'pending', 'approved', 'rejected', 'cancelled'].includes(status)) return;
+    this.usageStatusFilter.set(status as 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled');
+    this.usagePage.set(1);
+  }
+
+  clearUsageFilters(): void {
+    this.usageSearchTerm.set('');
+    this.usageStatusFilter.set('all');
+    this.usagePage.set(1);
+  }
+
+  goToUsagePage(page: number): void {
+    if (page >= 1 && page <= this.usageTotalPages()) this.usagePage.set(page);
+  }
+
+  showUsageDetails(usage: IncentiveLeaveUsage): void {
+    this.selectedUsage.set(usage);
+  }
+
+  usageDetails(usage: IncentiveLeaveUsage): RecordDetailItem[] {
+    return [
+      { label: 'تاریخ', value: usage.date || '—' },
+      { label: 'نوع استفاده', value: this.usageTypeLabel(usage.usageType) },
+      { label: 'مقدار', value: String(usage.amount) },
+      { label: 'وضعیت', value: this.statusLabel(usage.status) },
+      { label: 'ساعت شروع', value: usage.startTime || '—' },
+      { label: 'ساعت پایان', value: usage.endTime || '—' },
+      { label: 'دلیل', value: usage.reason || '—' },
+      { label: 'دلیل رد', value: usage.rejectedReason || '—' },
+    ];
+  }
 
   ngOnInit(): void {
     this.load();

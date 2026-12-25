@@ -34,14 +34,14 @@
       <!-- First Name & Last Name (Create Mode or Edit Mode) -->
       <div *ngIf="!isEditMode()" class="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label class="app-form-label">
             نام <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
             formControlName="firstName"
             placeholder="مثال: علی"
-            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition"
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition app-form-control"
           />
           <p *ngIf="isControlInvalid('firstName')" class="mt-1 text-xs text-rose-600">
             نام الزامی است.
@@ -49,14 +49,14 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label class="app-form-label">
             نام خانوادگی <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
             formControlName="lastName"
             placeholder="مثال: محمدی"
-            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition"
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition app-form-control"
           />
           <p *ngIf="isControlInvalid('lastName')" class="mt-1 text-xs text-rose-600">
             نام خانوادگی الزامی است.
@@ -67,7 +67,7 @@
       <!-- Phone Number & Email (Create Mode) -->
       <div *ngIf="!isEditMode()" class="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label class="app-form-label">
             شماره موبایل <span class="text-rose-500">*</span>
           </label>
           <input
@@ -75,7 +75,7 @@
             formControlName="phoneNumber"
             placeholder="۰۹۱۲۱۲۳۴۵۶۷"
             (input)="onDigitInput('phoneNumber', $event)"
-            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition"
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition app-form-control"
           />
           <p *ngIf="isControlInvalid('phoneNumber')" class="mt-1 text-xs text-rose-600">
             {{ form.controls.phoneNumber.errors?.['server'] || 'شماره موبایل معتبر ۱۱ رقمی (شروع با ۰۹) وارد کنید.' }}
@@ -83,7 +83,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label class="app-form-label">
             ایمیل <span class="text-slate-400 font-normal">(اختیاری)</span>
           </label>
           <input
@@ -91,7 +91,7 @@
             formControlName="email"
             placeholder="ali@example.com"
             dir="ltr"
-            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition"
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition app-form-control"
           />
           <p *ngIf="isControlInvalid('email')" class="mt-1 text-xs text-rose-600">
             ایمیل وارد شده معتبر نیست.
@@ -102,7 +102,7 @@
       <!-- Personnel Code & National Code -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label class="app-form-label">
             کد پرسنلی <span class="text-rose-500">*</span>
           </label>
           <input
@@ -110,7 +110,7 @@
             formControlName="personnelCode"
             placeholder="مثال: ۱۰۰۴"
             (input)="onDigitInput('personnelCode', $event)"
-            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition"
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition app-form-control"
           />
           <p *ngIf="isControlInvalid('personnelCode')" class="mt-1 text-xs text-rose-600">
             {{ form.controls.personnelCode.errors?.['server'] || 'کد پرسنلی الزامی است.' }}
@@ -118,7 +118,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label class="app-form-label">
             کد ملی <span class="text-rose-500">*</span>
           </label>
           <input
@@ -127,7 +127,7 @@
             placeholder="کد ملی ۱۰ رقمی"
             maxlength="10"
             (input)="onDigitInput('nationalCode', $event)"
-            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition"
+            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition app-form-control"
           />
           <p *ngIf="isControlInvalid('nationalCode')" class="mt-1 text-xs text-rose-600">
             {{ form.controls.nationalCode.errors?.['server'] || 'کد ملی معتبر ۱۰ رقمی وارد کنید.' }}
@@ -138,7 +138,7 @@
       <!-- Birth Date & Hire Date -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label for="birthDateInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label for="birthDateInput" class="block text-xs font-semibold text-slate-700 mb-1.5 app-form-label">
             تاریخ تولد <span class="text-rose-500">*</span>
           </label>
           <app-jalali-date-picker
@@ -152,7 +152,7 @@
         </div>
 
         <div>
-          <label for="hireDateInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label for="hireDateInput" class="block text-xs font-semibold text-slate-700 mb-1.5 app-form-label">
             تاریخ استخدام <span class="text-rose-500">*</span>
           </label>
           <app-jalali-date-picker
@@ -169,12 +169,12 @@
       <!-- Gender & Profile Image File Upload -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label class="app-form-label">
             جنسیت <span class="text-slate-400 font-normal">(اختیاری)</span>
           </label>
           <select
             formControlName="gender"
-            class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition"
+            class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 transition app-form-control"
           >
             <option value="">انتخاب جنسیت</option>
             <option *ngFor="let opt of genderOptions" [value]="opt.value">{{ opt.label }}</option>
@@ -182,7 +182,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label class="app-form-label">
             تصویر پروفایل <span class="text-slate-400 font-normal">(اختیاری)</span>
           </label>
 
@@ -233,7 +233,7 @@
           formControlName="isActive"
           class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
         />
-        <label for="isActiveCheckbox" class="text-xs font-medium text-slate-700 cursor-pointer">
+        <label for="isActiveCheckbox" class="text-xs font-medium text-slate-700 cursor-pointer app-form-label">
           کارمند فعال است
         </label>
       </div>
@@ -250,7 +250,7 @@
         <button
           type="submit"
           [disabled]="isSubmitting()"
-          class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition"
+          class="app-primary-button"
         >
           <span *ngIf="isSubmitting()">در حال ذخیره...</span>
           <span *ngIf="!isSubmitting()">{{ isEditMode() ? 'بروزرسانی کارمند' : 'ثبت کارمند' }}</span>

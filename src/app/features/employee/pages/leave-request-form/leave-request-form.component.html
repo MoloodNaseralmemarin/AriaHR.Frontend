@@ -4,22 +4,18 @@
     <app-toast [message]="toastMessage()" [tone]="toastTone()"></app-toast>
   </div>
 
-  <!-- Page Header -->
-  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <h1 class="text-2xl font-bold text-slate-800">درخواست مرخصی</h1>
-      <p class="mt-1 text-sm text-slate-500">اطلاعات مرخصی موردنظر خود را وارد کنید.</p>
-    </div>
+  <app-page-header
+    title="درخواست مرخصی"
+    subtitle="اطلاعات مرخصی موردنظر خود را وارد کنید."
+  >
     <a
+      actions
       routerLink="/employee/leave-requests"
-      class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-50 focus:outline-hidden"
+      class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-50"
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M5 12h14M12 5l7 7-7 7" />
-      </svg>
-      <span>بازگشت به لیست درخواست‌ها</span>
+      بازگشت به لیست درخواست‌ها
     </a>
-  </div>
+  </app-page-header>
 
   <!-- Loading existing requests state banner -->
   <div *ngIf="isLoadingExistingRequests()" class="flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-blue-800 text-sm">
@@ -79,7 +75,7 @@
   <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6">
     <!-- Leave Category Selector -->
     <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-      <label class="block text-sm font-semibold text-slate-700 mb-2">دسته‌بندی مرخصی</label>
+      <label class="app-form-label">دسته‌بندی مرخصی</label>
 
       <!-- Loading state -->
       <div *ngIf="isLoadingCategories()" class="flex items-center gap-2 text-sm text-slate-500 py-2">
@@ -117,7 +113,7 @@
 
     <!-- Leave Type Segmented Selector -->
     <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-      <label class="block text-sm font-semibold text-slate-700 mb-3">نوع مرخصی</label>
+      <label class="app-form-label">نوع مرخصی</label>
       <div class="grid grid-cols-2 gap-3">
         <button
           type="button"
@@ -160,7 +156,7 @@
       <!-- Daily Leave Fields -->
       <div *ngIf="selectedLeaveType() === 'daily'" class="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1.5">از تاریخ <span class="text-rose-500">*</span></label>
+          <label class="app-form-label">از تاریخ <span class="text-rose-500">*</span></label>
           <app-jalali-date-picker
             formControlName="startDate"
             digitsFormat="persian"
@@ -172,7 +168,7 @@
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1.5">
+          <label class="app-form-label">
             تا تاریخ <span class="text-xs font-normal text-slate-400">(اختیاری برای مرخصی ۱ روزه)</span>
           </label>
           <app-jalali-date-picker
@@ -189,7 +185,7 @@
       <!-- Hourly Leave Fields -->
       <div *ngIf="selectedLeaveType() === 'hourly'" class="space-y-5">
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1.5">تاریخ <span class="text-rose-500">*</span></label>
+          <label class="app-form-label">تاریخ <span class="text-rose-500">*</span></label>
           <app-jalali-date-picker
             formControlName="date"
             digitsFormat="persian"
@@ -202,7 +198,7 @@
 
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">از ساعت <span class="text-rose-500">*</span></label>
+            <label class="app-form-label">از ساعت <span class="text-rose-500">*</span></label>
             <app-time-input formControlName="startTime"></app-time-input>
             <p *ngIf="form.get('startTime')?.hasError('serverError') && form.get('startTime')?.touched" class="mt-1.5 text-xs font-medium text-rose-600">
               {{ form.get('startTime')?.getError('serverError') }}
@@ -210,7 +206,7 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">تا ساعت <span class="text-rose-500">*</span></label>
+            <label class="app-form-label">تا ساعت <span class="text-rose-500">*</span></label>
             <app-time-input formControlName="endTime"></app-time-input>
             <p *ngIf="form.get('endTime')?.hasError('serverError') && form.get('endTime')?.touched" class="mt-1.5 text-xs font-medium text-rose-600">
               {{ form.get('endTime')?.getError('serverError') }}
@@ -223,7 +219,7 @@
     <!-- Reason Input -->
     <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
       <div class="flex items-center justify-between mb-1.5">
-        <label class="block text-sm font-medium text-slate-700">دلیل درخواست (اختیاری)</label>
+        <label class="app-form-label">دلیل درخواست (اختیاری)</label>
         <span class="text-xs text-slate-400">
           {{ reasonLength() | persianDigits }} / {{ 500 | persianDigits }}
         </span>
@@ -233,7 +229,7 @@
         rows="3"
         maxLength="500"
         placeholder="دلیل درخواست مرخصی را وارد کنید..."
-        class="w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-800 placeholder-slate-400 transition focus:border-blue-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+        class="w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-800 placeholder-slate-400 transition focus:border-blue-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 app-form-control"
       ></textarea>
       <p *ngIf="form.get('reason')?.hasError('serverError') && form.get('reason')?.touched" class="mt-1.5 text-xs font-medium text-rose-600">
         {{ form.get('reason')?.getError('serverError') }}
@@ -313,7 +309,7 @@
       <button
         type="submit"
         [disabled]="isSubmitting() || form.invalid || !!conflictError() || isLoadingExistingRequests() || !!existingRequestsError()"
-        class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
+        class="app-primary-button"
       >
         <svg *ngIf="isSubmitting()" class="h-4 w-4 animate-spin text-white" viewBox="0 0 24 24" fill="none">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

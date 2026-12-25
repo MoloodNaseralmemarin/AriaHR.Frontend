@@ -2,8 +2,12 @@ import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } 
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { LeaveRequestService } from '../../services/leave-request.service';
-import { LeaveRequestDto, LeaveSummaryDto, LeaveType, LeaveRequestStatus } from '../../models/leave-request.model';
-import { SummaryCardComponent } from '../../../../shared/components/summary-card/summary-card.component';
+import { LeaveRequestDto, LeaveType, LeaveRequestStatus } from '../../models/leave-request.model';
+import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
+import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -19,7 +23,11 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
   imports: [
     CommonModule,
     RouterLink,
-    SummaryCardComponent,
+    PageHeaderComponent,
+    ListToolbarComponent,
+    ListResultsMetaComponent,
+    ListPaginationComponent,
+    ViewDetailsActionComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
@@ -39,28 +47,42 @@ export class LeaveRequestsListComponent implements OnInit {
   readonly errorMsg = signal<string | null>(null);
 
   readonly requests = signal<LeaveRequestDto[]>([]);
-  readonly summary = signal<LeaveSummaryDto>({
-    pendingCount: 0,
-    approvedCount: 0,
-    rejectedCount: 0,
-  });
-
   // Filtering signals
+  readonly searchTerm = signal('');
   readonly selectedStatusFilter = signal<LeaveRequestStatus | 'all'>('all');
   readonly selectedTypeFilter = signal<LeaveType | 'all'>('all');
+  readonly page = signal(1);
+  readonly pageSize = 10;
 
   // Computed filtered list
   readonly filteredRequests = computed(() => {
     const list = this.requests();
     const statusFilter = this.selectedStatusFilter();
     const typeFilter = this.selectedTypeFilter();
+    const query = this.searchTerm().trim().toLocaleLowerCase('fa');
 
     return list.filter((req) => {
       const matchStatus = statusFilter === 'all' || req.status === statusFilter;
       const matchType = typeFilter === 'all' || req.leaveType === typeFilter;
-      return matchStatus && matchType;
+      const searchable = [req.categoryName, req.reason, req.employeeName, req.employeeFullName, this.getDisplayDate(req), req.id].filter(Boolean).join(' ').toLocaleLowerCase('fa');
+      const matchSearch = !query || searchable.includes(query);
+      return matchStatus && matchType && matchSearch;
     });
   });
+
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredRequests().length / this.pageSize)));
+  readonly currentPage = computed(() => Math.min(Math.max(1, this.page()), this.totalPages()));
+  readonly paginatedRequests = computed(() => {
+    const start = (this.currentPage() - 1) * this.pageSize;
+    return this.filteredRequests().slice(start, start + this.pageSize);
+  });
+
+  get resultStart(): number { return this.filteredRequests().length ? (this.currentPage() - 1) * this.pageSize + 1 : 0; }
+  get resultEnd(): number { return Math.min(this.currentPage() * this.pageSize, this.filteredRequests().length); }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages()) this.page.set(page);
+  }
 
   // Selected request for Details Drawer
   readonly selectedRequest = signal<LeaveRequestDto | null>(null);
@@ -84,7 +106,6 @@ export class LeaveRequestsListComponent implements OnInit {
       next: (data) => {
         const list = data || [];
         this.requests.set(list);
-        this.computeSummaryFromList(list);
         this.isLoading.set(false);
       },
       error: () => {
@@ -94,29 +115,26 @@ export class LeaveRequestsListComponent implements OnInit {
     });
   }
 
-  private computeSummaryFromList(list: LeaveRequestDto[]): void {
-    const pending = list.filter((r) => r.status === 'pending').length;
-    const approved = list.filter((r) => r.status === 'approved').length;
-    const rejected = list.filter((r) => r.status === 'rejected').length;
-
-    this.summary.set({
-      pendingCount: pending,
-      approvedCount: approved,
-      rejectedCount: rejected,
-    });
-  }
-
   setStatusFilter(status: LeaveRequestStatus | 'all'): void {
     this.selectedStatusFilter.set(status);
+    this.page.set(1);
   }
 
   setTypeFilter(type: LeaveType | 'all'): void {
     this.selectedTypeFilter.set(type);
+    this.page.set(1);
+  }
+
+  onSearchInput(event: Event): void {
+    this.searchTerm.set((event.target as HTMLInputElement | null)?.value ?? '');
+    this.page.set(1);
   }
 
   resetFilters(): void {
+    this.searchTerm.set('');
     this.selectedStatusFilter.set('all');
     this.selectedTypeFilter.set('all');
+    this.page.set(1);
   }
 
   openDetails(req: LeaveRequestDto): void {
@@ -147,7 +165,6 @@ export class LeaveRequestsListComponent implements OnInit {
             item.id === req.id ? { ...item, status: 'cancelled' as LeaveRequestStatus } : item
           )
         );
-        this.computeSummaryFromList(this.requests());
         if (this.selectedRequest()?.id === req.id) {
           this.selectedRequest.set({ ...this.selectedRequest()!, status: 'cancelled' });
         }

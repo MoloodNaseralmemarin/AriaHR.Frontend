@@ -46,12 +46,12 @@
   </app-page-header>
 
   <!-- Controls Section: Search & Filters -->
-  <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-    <div class="relative w-full lg:w-80">
+  <app-list-toolbar>
+    <div list-search class="relative w-full lg:w-80">
       <input
         type="text"
         placeholder="جستجو بر اساس نام، کد پرسنلی، کد ملی..."
-        class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-4 ps-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+        class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-4 ps-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 app-list-search-field"
         [value]="searchTerm()"
         (input)="onSearchInput($any($event.target).value)"
       />
@@ -64,12 +64,12 @@
     </div>
 
     <!-- Status Filters -->
-    <div class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1">
+    <div list-filters class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1 app-list-filter-group">
       <button
         *ngFor="let filter of filters"
         type="button"
         (click)="setFilter(filter.value)"
-        class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition-all whitespace-nowrap"
+        class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition-all whitespace-nowrap app-list-filter-button"
         [ngClass]="activeFilter() === filter.value
           ? 'bg-white text-slate-800 shadow-sm'
           : 'text-slate-500 hover:text-slate-800'"
@@ -77,7 +77,7 @@
         {{ filter.label }}
       </button>
     </div>
-  </div>
+  </app-list-toolbar>
 
   <!-- Action Error -->
   @if (actionError(); as message) {
@@ -90,17 +90,14 @@
     </div>
   }
 
-  <!-- Error Presentation -->
-  <div *ngIf="errorMessage()" class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-rose-700">
-    <p class="text-sm font-medium">{{ errorMessage() }}</p>
-    <button
-      type="button"
-      (click)="loadEmployees()"
-      class="mt-2 text-xs font-semibold text-rose-800 hover:underline"
-    >
-      تلاش مجدد
-    </button>
-  </div>
+  <app-empty-state
+    *ngIf="!isLoading() && errorMessage()"
+    title="دریافت اطلاعات کارکنان با مشکل مواجه شد"
+    [description]="errorMessage()!"
+    actionLabel="تلاش مجدد"
+    [isError]="true"
+    (action)="loadEmployees()"
+  ></app-empty-state>
 
   <!-- Main Content Area -->
   <div *ngIf="isLoading()">
@@ -109,18 +106,21 @@
 
   <div *ngIf="!isLoading() && !errorMessage()">
     <!-- Empty State -->
-          <app-empty-state
+    <app-empty-state
       *ngIf="filteredEmployees().length === 0"
-      title="هیچ کارمندی یافت نشد"
-      description="برای افزودن کارمند جدید از دکمه بالای صفحه استفاده کنید."
+      [title]="employees().length === 0 ? 'هنوز کارمندی ثبت نشده است' : 'نتیجه‌ای پیدا نشد'"
+      [description]="employees().length === 0 ? 'برای شروع، اولین کارمند را از طریق دکمه افزودن کارمند جدید ثبت کنید.' : 'عبارت جستجو یا فیلترهای انتخاب‌شده را تغییر دهید.'"
+      [actionLabel]="employees().length > 0 ? 'پاک کردن جستجو و فیلترها' : undefined"
+      (action)="clearFilters()"
     ></app-empty-state>
 
     <!-- Content Available -->
     <div *ngIf="filteredEmployees().length > 0" class="space-y-4">
+      <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="filteredEmployees().length" itemLabel="کارمند" [pageSize]="pageSize"></app-list-results-meta>
       <!-- Desktop Table (hidden on mobile) -->
-      <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block">
+      <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:block">
         <div class="overflow-x-auto">
-        <table class="w-full text-right text-sm text-slate-700">
+        <table class="w-full text-right text-sm text-slate-700 app-list-table">
           <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
             <tr>
               <th class="whitespace-nowrap px-4 py-3.5">کد پرسنلی</th>
@@ -135,7 +135,7 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr
-              *ngFor="let emp of filteredEmployees()"
+              *ngFor="let emp of paginatedEmployees()"
               [appRowLink]="[basePath(), emp.id]"
               [rowLinkLabel]="'مشاهده جزئیات ' + getFullName(emp)"
             >
@@ -174,13 +174,10 @@
               </td>
               <td class="px-4 py-4 text-left">
                 <div class="flex items-center justify-end gap-2">
-                  <a
-                    [routerLink]="[basePath(), emp.id]"
-                    class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600 transition"
-                    title="مشاهده جزئیات"
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                  </a>
+                  <app-view-details-action
+                    [link]="[basePath(), emp.id]"
+                    [ariaLabel]="'مشاهده جزئیات ' + getFullName(emp)"
+                  ></app-view-details-action>
                   <a
                     [routerLink]="[basePath(), emp.id, 'edit']"
                     class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-amber-600 transition"
@@ -207,9 +204,9 @@
       </div>
 
       <!-- Mobile Cards View (shown on small screens) -->
-      <div class="grid grid-cols-1 gap-3 xl:hidden">
+      <div class="grid grid-cols-1 gap-3 lg:hidden">
         <div
-          *ngFor="let emp of filteredEmployees()"
+          *ngFor="let emp of paginatedEmployees()"
           [appRowLink]="[basePath(), emp.id]"
           [rowLinkLabel]="'مشاهده جزئیات ' + getFullName(emp)"
           class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300"
@@ -253,12 +250,10 @@
           </div>
 
           <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-            <a
-              [routerLink]="[basePath(), emp.id]"
-              class="text-xs font-semibold text-blue-700 hover:underline"
-            >
-              مشاهده جزئیات
-            </a>
+            <app-view-details-action
+              [link]="[basePath(), emp.id]"
+              [ariaLabel]="'مشاهده جزئیات ' + getFullName(emp)"
+            ></app-view-details-action>
             <div class="flex flex-wrap items-center gap-2">
               <a
                 [routerLink]="[basePath(), emp.id, 'edit']"
@@ -281,6 +276,7 @@
           </div>
         </div>
       </div>
+      <app-list-pagination *ngIf="totalPages() > 1" [page]="currentPage()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
     </div>
   </div>
 </div>

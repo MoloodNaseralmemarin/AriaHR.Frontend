@@ -1,12 +1,15 @@
 <div dir="rtl" class="space-y-6">
-  <h1 class="text-xl font-bold text-slate-800">مدیریت مرخصی تشویقی</h1>
+  <app-page-header
+    title="مدیریت مرخصی تشویقی"
+    subtitle="تخصیص سهمیه، مشاهده مانده و بررسی استفاده از مرخصی تشویقی کارکنان"
+  ></app-page-header>
 
   @if (isLoadingEmployees()) {
     <app-skeleton-loader></app-skeleton-loader>
   } @else {
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <label class="mb-1 block text-sm font-medium text-slate-700">انتخاب کارمند</label>
-      <select [value]="selectedEmployeeId() ?? ''" (change)="onEmployeeSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">انتخاب کنید...</option>
+      <label class="app-form-label">انتخاب کارمند</label>
+      <select [value]="selectedEmployeeId() ?? ''" (change)="onEmployeeSelect($event)" class="app-form-control"><option value="">انتخاب کنید...</option>
             @for (e of employees(); track e.id) { <option [value]="e.id">{{ e.firstName }} {{ e.lastName }}</option> }</select>
     </div>
 
@@ -20,28 +23,47 @@
           @if (entitlements().length === 0) {
             <app-empty-state title="سهمیه‌ای ثبت نشده است." icon="info"></app-empty-state>
           } @else {
-            <div class="space-y-3">
-              @for (ent of entitlements(); track ent.id) {
-                <div class="rounded-xl border border-slate-100 p-3">
-                  <div class="flex items-center justify-between">
-                    <span class="font-medium">{{ periodLabel(ent.period) }} - {{ unitLabel(ent.unit) }}</span>
-                    <span class="text-xs text-slate-400">{{ ent.isActive ? 'فعال' : 'غیرفعال' }}</span>
-                  </div>
-                  <div class="text-sm text-slate-600">
-                    مقدار: {{ ent.allocatedAmount | persianDigits }} {{ unitLabel(ent.unit) }}
-                    @if (balanceFor(ent.id); as b) {
-                      | استفاده: {{ b.usedAmount | persianDigits }} | باقی: {{ b.remainingAmount | persianDigits }}
-                    }
-                  </div>
-                  <div class="mt-2 flex gap-2">
-                    <button (click)="edit(ent)" class="text-blue-600 text-sm">ویرایش</button>
+            <app-list-toolbar>
+              <div list-search class="relative min-w-0 w-full lg:max-w-sm">
+                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                <input type="search" [value]="entitlementSearchTerm()" (input)="onEntitlementSearch($event)" placeholder="جستجو در دوره، واحد یا توضیحات..." aria-label="جستجوی سهمیه‌ها" class="app-list-search-field w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-9 ps-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+              </div>
+              <div list-filters class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت سهمیه">
+                @for (option of entitlementStatusOptions; track option.value) {
+                  <button type="button" (click)="setEntitlementStatusFilter(option.value)" [attr.aria-pressed]="entitlementStatusFilter() === option.value" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold transition app-list-filter-button" [ngClass]="entitlementStatusFilter() === option.value ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'">{{ option.label }}</button>
+                }
+              </div>
+            </app-list-toolbar>
+            @if (filteredEntitlements().length === 0) {
+              <app-empty-state title="سهمیه‌ای با این جستجو یا فیلتر پیدا نشد" actionLabel="پاک کردن فیلترها" (action)="clearEntitlementFilters()"></app-empty-state>
+            } @else {
+            <app-list-results-meta [start]="entitlementResultStart" [end]="entitlementResultEnd" [total]="filteredEntitlements().length" itemLabel="سهمیه" [pageSize]="pageSize"></app-list-results-meta>
+            <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              @for (ent of paginatedEntitlements(); track ent.id) {
+                <app-incentive-leave-entitlement-card
+                  [title]="periodLabel(ent.period)"
+                  [unitLabel]="unitLabel(ent.unit)"
+                  [isActive]="!!ent.isActive"
+                  [allocatedAmount]="ent.allocatedAmount"
+                  [usedAmount]="balanceFor(ent.id)?.usedAmount ?? null"
+                  [remainingAmount]="balanceFor(ent.id)?.remainingAmount ?? null"
+                  [effectiveStartDate]="ent.effectiveStartDate"
+                  [expirationDate]="ent.expirationDate ?? null"
+                  (detailsRequested)="showEntitlementDetails(ent)"
+                >
+                  <div entitlement-actions class="flex items-center gap-2">
+                    <button type="button" (click)="edit(ent)" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold text-blue-700 transition hover:bg-blue-50">ویرایش</button>
                     @if (ent.isActive) {
-                      <button (click)="deactivate(ent)" class="text-rose-600 text-sm">غیرفعال</button>
+                      <button type="button" (click)="deactivate(ent)" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-50">غیرفعال</button>
                     }
                   </div>
-                </div>
+                </app-incentive-leave-entitlement-card>
               }
             </div>
+            @if (entitlementTotalPages() > 1) {
+          <app-list-pagination [page]="currentEntitlementPage()" [totalPages]="entitlementTotalPages()" (pageChange)="goToEntitlementPage($event)"></app-list-pagination>
+        }
+            }
           }
         </div>
 
@@ -51,31 +73,31 @@
           <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-4">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
-                <label class="mb-1 block text-sm font-medium text-slate-700">دوره</label>
-                <select formControlName="period" class="w-full rounded-xl border border-slate-200 px-3 py-2"><option [value]="1">هفتگی</option><option [value]="2">ماهانه</option><option [value]="3">سالانه</option></select>
+                <label class="app-form-label">دوره</label>
+                <select formControlName="period" class="app-form-control"><option [value]="1">هفتگی</option><option [value]="2">ماهانه</option><option [value]="3">سالانه</option></select>
               </div>
               <div>
-                <label class="mb-1 block text-sm font-medium text-slate-700">واحد</label>
-                <select formControlName="unit" class="w-full rounded-xl border border-slate-200 px-3 py-2"><option [value]="1">ساعت</option><option [value]="2">روز</option></select>
+                <label class="app-form-label">واحد</label>
+                <select formControlName="unit" class="app-form-control"><option [value]="1">ساعت</option><option [value]="2">روز</option></select>
               </div>
               <div>
-                <label class="mb-1 block text-sm font-medium text-slate-700">مقدار</label>
-                <input type="number" formControlName="allocatedAmount" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                <label class="app-form-label">مقدار</label>
+                <input type="number" formControlName="allocatedAmount" class="app-form-control" />
               </div>
             </div>
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label class="mb-1 block text-sm font-medium text-slate-700">تاریخ شروع</label>
+                <label class="app-form-label">تاریخ شروع</label>
                 <app-jalali-date-picker formControlName="effectiveStartDate"></app-jalali-date-picker>
               </div>
               <div>
-                <label class="mb-1 block text-sm font-medium text-slate-700">تاریخ انقضا (اختیاری)</label>
+                <label class="app-form-label">تاریخ انقضا (اختیاری)</label>
                 <app-jalali-date-picker formControlName="expirationDate"></app-jalali-date-picker>
               </div>
             </div>
             <div>
-              <label class="mb-1 block text-sm font-medium text-slate-700">توضیحات</label>
-              <textarea formControlName="description" rows="2" class="w-full rounded-xl border border-slate-200 px-3 py-2"></textarea>
+              <label class="app-form-label">توضیحات</label>
+              <textarea formControlName="description" rows="2" class="app-form-control"></textarea>
             </div>
             <div class="flex gap-4">
               <label class="flex items-center gap-2 text-sm">
@@ -85,7 +107,7 @@
                 <input type="checkbox" formControlName="autoApproveEarlyDeparture" /> تأیید خودکار خروج زودتر
               </label>
             </div>
-            <button type="submit" [disabled]="isSubmitting()" class="rounded-xl bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
+            <button type="submit" [disabled]="isSubmitting()" class="app-primary-button w-full sm:w-auto">
               {{ isSubmitting() ? 'در حال ثبت...' : (editingId() ? 'ذخیره' : 'تخصیص') }}
             </button>
           </form>
@@ -97,39 +119,85 @@
           @if (usages().length === 0) {
             <app-empty-state title="هیچ استفاده‌ای ثبت نشده است." icon="info"></app-empty-state>
           } @else {
-            <div class="overflow-x-auto">
-              <table class="min-w-full text-sm">
+            <app-list-toolbar>
+              <div list-search class="relative min-w-0 w-full lg:max-w-sm">
+                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                <input type="search" [value]="usageSearchTerm()" (input)="onUsageSearch($event)" placeholder="جستجو در تاریخ، نوع یا توضیحات..." aria-label="جستجوی تاریخچه استفاده" class="app-list-search-field w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-9 ps-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+              </div>
+              <div list-filters class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت استفاده">
+                @for (option of usageStatusOptions; track option.value) {
+                  <button type="button" (click)="setUsageStatusFilter(option.value)" [attr.aria-pressed]="usageStatusFilter() === option.value" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold transition app-list-filter-button" [ngClass]="usageStatusFilter() === option.value ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'">{{ option.label }}</button>
+                }
+              </div>
+            </app-list-toolbar>
+            @if (filteredUsages().length === 0) {
+              <app-empty-state title="نتیجه‌ای پیدا نشد" description="عبارت جستجو یا فیلتر وضعیت را تغییر دهید." actionLabel="پاک کردن فیلترها" (action)="clearUsageFilters()"></app-empty-state>
+            } @else {
+            <app-list-results-meta [start]="usageResultStart" [end]="usageResultEnd" [total]="filteredUsages().length" itemLabel="مورد" [pageSize]="pageSize"></app-list-results-meta>
+            <div class="hidden overflow-x-auto lg:block">
+              <table class="min-w-full text-sm app-list-table">
                 <thead>
                   <tr class="border-b border-slate-200 text-slate-500">
                     <th class="px-2 py-2 text-right">تاریخ</th>
                     <th class="px-2 py-2 text-right">نوع</th>
                     <th class="px-2 py-2 text-right">مقدار</th>
                     <th class="px-2 py-2 text-right">وضعیت</th>
+                    <th class="px-2 py-2 text-right">جزئیات</th>
                   </tr>
                 </thead>
                 <tbody>
-                  @for (u of usages(); track u.id) {
+                  @for (u of paginatedUsages(); track u.id) {
                     <tr class="border-b border-slate-100">
                       <td class="px-2 py-2">{{ u.date | jalali }}</td>
                       <td class="px-2 py-2">{{ usageTypeLabel(u.usageType) }}</td>
                       <td class="px-2 py-2">{{ u.amount | persianDigits }}</td>
-                      <td class="px-2 py-2">{{ statusLabel(u.status) }}</td>
+                      <td class="px-2 py-2"><app-status-badge [label]="statusLabel(u.status)" [tone]="usageStatusTone(u.status)"></app-status-badge></td>
+                      <td class="px-2 py-2"><app-view-details-action [ariaLabel]="'مشاهده جزئیات استفاده مرخصی تشویقی'" (activate)="showUsageDetails(u)"></app-view-details-action></td>
                     </tr>
                   }
                 </tbody>
               </table>
             </div>
+            <div class="space-y-3 lg:hidden">
+              @for (u of paginatedUsages(); track u.id) {
+                <article class="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <p class="text-sm font-semibold text-slate-800">{{ usageTypeLabel(u.usageType) }}</p>
+                      <p class="mt-1 text-xs text-slate-500"><bdi>{{ u.date | jalali }}</bdi></p>
+                    </div>
+                    <app-status-badge [label]="statusLabel(u.status)" [tone]="usageStatusTone(u.status)"></app-status-badge>
+                  </div>
+                  <p class="mt-2 text-sm font-bold text-slate-800">{{ u.amount | persianDigits }}</p>
+                  <app-view-details-action class="mt-3 block" [block]="true" ariaLabel="مشاهده جزئیات استفاده مرخصی تشویقی" (activate)="showUsageDetails(u)"></app-view-details-action>
+                </article>
+              }
+            </div>
+            @if (usageTotalPages() > 1) {
+          <app-list-pagination [page]="currentUsagePage()" [totalPages]="usageTotalPages()" (pageChange)="goToUsagePage($event)"></app-list-pagination>
+        }
+            }
           }
         </div>
 
         <!-- Review queue -->
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 class="mb-3 font-semibold text-slate-800">بررسی غیبت کامل</h2>
+          @if (reviewUsages().length > 0) {
+            <app-list-toolbar>
+              <div list-search class="relative min-w-0 w-full lg:max-w-sm">
+                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                <input type="search" [value]="reviewSearchTerm()" (input)="onReviewSearch($event)" placeholder="جستجو بر اساس نام کارمند یا تاریخ..." aria-label="جستجوی درخواست‌های نیازمند بررسی" class="app-list-search-field w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-9 ps-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+              </div>
+            </app-list-toolbar>
+          }
           @if (reviewUsages().length === 0) {
             <app-empty-state title="درخواستی برای بررسی وجود ندارد." icon="info"></app-empty-state>
+          } @else if (filteredReviewUsages().length === 0) {
+            <app-empty-state title="نتیجه‌ای برای بررسی پیدا نشد" description="عبارت جستجو را تغییر دهید."></app-empty-state>
           } @else {
             <div class="space-y-3">
-              @for (u of reviewUsages(); track u.id) {
+              @for (u of paginatedReviewUsages(); track u.id) {
                 <div class="rounded-xl border border-slate-100 p-3">
                   <div class="text-sm">
                     <div>کارمند: {{ u.employeeFullName || u.employeeName || u.employeeId }}</div>
@@ -138,15 +206,32 @@
                     <div>دلیل: {{ u.reason || '-' }}</div>
                   </div>
                   <div class="mt-2 flex gap-2">
+                    <app-view-details-action [ariaLabel]="'مشاهده جزئیات استفاده مرخصی تشویقی'" (activate)="showUsageDetails(u)"></app-view-details-action>
                     <button (click)="approve(u)" class="text-emerald-600 text-sm">تأیید</button>
                     <button (click)="reject(u)" class="text-rose-600 text-sm">رد</button>
                   </div>
                 </div>
               }
             </div>
+            <app-list-results-meta [start]="reviewResultStart" [end]="reviewResultEnd" [total]="filteredReviewUsages().length" itemLabel="درخواست" [pageSize]="reviewPageSize"></app-list-results-meta>
+            @if (reviewTotalPages() > 1) {
+              <app-list-pagination [page]="currentReviewPage()" [totalPages]="reviewTotalPages()" (pageChange)="goToReviewPage($event)"></app-list-pagination>
+            }
           }
         </div>
       }
     }
   }
+  <app-record-details-dialog
+    [open]="!!selectedUsage()"
+    title="جزئیات استفاده از مرخصی تشویقی"
+    [items]="selectedUsage() ? usageDetails(selectedUsage()!) : []"
+    (closed)="selectedUsage.set(null)"
+  ></app-record-details-dialog>
+  <app-record-details-dialog
+    [open]="!!selectedEntitlement()"
+    title="جزئیات سهمیه مرخصی تشویقی"
+    [items]="selectedEntitlement() ? entitlementDetails(selectedEntitlement()!) : []"
+    (closed)="selectedEntitlement.set(null)"
+  ></app-record-details-dialog>
 </div>

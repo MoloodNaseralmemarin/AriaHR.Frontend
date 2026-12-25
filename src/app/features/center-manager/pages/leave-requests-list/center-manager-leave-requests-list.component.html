@@ -18,67 +18,67 @@
   </app-page-header>
 
   <!-- Search and filters follow the System Admin centers page layout. -->
-  <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <div class="relative w-full lg:w-80">
+  <app-list-toolbar>
+      <div list-search class="relative w-full lg:w-80">
         <input
           type="text"
           [ngModel]="searchTerm()"
           (ngModelChange)="onSearchChange($event)"
           placeholder="جستجو بر اساس نام کارمند، دسته یا توضیحات..."
           aria-label="جستجوی درخواست‌های مرخصی"
-          class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-4 ps-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-4 ps-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 app-list-search-field"
         />
         <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </span>
       </div>
 
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div list-filters class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <select
           [ngModel]="selectedTypeFilter()"
           (ngModelChange)="setTypeFilter($event)"
           aria-label="فیلتر نوع مرخصی"
-          class="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 sm:w-auto"
+          class="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 sm:w-auto app-list-sort-select"
         >
           <option value="all">همه انواع مرخصی</option>
           <option value="daily">روزانه</option>
           <option value="hourly">ساعتی</option>
         </select>
 
-        <div class="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1" role="group" aria-label="فیلتر وضعیت درخواست">
+        <div class="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت درخواست">
           <button
             type="button"
             (click)="setStatusFilter('all')"
             [ngClass]="selectedStatusFilter() === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >همه <span class="mr-1 rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px]">{{ requests().length | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('pending')"
             [ngClass]="selectedStatusFilter() === 'pending' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >در انتظار <span class="mr-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px]">{{ pendingCount() | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('approved')"
             [ngClass]="selectedStatusFilter() === 'approved' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >تأیید شده <span class="mr-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px]">{{ approvedCount() | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('rejected')"
             [ngClass]="selectedStatusFilter() === 'rejected' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >رد شده <span class="mr-1 rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px]">{{ rejectedCount() | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('cancelled')"
             [ngClass]="selectedStatusFilter() === 'cancelled' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >لغو شده <span class="mr-1 rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px]">{{ cancelledCount() | persianDigits }}</span></button>
         </div>
       </div>
-    </div>
+    </app-list-toolbar>
 
   @if (isLoading()) {
     <app-skeleton-loader variant="row" [count]="5"></app-skeleton-loader>
@@ -103,14 +103,12 @@
       (action)="clearFilters()"
     ></app-empty-state>
   } @else {
-<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-      <span>نمایش {{ resultStart | persianDigits }} تا {{ resultEnd | persianDigits }} از {{ filteredRequests().length | persianDigits }} درخواست</span><span>هر صفحه {{ pageSize | persianDigits }} مورد</span>
-    </div>
+<app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="filteredRequests().length" itemLabel="درخواست" [pageSize]="pageSize"></app-list-results-meta>
 
 <!-- Desktop table follows the employee-list container and breakpoint -->
-    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs xl:block">
+    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:block">
       <div class="overflow-x-auto">
-        <table class="w-full text-right text-sm text-slate-700">
+        <table class="w-full text-right text-sm text-slate-700 app-list-table">
           <caption class="sr-only">لیست درخواست‌های مرخصی</caption>
           <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
             <tr>
@@ -146,14 +144,10 @@
                 <app-status-badge [label]="getStatusLabel(req.status)" [tone]="getStatusTone(req.status)"></app-status-badge>
               </td>
               <td class="px-4 py-4 text-left">
-                <a
-                  [routerLink]="['/center-manager/leave-requests', req.id]"
-                  [attr.aria-label]="'بررسی درخواست مرخصی ' + (req.employeeName || req.employeeFullName || '')"
-                  class="inline-flex h-9 items-center justify-center gap-1 rounded-lg px-3 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
-                >
-                  بررسی و جزئیات
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-                </a>
+                <app-view-details-action
+                  [link]="['/center-manager/leave-requests', req.id]"
+                  [ariaLabel]="'مشاهده جزئیات درخواست ' + (req.employeeName || req.employeeFullName || '')"
+                ></app-view-details-action>
               </td>
             </tr>
           </tbody>
@@ -162,7 +156,7 @@
     </div>
 
     <!-- Responsive cards use the same breakpoint, border, radius and spacing as employee list -->
-    <div class="grid grid-cols-1 gap-3 xl:hidden">
+    <div class="grid grid-cols-1 gap-3 lg:hidden">
       <article *ngFor="let req of paginatedRequests()" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
@@ -186,20 +180,16 @@
         </div>
 
         <div class="mt-3 flex justify-end border-t border-slate-100 pt-3">
-          <a
-            [routerLink]="['/center-manager/leave-requests', req.id]"
-            class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
-          >بررسی و جزئیات</a>
+          <app-view-details-action
+            [link]="['/center-manager/leave-requests', req.id]"
+            [ariaLabel]="'مشاهده جزئیات درخواست ' + (req.employeeName || req.employeeFullName || '')"
+          ></app-view-details-action>
         </div>
       </article>
     </div>
 
     @if (totalPages() > 1) {
-      <nav class="flex items-center justify-center gap-2 pt-2" aria-label="صفحه‌بندی درخواست‌های مرخصی">
-        <button type="button" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() <= 1" class="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">قبلی</button>
-        <span class="min-w-24 text-center text-xs text-slate-500">صفحه {{ currentPage() | persianDigits }} از {{ totalPages() | persianDigits }}</span>
-        <button type="button" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() >= totalPages()" class="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">بعدی</button>
-      </nav>
+      <app-list-pagination [page]="currentPage()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
     }
   }
 </div>

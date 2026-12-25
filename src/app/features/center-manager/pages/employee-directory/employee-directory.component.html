@@ -24,10 +24,11 @@
   }
 
   @if (!isLoading() && !errorMessage() && items().length > 0) {
+    <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="totalCount()" itemLabel="کارمند" [pageSize]="pageSize()"></app-list-results-meta>
     <!-- Desktop table -->
-    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
+    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white lg:block">
       <div class="overflow-x-auto">
-        <table class="w-full text-start text-sm">
+        <table class="w-full text-start text-sm app-list-table">
           <caption class="sr-only">دایرکتوری کارکنان</caption>
           <thead>
             <tr class="border-b border-slate-100 bg-slate-50/70 text-xs text-slate-500">
@@ -35,6 +36,7 @@
               <th class="px-4 py-3 text-start font-medium">نام و نام خانوادگی</th>
               <th class="px-4 py-3 text-start font-medium">کد پرسنلی</th>
               <th class="px-4 py-3 text-start font-medium">وضعیت</th>
+              <th class="px-4 py-3 text-start font-medium">جزئیات</th>
             </tr>
           </thead>
           <tbody>
@@ -54,6 +56,12 @@
                 <td class="px-4 py-3">
                   <app-status-badge [label]="item.isActive ? 'فعال' : 'غیرفعال'" [tone]="item.isActive ? 'success' : 'neutral'"></app-status-badge>
                 </td>
+                <td class="px-4 py-3">
+                  <app-view-details-action
+                    [link]="['/center-manager/employees', item.employeeId]"
+                    [ariaLabel]="'مشاهده جزئیات ' + getFullName(item)"
+                  ></app-view-details-action>
+                </td>
               </tr>
             }
           </tbody>
@@ -62,7 +70,7 @@
     </div>
 
     <!-- Mobile cards -->
-    <div class="grid grid-cols-1 gap-3 md:hidden">
+    <div class="grid grid-cols-1 gap-3 lg:hidden">
       @for (item of items(); track item.employeeId) {
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
           <div class="flex items-center gap-3">
@@ -79,34 +87,20 @@
             </div>
             <app-status-badge [label]="item.isActive ? 'فعال' : 'غیرفعال'" [tone]="item.isActive ? 'success' : 'neutral'"></app-status-badge>
           </div>
+          <div class="mt-3 border-t border-slate-100 pt-3">
+            <app-view-details-action
+              [block]="true"
+              [link]="['/center-manager/employees', item.employeeId]"
+              [ariaLabel]="'مشاهده جزئیات ' + getFullName(item)"
+            ></app-view-details-action>
+          </div>
         </div>
       }
     </div>
 
-    @if (totalPages() > 1) {
-      <div class="mt-4 flex items-center justify-center gap-2">
-        <button
-          type="button"
-          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
-          [disabled]="pageNumber() <= 1"
-          aria-label="صفحه قبلی"
-          (click)="goToPage(pageNumber() - 1)"
-        >
-          قبلی
-        </button>
-        <span class="text-xs text-slate-500">
-          صفحه {{ pageNumber() | persianDigits }} از {{ totalPages() | persianDigits }}
-        </span>
-        <button
-          type="button"
-          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
-          [disabled]="pageNumber() >= totalPages()"
-          aria-label="صفحه بعدی"
-          (click)="goToPage(pageNumber() + 1)"
-        >
-          بعدی
-        </button>
-      </div>
+    
+  @if (totalPages() > 1) {
+      <app-list-pagination [page]="pageNumber()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
     }
   }
 </div>

@@ -101,7 +101,7 @@
         }
 
         <div>
-          <label for="work-location-name" class="mb-1.5 block text-sm font-semibold text-slate-700">
+          <label for="work-location-name" class="mb-1.5 block text-sm font-semibold text-slate-700 app-form-label">
             نام محل کار <span class="text-rose-500">*</span>
           </label>
           <input
@@ -113,7 +113,7 @@
             placeholder="مثلاً دفتر مرکزی"
             [attr.aria-invalid]="isControlInvalid('name')"
             [attr.aria-describedby]="isControlInvalid('name') ? 'work-location-name-error' : null"
-            class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 transition focus:outline-none focus:ring-2"
+            class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 transition focus:outline-none focus:ring-2 app-form-control"
             [ngClass]="
               isControlInvalid('name')
                 ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200'
@@ -144,7 +144,7 @@
 
         <div class="grid gap-5 sm:grid-cols-2">
           <div>
-            <label for="work-location-radius" class="mb-1.5 block text-sm font-semibold text-slate-700">
+            <label for="work-location-radius" class="mb-1.5 block text-sm font-semibold text-slate-700 app-form-label">
               شعاع محدودهٔ مجاز (متر) <span class="text-rose-500">*</span>
             </label>
             <input
@@ -161,7 +161,7 @@
                   ? 'work-location-radius-error'
                   : 'work-location-radius-help'
               "
-              class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 transition focus:outline-none focus:ring-2"
+              class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 transition focus:outline-none focus:ring-2 app-form-control"
               [ngClass]="
                 isControlInvalid('radiusInMeters')
                   ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200'
@@ -271,7 +271,7 @@
           <button
             type="submit"
             [disabled]="isSubmitting()"
-            class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            class="app-primary-button"
           >
             @if (isSubmitting()) {
               <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -380,7 +380,7 @@
 
                 @if (qrForm.controls.qrCodeMode.value === 'Dynamic') {
                   <div>
-                    <label for="qr-rotation-interval" class="mb-1.5 block text-xs font-semibold text-slate-700">
+                    <label for="qr-rotation-interval" class="mb-1.5 block text-xs font-semibold text-slate-700 app-form-label">
                       بازهٔ چرخش کد (دقیقه) <span class="text-rose-500">*</span>
                     </label>
                     <input
@@ -397,7 +397,7 @@
                           ? 'qr-rotation-interval-error'
                           : 'qr-rotation-interval-help'
                       "
-                      class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 transition focus:outline-none focus:ring-2"
+                      class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 transition focus:outline-none focus:ring-2 app-form-control"
                       [ngClass]="
                         isQrControlInvalid()
                           ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200'
