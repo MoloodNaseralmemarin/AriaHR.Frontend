@@ -18,8 +18,8 @@
   </app-page-header>
 
   <!-- Search and filters follow the System Admin centers page layout. -->
-  <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <div class="relative w-full lg:w-80">
+  <app-list-toolbar>
+      <div list-search class="relative w-full lg:w-80">
         <input
           type="text"
           [ngModel]="searchTerm()"
@@ -33,7 +33,7 @@
         </span>
       </div>
 
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div list-filters class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <select
           [ngModel]="selectedTypeFilter()"
           (ngModelChange)="setTypeFilter($event)"
@@ -78,7 +78,7 @@
           >لغو شده <span class="mr-1 rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px]">{{ cancelledCount() | persianDigits }}</span></button>
         </div>
       </div>
-    </div>
+    </app-list-toolbar>
 
   @if (isLoading()) {
     <app-skeleton-loader variant="row" [count]="5"></app-skeleton-loader>
