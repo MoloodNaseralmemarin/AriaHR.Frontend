@@ -36,7 +36,11 @@
                       | استفاده: {{ b.usedAmount | persianDigits }} | باقی: {{ b.remainingAmount | persianDigits }}
                     }
                   </div>
-                  <div class="mt-2 flex gap-2">
+                  <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <app-view-details-action
+                      [ariaLabel]="'مشاهده جزئیات سهمیه ' + periodLabel(ent.period)"
+                      (activate)="showEntitlementDetails(ent)"
+                    ></app-view-details-action>
                     <button (click)="edit(ent)" class="text-blue-600 text-sm">ویرایش</button>
                     @if (ent.isActive) {
                       <button (click)="deactivate(ent)" class="text-rose-600 text-sm">غیرفعال</button>
@@ -152,4 +156,10 @@
       }
     }
   }
+  <app-record-details-dialog
+    [open]="!!selectedEntitlement()"
+    title="جزئیات سهمیه مرخصی تشویقی"
+    [items]="selectedEntitlement() ? entitlementDetails(selectedEntitlement()!) : []"
+    (closed)="selectedEntitlement.set(null)"
+  ></app-record-details-dialog>
 </div>
