@@ -51,7 +51,7 @@
             (click)="setStatusFilter('all')"
             [ngClass]="selectedStatusFilter() === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
             class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
-          >همه <span class="mr-1 rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px]">{{ summary().totalCount | persianDigits }}</span></button>
+          >همه <span class="mr-1 rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px]">{{ requests().length | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('pending')"
