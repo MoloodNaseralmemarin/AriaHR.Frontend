@@ -151,7 +151,7 @@
                       <td class="px-2 py-2">{{ u.date | jalali }}</td>
                       <td class="px-2 py-2">{{ usageTypeLabel(u.usageType) }}</td>
                       <td class="px-2 py-2">{{ u.amount | persianDigits }}</td>
-                      <td class="px-2 py-2">{{ statusLabel(u.status) }}</td>
+                      <td class="px-2 py-2"><app-status-badge [label]="statusLabel(u.status)" [tone]="usageStatusTone(u.status)"></app-status-badge></td>
                       <td class="px-2 py-2"><app-view-details-action [ariaLabel]="'مشاهده جزئیات استفاده مرخصی تشویقی'" (activate)="showUsageDetails(u)"></app-view-details-action></td>
                     </tr>
                   }
@@ -166,7 +166,7 @@
                       <p class="text-sm font-semibold text-slate-800">{{ usageTypeLabel(u.usageType) }}</p>
                       <p class="mt-1 text-xs text-slate-500"><bdi>{{ u.date | jalali }}</bdi></p>
                     </div>
-                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{{ statusLabel(u.status) }}</span>
+                    <app-status-badge [label]="statusLabel(u.status)" [tone]="usageStatusTone(u.status)"></app-status-badge>
                   </div>
                   <p class="mt-2 text-sm font-bold text-slate-800">{{ u.amount | persianDigits }}</p>
                   <app-view-details-action class="mt-3 block" [block]="true" ariaLabel="مشاهده جزئیات استفاده مرخصی تشویقی" (activate)="showUsageDetails(u)"></app-view-details-action>
