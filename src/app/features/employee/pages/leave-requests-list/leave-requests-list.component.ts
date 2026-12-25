@@ -6,6 +6,7 @@ import { LeaveRequestDto, LeaveSummaryDto, LeaveType, LeaveRequestStatus } from 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -25,6 +26,7 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
     PageHeaderComponent,
     ListToolbarComponent,
     ListResultsMetaComponent,
+    ListPaginationComponent,
     ViewDetailsActionComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
@@ -54,6 +56,8 @@ export class LeaveRequestsListComponent implements OnInit {
   // Filtering signals
   readonly selectedStatusFilter = signal<LeaveRequestStatus | 'all'>('all');
   readonly selectedTypeFilter = signal<LeaveType | 'all'>('all');
+  readonly page = signal(1);
+  readonly pageSize = 10;
 
   // Computed filtered list
   readonly filteredRequests = computed(() => {
@@ -67,6 +71,20 @@ export class LeaveRequestsListComponent implements OnInit {
       return matchStatus && matchType;
     });
   });
+
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredRequests().length / this.pageSize)));
+  readonly currentPage = computed(() => Math.min(Math.max(1, this.page()), this.totalPages()));
+  readonly paginatedRequests = computed(() => {
+    const start = (this.currentPage() - 1) * this.pageSize;
+    return this.filteredRequests().slice(start, start + this.pageSize);
+  });
+
+  get resultStart(): number { return this.filteredRequests().length ? (this.currentPage() - 1) * this.pageSize + 1 : 0; }
+  get resultEnd(): number { return Math.min(this.currentPage() * this.pageSize, this.filteredRequests().length); }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages()) this.page.set(page);
+  }
 
   // Selected request for Details Drawer
   readonly selectedRequest = signal<LeaveRequestDto | null>(null);
@@ -114,15 +132,18 @@ export class LeaveRequestsListComponent implements OnInit {
 
   setStatusFilter(status: LeaveRequestStatus | 'all'): void {
     this.selectedStatusFilter.set(status);
+    this.page.set(1);
   }
 
   setTypeFilter(type: LeaveType | 'all'): void {
     this.selectedTypeFilter.set(type);
+    this.page.set(1);
   }
 
   resetFilters(): void {
     this.selectedStatusFilter.set('all');
     this.selectedTypeFilter.set('all');
+    this.page.set(1);
   }
 
   openDetails(req: LeaveRequestDto): void {
