@@ -134,6 +134,8 @@
       </button>
     </div>
 
+    <app-list-results-meta [start]="1" [end]="filteredRequests().length" [total]="filteredRequests().length" itemLabel="درخواست"></app-list-results-meta>
+
     <!-- Requests Table/Cards Container -->
     <div *ngIf="filteredRequests().length > 0" class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
       <!-- Desktop Table -->
