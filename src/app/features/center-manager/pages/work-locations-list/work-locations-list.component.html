@@ -54,7 +54,7 @@
         <div list-filters class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت">
           <button
             type="button"
-            (click)="statusFilter.set('all')"
+            (click)="setStatusFilter('all')"
             [attr.aria-pressed]="statusFilter() === 'all'"
             class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-semibold transition app-list-filter-button"
             [ngClass]="statusFilter() === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
@@ -63,7 +63,7 @@
           </button>
           <button
             type="button"
-            (click)="statusFilter.set('active')"
+            (click)="setStatusFilter('active')"
             [attr.aria-pressed]="statusFilter() === 'active'"
             class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-semibold transition app-list-filter-button"
             [ngClass]="statusFilter() === 'active' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
@@ -72,7 +72,7 @@
           </button>
           <button
             type="button"
-            (click)="statusFilter.set('inactive')"
+            (click)="setStatusFilter('inactive')"
             [attr.aria-pressed]="statusFilter() === 'inactive'"
             class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-semibold transition app-list-filter-button"
             [ngClass]="statusFilter() === 'inactive' ? 'bg-white text-slate-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
