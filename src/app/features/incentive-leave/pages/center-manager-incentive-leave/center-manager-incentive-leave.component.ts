@@ -17,6 +17,7 @@ import {
 } from '../../models/incentive-leave.model';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { IncentiveLeaveEntitlementCardComponent } from '../../../../shared/components/incentive-leave-entitlement-card/incentive-leave-entitlement-card.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { SelectOption } from '../../../../shared/components/custom-select/custom-select.component';
@@ -33,6 +34,7 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
     ReactiveFormsModule,
     JalaliDatePickerComponent,
     PageHeaderComponent,
+    IncentiveLeaveEntitlementCardComponent,
     ViewDetailsActionComponent,
     RecordDetailsDialogComponent,
     EmptyStateComponent,
