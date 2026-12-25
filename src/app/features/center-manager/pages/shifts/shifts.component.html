@@ -217,7 +217,7 @@
 
     <!-- Mobile Card View -->
     <div class="grid grid-cols-1 gap-3 lg:hidden">
-      @for (shift of filteredShifts(); track shift.id) {
+      @for (shift of paginatedShifts(); track shift.id) {
         <div
           class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300"
           [class.bg-slate-50]="!shift.isActive"
