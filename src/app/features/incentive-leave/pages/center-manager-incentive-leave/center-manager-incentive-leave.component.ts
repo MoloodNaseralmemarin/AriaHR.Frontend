@@ -59,6 +59,7 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
 
   readonly entitlements = signal<IncentiveLeaveEntitlement[]>([]);
   readonly selectedEntitlement = signal<IncentiveLeaveEntitlement | null>(null);
+  readonly selectedUsage = signal<IncentiveLeaveUsage | null>(null);
   readonly balances = signal<Record<string, IncentiveLeaveBalanceResponse>>({});
   readonly usages = signal<IncentiveLeaveUsage[]>([]);
   readonly reviewUsages = signal<IncentiveLeaveUsage[]>([]);
@@ -101,6 +102,24 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
       { label: 'تأیید خودکار خروج زودتر', value: entitlement.autoApproveEarlyDeparture ? 'فعال' : 'غیرفعال' },
       { label: 'توضیحات', value: entitlement.description || '—' },
       { label: 'وضعیت', value: entitlement.isActive ? 'فعال' : 'غیرفعال' },
+    ];
+  }
+
+  showUsageDetails(usage: IncentiveLeaveUsage): void {
+    this.selectedUsage.set(usage);
+  }
+
+  usageDetails(usage: IncentiveLeaveUsage): RecordDetailItem[] {
+    return [
+      { label: 'نام کارمند', value: usage.employeeFullName || usage.employeeName || '—' },
+      { label: 'تاریخ', value: usage.date || '—' },
+      { label: 'نوع استفاده', value: this.usageTypeLabel(usage.usageType) },
+      { label: 'مقدار', value: String(usage.amount) },
+      { label: 'وضعیت', value: this.statusLabel(usage.status) },
+      { label: 'ساعت شروع', value: usage.startTime || '—' },
+      { label: 'ساعت پایان', value: usage.endTime || '—' },
+      { label: 'دلیل', value: usage.reason || '—' },
+      { label: 'دلیل رد', value: usage.rejectedReason || '—' },
     ];
   }
 
