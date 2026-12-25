@@ -26,14 +26,14 @@
           (ngModelChange)="onSearchChange($event)"
           placeholder="جستجو بر اساس نام کارمند، دسته یا توضیحات..."
           aria-label="جستجوی درخواست‌های مرخصی"
-          class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-4 ps-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-4 ps-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 app-list-search-field"
         />
         <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </span>
       </div>
 
-      <div list-filters class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div list-filters class="flex flex-col gap-2 sm:flex-row sm:items-center app-list-filter-group">
         <select
           [ngModel]="selectedTypeFilter()"
           (ngModelChange)="setTypeFilter($event)"
@@ -110,7 +110,7 @@
 <!-- Desktop table follows the employee-list container and breakpoint -->
     <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs xl:block">
       <div class="overflow-x-auto">
-        <table class="w-full text-right text-sm text-slate-700">
+        <table class="w-full text-right text-sm text-slate-700 app-list-table">
           <caption class="sr-only">لیست درخواست‌های مرخصی</caption>
           <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
             <tr>
