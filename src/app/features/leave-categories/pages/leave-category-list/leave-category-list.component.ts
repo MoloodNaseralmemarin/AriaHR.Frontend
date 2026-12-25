@@ -8,6 +8,8 @@ import { LeaveCategoryDto } from '../../models/leave-category.dto';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
+import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -24,6 +26,8 @@ type LeaveCategoryFilter = 'all' | 'active' | 'inactive';
     RouterLink,
     FormsModule,
     PageHeaderComponent,
+    ViewDetailsActionComponent,
+    RecordDetailsDialogComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
@@ -39,6 +43,7 @@ export class LeaveCategoryListComponent implements OnInit {
   private readonly router = inject(Router);
 
   readonly categories = signal<LeaveCategoryDto[]>([]);
+  readonly selectedCategory = signal<LeaveCategoryDto | null>(null);
   readonly isLoading = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly searchTerm = signal('');
@@ -77,6 +82,20 @@ export class LeaveCategoryListComponent implements OnInit {
 
     return list;
   });
+
+  showCategoryDetails(category: LeaveCategoryDto): void {
+    this.selectedCategory.set(category);
+  }
+
+  categoryDetails(category: LeaveCategoryDto): RecordDetailItem[] {
+    return [
+      { label: 'عنوان دسته‌بندی', value: category.name || '—' },
+      { label: 'حداکثر روز در سال', value: String(category.maxDaysPerYear) },
+      { label: 'نوع پرداخت', value: category.isPaid ? 'با حقوق' : 'بدون حقوق' },
+      { label: 'نیاز به پیوست مدارک', value: category.requiresAttachment ? 'دارد' : 'ندارد' },
+      { label: 'وضعیت', value: category.isActive ? 'فعال' : 'غیرفعال' },
+    ];
+  }
 
   ngOnInit(): void {
     if (!this.authService.userDetails()) {
