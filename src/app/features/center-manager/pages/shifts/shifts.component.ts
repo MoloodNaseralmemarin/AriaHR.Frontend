@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  HostListener,
   OnDestroy,
   OnInit,
   computed,
@@ -71,7 +70,6 @@ export class ShiftsComponent implements OnInit, OnDestroy {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly shifts = signal<ShiftDto[]>([]);
-  readonly selectedShift = signal<ShiftDto | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly searchTerm = signal('');
@@ -134,15 +132,6 @@ export class ShiftsComponent implements OnInit, OnDestroy {
   readonly isConfirmBusy = computed(
     () => !!this.togglingId() && this.togglingId() === this.pendingStatus()?.id
   );
-
-  showShiftDetails(shift: ShiftDto): void {
-    this.selectedShift.set(shift);
-  }
-
-  @HostListener('document:keydown.escape')
-  closeShiftDetailsOnEscape(): void {
-    if (this.selectedShift()) this.selectedShift.set(null);
-  }
 
   ngOnInit(): void {
     this.loadShifts();
