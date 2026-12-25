@@ -67,6 +67,13 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
   readonly usageStatusFilter = signal<'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'>('all');
   readonly usagePage = signal(1);
   readonly usagePageSize = 10;
+  readonly usageStatusOptions = [
+    { value: 'all' as const, label: 'همه' },
+    { value: 'pending' as const, label: 'در انتظار' },
+    { value: 'approved' as const, label: 'تأیید شده' },
+    { value: 'rejected' as const, label: 'رد شده' },
+    { value: 'cancelled' as const, label: 'لغو شده' },
+  ];
   readonly filteredUsages = computed(() => {
     const query = this.usageSearchTerm().trim().toLocaleLowerCase('fa');
     const status = this.usageStatusFilter();
@@ -81,6 +88,8 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
     const start = (this.currentUsagePage() - 1) * this.usagePageSize;
     return this.filteredUsages().slice(start, start + this.usagePageSize);
   });
+  get usageResultStart(): number { return this.filteredUsages().length ? (this.currentUsagePage() - 1) * this.usagePageSize + 1 : 0; }
+  get usageResultEnd(): number { return Math.min(this.currentUsagePage() * this.usagePageSize, this.filteredUsages().length); }
   readonly isSubmitting = signal<boolean>(false);
   readonly cancellingId = signal<string | null>(null);
 
