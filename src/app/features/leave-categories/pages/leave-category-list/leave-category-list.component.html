@@ -196,8 +196,10 @@
     <!-- Empty State -->
     <div *ngIf="!isLoading() && !errorMessage() && filteredCategories().length === 0" class="p-8">
       <app-empty-state
-        title="هیچ دسته‌بندی مرخصی یافت نشد"
-        description="هنوز هیچ دسته‌بندی مرخصی برای این مرکز ثبت نشده است یا با فیلترهای شما همخوانی ندارد."
+        [title]="categories().length === 0 ? 'هنوز دسته‌بندی مرخصی ثبت نشده است' : 'نتیجه‌ای پیدا نشد'"
+        [description]="categories().length === 0 ? 'برای شروع، اولین دسته‌بندی مرخصی را ثبت کنید.' : 'عبارت جستجو یا فیلترهای انتخاب‌شده را تغییر دهید.'"
+        [actionLabel]="categories().length > 0 ? 'پاک کردن جستجو و فیلترها' : undefined"
+        (action)="clearFilters()"
       ></app-empty-state>
     </div>
   </div>
