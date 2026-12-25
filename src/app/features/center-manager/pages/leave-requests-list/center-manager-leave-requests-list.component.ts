@@ -1,10 +1,9 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
-import { SummaryCardComponent } from '../../../../shared/components/summary-card/summary-card.component';
 import { BadgeTone, StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -27,7 +26,6 @@ const PAGE_SIZE = 10;
     FormsModule,
     RouterLink,
     PageHeaderComponent,
-    SummaryCardComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
@@ -40,7 +38,6 @@ const PAGE_SIZE = 10;
 export class CenterManagerLeaveRequestsListComponent implements OnInit {
   private readonly leaveRequestService = inject(LeaveRequestService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
 
   readonly isLoading = signal(true);
   readonly errorMsg = signal<string | null>(null);
@@ -51,16 +48,6 @@ export class CenterManagerLeaveRequestsListComponent implements OnInit {
   readonly searchTerm = signal('');
   readonly page = signal(1);
   readonly pageSize = PAGE_SIZE;
-
-  readonly summary = computed(() => {
-    const list = this.requests();
-    return {
-      totalCount: list.length,
-      pendingCount: list.filter((r) => r.status === 'pending').length,
-      approvedCount: list.filter((r) => r.status === 'approved').length,
-      rejectedCount: list.filter((r) => r.status === 'rejected').length,
-    };
-  });
 
   readonly filteredRequests = computed(() => {
     let list = this.requests();
@@ -126,6 +113,13 @@ export class CenterManagerLeaveRequestsListComponent implements OnInit {
         this.isLoading.set(false);
       },
     });
+  }
+
+  clearFilters(): void {
+    this.searchTerm.set('');
+    this.selectedStatusFilter.set('all');
+    this.selectedTypeFilter.set('all');
+    this.page.set(1);
   }
 
   setStatusFilter(filter: StatusFilterOption): void {
