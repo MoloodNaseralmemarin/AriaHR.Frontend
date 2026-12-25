@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 import { JalaliPipe } from '../../pipes/jalali.pipe';
 import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
 import { ViewDetailsActionComponent } from '../view-details-action/view-details-action.component';
+import { StatusBadgeComponent } from '../status-badge/status-badge.component';
 
 @Component({
   selector: 'app-incentive-leave-entitlement-card',
   standalone: true,
-  imports: [JalaliPipe, PersianDigitsPipe, ViewDetailsActionComponent],
+  imports: [JalaliPipe, PersianDigitsPipe, ViewDetailsActionComponent, StatusBadgeComponent],
   template: `
     <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
       <div class="flex items-start justify-between gap-3">
@@ -14,13 +15,10 @@ import { ViewDetailsActionComponent } from '../view-details-action/view-details-
           <h3 class="truncate text-sm font-bold text-slate-800">{{ title }} - {{ unitLabel }}</h3>
           <p class="mt-1 text-xs text-slate-500">سهمیه مرخصی تشویقی</p>
         </div>
-        <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-          [class.bg-emerald-50]="isActive"
-          [class.text-emerald-700]="isActive"
-          [class.bg-slate-100]="!isActive"
-          [class.text-slate-600]="!isActive">
-          {{ isActive ? 'فعال' : 'غیرفعال' }}
-        </span>
+        <app-status-badge
+          [label]="isActive ? 'فعال' : 'غیرفعال'"
+          [tone]="isActive ? 'success' : 'neutral'"
+        ></app-status-badge>
       </div>
 
       <dl class="mt-4 grid grid-cols-3 gap-2 border-y border-slate-100 py-3 text-center">
