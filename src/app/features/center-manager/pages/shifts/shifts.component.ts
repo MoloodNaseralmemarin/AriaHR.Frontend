@@ -13,7 +13,6 @@ import { HttpContext } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { Subscription, finalize } from 'rxjs';
 
-import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
@@ -22,10 +21,9 @@ import { ViewDetailsActionComponent } from '../../../../shared/components/view-d
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
-import { ToastComponent, ToastTone } from '../../../../shared/components/toast/toast.component';
+import { ToastTone } from '../../../../shared/components/toast/toast.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
-import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { toAsciiDigits } from '../../../../shared/utils/time.util';
 import { resolveApiErrorMessage } from '../../../../core/http/api-error.util';
 import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
@@ -48,7 +46,6 @@ type ShiftFilter = 'all' | 'active' | 'inactive';
   imports: [
     CommonModule,
     RouterLink,
-    DeleteConfirmationComponent,
     PageHeaderComponent,
     ListToolbarComponent,
     ListResultsMetaComponent,
@@ -57,7 +54,6 @@ type ShiftFilter = 'all' | 'active' | 'inactive';
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
-    ToastComponent,
     PersianDigitsPipe,
     JalaliPipe,
     ViewDetailsActionComponent,
