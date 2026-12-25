@@ -54,6 +54,7 @@ export class LeaveRequestsListComponent implements OnInit {
   });
 
   // Filtering signals
+  readonly searchTerm = signal('');
   readonly selectedStatusFilter = signal<LeaveRequestStatus | 'all'>('all');
   readonly selectedTypeFilter = signal<LeaveType | 'all'>('all');
   readonly page = signal(1);
@@ -64,11 +65,14 @@ export class LeaveRequestsListComponent implements OnInit {
     const list = this.requests();
     const statusFilter = this.selectedStatusFilter();
     const typeFilter = this.selectedTypeFilter();
+    const query = this.searchTerm().trim().toLocaleLowerCase('fa');
 
     return list.filter((req) => {
       const matchStatus = statusFilter === 'all' || req.status === statusFilter;
       const matchType = typeFilter === 'all' || req.leaveType === typeFilter;
-      return matchStatus && matchType;
+      const searchable = [req.categoryName, req.reason, req.employeeName, req.employeeFullName, this.getDisplayDate(req), req.id].filter(Boolean).join(' ').toLocaleLowerCase('fa');
+      const matchSearch = !query || searchable.includes(query);
+      return matchStatus && matchType && matchSearch;
     });
   });
 
@@ -140,7 +144,13 @@ export class LeaveRequestsListComponent implements OnInit {
     this.page.set(1);
   }
 
+  onSearchInput(event: Event): void {
+    this.searchTerm.set((event.target as HTMLInputElement | null)?.value ?? '');
+    this.page.set(1);
+  }
+
   resetFilters(): void {
+    this.searchTerm.set('');
     this.selectedStatusFilter.set('all');
     this.selectedTypeFilter.set('all');
     this.page.set(1);
