@@ -31,7 +31,10 @@
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="truncate text-lg font-bold text-slate-800">{{ s.name }}</h2>
-            <app-status-badge [tone]="s.isActive ? 'success' : 'neutral'" [label]="s.isActive ? 'فعال' : 'غیرفعال'"></app-status-badge>
+            <app-status-badge
+              [tone]="s.isActive ? 'success' : 'neutral'"
+              [label]="getStatusLabel(s.isActive)"
+            ></app-status-badge>
             @if (isOvernight(s)) { <app-status-badge label="شبانه‌روزی" tone="info"></app-status-badge> }
           </div>
           <p class="mt-1 text-xs text-slate-500">اطلاعات کامل شیفت و وضعیت فعلی آن</p>
@@ -47,7 +50,6 @@
         <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">ساعت پایان</dt><dd class="text-sm font-semibold text-slate-800"><bdi dir="ltr" class="font-mono">{{ displayTime(s.endTime) | persianDigits }}</bdi></dd></div>
         <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">مدت شیفت</dt><dd class="text-sm font-semibold text-slate-800">{{ durationLabel(s) | persianDigits }}</dd></div>
         <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">نوع شیفت</dt><dd class="text-sm font-semibold text-slate-800">{{ isOvernight(s) ? 'شبانه‌روزی' : 'روزانه' }}</dd></div>
-        <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">وضعیت</dt><dd><app-status-badge [tone]="s.isActive ? 'success' : 'neutral'" [label]="s.isActive ? 'فعال' : 'غیرفعال'"></app-status-badge></dd></div>
       </dl>
     </section>
 
