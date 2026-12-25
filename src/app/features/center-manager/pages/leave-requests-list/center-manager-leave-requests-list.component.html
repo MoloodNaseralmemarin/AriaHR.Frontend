@@ -17,44 +17,8 @@
     </a>
   </app-page-header>
 
-  <!-- Summary cards remain specific to leave management -->
-  <section aria-label="خلاصه درخواست‌های مرخصی" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-    <app-summary-card label="کل درخواست‌ها" [value]="summary().totalCount | persianDigits" tone="default">
-      <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
-    </app-summary-card>
-    <app-summary-card label="در انتظار بررسی" [value]="summary().pendingCount | persianDigits" tone="warning">
-      <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-    </app-summary-card>
-    <app-summary-card label="تأیید شده" [value]="summary().approvedCount | persianDigits" tone="success">
-      <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-    </app-summary-card>
-    <app-summary-card label="رد شده" [value]="summary().rejectedCount | persianDigits" tone="danger">
-      <svg icon width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-    </app-summary-card>
-  </section>
-
-  <!-- Loading State -->
-  <div *ngIf="isLoading()" class="space-y-4">
-    <app-skeleton-loader variant="row" [count]="5"></app-skeleton-loader>
-  </div>
-
-  <!-- Error State -->
-  <div *ngIf="!isLoading() && errorMsg()" class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-rose-700" role="alert">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="text-sm font-medium">{{ errorMsg() }}</p>
-      <button
-        type="button"
-        (click)="loadRequests()"
-        class="inline-flex h-10 items-center justify-center rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700"
-      >
-        تلاش مجدد
-      </button>
-    </div>
-  </div>
-
-  <!-- Search and filters: same spacing, controls and visual language as employee list -->
-  <section *ngIf="!isLoading() && !errorMsg()" class="space-y-4">
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+  <!-- Search and filters follow the System Admin centers page layout. -->
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div class="relative w-full lg:w-80">
         <input
           type="text"
@@ -116,18 +80,34 @@
       </div>
     </div>
 
-    <div class="flex items-center justify-between text-xs text-slate-500">
+  @if (isLoading()) {
+    <app-skeleton-loader variant="row" [count]="5"></app-skeleton-loader>
+  } @else if (errorMsg()) {
+    <app-empty-state
+      title="دریافت درخواست‌های مرخصی با مشکل مواجه شد"
+      [description]="errorMsg()!"
+      actionLabel="تلاش مجدد"
+      [isError]="true"
+      (action)="loadRequests()"
+    ></app-empty-state>
+  } @else if (requests().length === 0) {
+    <app-empty-state
+      title="هنوز درخواست مرخصی ثبت نشده است"
+      description="پس از ثبت درخواست توسط کارکنان، موارد این بخش نمایش داده می‌شوند."
+    ></app-empty-state>
+  } @else if (filteredRequests().length === 0) {
+    <app-empty-state
+      title="نتیجه‌ای پیدا نشد"
+      description="عبارت جستجو یا فیلترهای انتخاب‌شده را تغییر دهید."
+      actionLabel="پاک کردن جستجو و فیلترها"
+      (action)="clearFilters()"
+    ></app-empty-state>
+  } @else {
+<div class="flex items-center justify-between text-xs text-slate-500">
       <span>نمایش {{ resultStart | persianDigits }} تا {{ resultEnd | persianDigits }} از {{ filteredRequests().length | persianDigits }} درخواست</span><span>هر صفحه {{ pageSize | persianDigits }} مورد</span>
     </div>
 
-    <!-- Empty State -->
-    <app-empty-state
-      *ngIf="filteredRequests().length === 0"
-      title="درخواستی یافت نشد"
-      description="درخواستی با جستجو یا فیلترهای انتخاب‌شده مطابقت ندارد."
-    ></app-empty-state>
-
-    <!-- Desktop table follows the employee-list container and breakpoint -->
+<!-- Desktop table follows the employee-list container and breakpoint -->
     <div *ngIf="filteredRequests().length > 0" class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block">
       <div class="overflow-x-auto">
         <table class="w-full text-right text-sm text-slate-700">
@@ -220,5 +200,5 @@
         <button type="button" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() >= totalPages()" class="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">بعدی</button>
       </nav>
     }
-  </section>
+  }
 </div>
