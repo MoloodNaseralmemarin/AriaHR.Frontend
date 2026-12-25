@@ -14,6 +14,8 @@ import {
 } from '../../models/incentive-leave.model';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
+import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { TimeInputComponent } from '../../../../shared/components/time-input/time-input.component';
 import { SelectOption } from '../../../../shared/components/custom-select/custom-select.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -29,6 +31,8 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
     ReactiveFormsModule,
     JalaliDatePickerComponent,
     PageHeaderComponent,
+    ViewDetailsActionComponent,
+    RecordDetailsDialogComponent,
     TimeInputComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
@@ -47,6 +51,7 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly entitlements = signal<IncentiveLeaveEntitlement[]>([]);
+  readonly selectedEntitlement = signal<IncentiveLeaveEntitlement | null>(null);
   readonly balances = signal<Record<string, IncentiveLeaveBalanceResponse>>({});
   readonly usages = signal<IncentiveLeaveUsage[]>([]);
   readonly isSubmitting = signal<boolean>(false);
@@ -94,6 +99,27 @@ export class EmployeeIncentiveLeaveComponent implements OnInit {
     endTime: [''],
     reason: [''],
   });
+
+  showEntitlementDetails(entitlement: IncentiveLeaveEntitlement): void {
+    this.selectedEntitlement.set(entitlement);
+  }
+
+  entitlementDetails(entitlement: IncentiveLeaveEntitlement): RecordDetailItem[] {
+    const balance = this.balanceFor(entitlement.id);
+    return [
+      { label: 'دوره سهمیه', value: this.periodLabel(entitlement.period) },
+      { label: 'واحد', value: this.unitLabel(entitlement.unit) },
+      { label: 'مقدار تخصیص‌یافته', value: String(entitlement.allocatedAmount) },
+      { label: 'استفاده‌شده', value: String(balance?.usedAmount ?? 0) },
+      { label: 'باقی‌مانده', value: String(balance?.remainingAmount ?? '—') },
+      { label: 'تاریخ شروع', value: entitlement.effectiveStartDate || '—' },
+      { label: 'تاریخ انقضا', value: entitlement.expirationDate || 'بدون انقضا' },
+      { label: 'تأیید خودکار تأخیر', value: entitlement.autoApproveLateArrival ? 'فعال' : 'غیرفعال' },
+      { label: 'تأیید خودکار خروج زودتر', value: entitlement.autoApproveEarlyDeparture ? 'فعال' : 'غیرفعال' },
+      { label: 'توضیحات', value: entitlement.description || '—' },
+      { label: 'وضعیت', value: entitlement.isActive ? 'فعال' : 'غیرفعال' },
+    ];
+  }
 
   ngOnInit(): void {
     this.load();
