@@ -33,19 +33,19 @@
         </span>
       </div>
 
-      <div list-filters class="flex flex-col gap-2 sm:flex-row sm:items-center app-list-filter-group">
+      <div list-filters class="flex flex-col gap-2 sm:flex-row sm:items-center">
         <select
           [ngModel]="selectedTypeFilter()"
           (ngModelChange)="setTypeFilter($event)"
           aria-label="فیلتر نوع مرخصی"
-          class="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 sm:w-auto"
+          class="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 sm:w-auto app-list-sort-select"
         >
           <option value="all">همه انواع مرخصی</option>
           <option value="daily">روزانه</option>
           <option value="hourly">ساعتی</option>
         </select>
 
-        <div class="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1" role="group" aria-label="فیلتر وضعیت درخواست">
+        <div class="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت درخواست">
           <button
             type="button"
             (click)="setStatusFilter('all')"
