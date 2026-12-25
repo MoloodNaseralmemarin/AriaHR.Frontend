@@ -175,6 +175,12 @@ export class LeaveCategoryListComponent implements OnInit {
     };
   }
 
+  clearFilters(): void {
+    this.searchTerm.set('');
+    this.activeFilter.set('all');
+    this.page.set(1);
+  }
+
   onSearchInput(value: string): void {
     this.searchTerm.set(value);
     this.page.set(1);
