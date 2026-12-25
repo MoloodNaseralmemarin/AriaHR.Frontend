@@ -96,8 +96,8 @@ export const routes: Routes = [
       { path: 'attendance', component: CenterManagerAttendanceComponent },
       { path: 'shifts', component: CenterManagerShiftsComponent },
       { path: 'shifts/create', component: CenterManagerCreateShiftComponent },
-      { path: 'shifts/:id', component: CenterManagerShiftDetailsComponent },
       { path: 'shifts/:id/edit', component: CenterManagerEditShiftComponent },
+      { path: 'shifts/:id', component: CenterManagerShiftDetailsComponent },
       {
         path: 'work-locations',
         loadChildren: () =>
