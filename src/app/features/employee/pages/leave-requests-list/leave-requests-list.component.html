@@ -63,7 +63,7 @@
           (click)="setStatusFilter('all')"
           [class.is-active]="selectedStatusFilter() === 'all'"
           [attr.aria-pressed]="selectedStatusFilter() === 'all'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer hover:bg-blue-500 hover:text-white"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer hover:bg-blue-500 hover:text-white app-list-filter-button"
         >
           همه
         </button>
@@ -71,7 +71,7 @@
           (click)="setStatusFilter('pending')"
           [class.is-active]="selectedStatusFilter() === 'pending'"
           [attr.aria-pressed]="selectedStatusFilter() === 'pending'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer app-list-filter-button"
         >
           در انتظار بررسی
         </button>
@@ -79,7 +79,7 @@
           (click)="setStatusFilter('approved')"
           [class.is-active]="selectedStatusFilter() === 'approved'"
           [attr.aria-pressed]="selectedStatusFilter() === 'approved'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer app-list-filter-button"
         >
           تأیید شده
         </button>
@@ -87,7 +87,7 @@
           (click)="setStatusFilter('rejected')"
           [class.is-active]="selectedStatusFilter() === 'rejected'"
           [attr.aria-pressed]="selectedStatusFilter() === 'rejected'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer app-list-filter-button"
         >
           رد شده
         </button>
@@ -100,7 +100,7 @@
           (click)="setTypeFilter('all')"
           [class.is-active]="selectedTypeFilter() === 'all'"
           [attr.aria-pressed]="selectedTypeFilter() === 'all'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer app-list-filter-button"
         >
           همه
         </button>
@@ -108,7 +108,7 @@
           (click)="setTypeFilter('daily')"
           [class.is-active]="selectedTypeFilter() === 'daily'"
           [attr.aria-pressed]="selectedTypeFilter() === 'daily'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer app-list-filter-button"
         >
           روزانه
         </button>
@@ -116,7 +116,7 @@
           (click)="setTypeFilter('hourly')"
           [class.is-active]="selectedTypeFilter() === 'hourly'"
           [attr.aria-pressed]="selectedTypeFilter() === 'hourly'"
-          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer"
+          class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition cursor-pointer app-list-filter-button"
         >
           ساعتی
         </button>
