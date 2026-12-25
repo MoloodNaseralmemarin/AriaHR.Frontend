@@ -10,24 +10,41 @@
     <app-empty-state [title]="errorMessage()!" icon="error"></app-empty-state>
   } @else {
     <!-- Balance cards -->
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-      @for (ent of entitlements(); track ent.id) {
-        <app-incentive-leave-entitlement-card
-          [title]="periodLabel(ent.period)"
-          [unitLabel]="unitLabel(ent.unit)"
-          [isActive]="!!ent.isActive"
-          [allocatedAmount]="balanceFor(ent.id)?.allocatedAmount ?? ent.allocatedAmount"
-          [usedAmount]="balanceFor(ent.id)?.usedAmount ?? null"
-          [remainingAmount]="balanceFor(ent.id)?.remainingAmount ?? null"
-          [effectiveStartDate]="ent.effectiveStartDate"
-          [expirationDate]="ent.expirationDate ?? null"
-          (detailsRequested)="showEntitlementDetails(ent)"
-        ></app-incentive-leave-entitlement-card>
-      }
-    </div>
-
     @if (entitlements().length === 0) {
       <app-empty-state title="هیچ سهمیه تشویقی فعالی یافت نشد." icon="info"></app-empty-state>
+    } @else {
+      <app-list-toolbar>
+        <div list-search class="relative min-w-0 w-full lg:max-w-sm">
+          <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input type="search" [value]="entitlementSearchTerm()" (input)="onEntitlementSearch($event)" placeholder="جستجو در دوره، واحد یا توضیحات..." aria-label="جستجوی سهمیه‌های مرخصی تشویقی" class="app-list-search-field w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-9 ps-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+        </div>
+        <div list-filters class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت سهمیه">
+          @for (option of entitlementStatusOptions; track option.value) {
+            <button type="button" (click)="setEntitlementStatusFilter(option.value)" [attr.aria-pressed]="entitlementStatusFilter() === option.value" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold transition app-list-filter-button" [ngClass]="entitlementStatusFilter() === option.value ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'">{{ option.label }}</button>
+          }
+        </div>
+      </app-list-toolbar>
+      @if (filteredEntitlements().length === 0) {
+        <app-empty-state title="سهمیه‌ای با این جستجو یا فیلتر پیدا نشد" actionLabel="پاک کردن فیلترها" (action)="clearEntitlementFilters()"></app-empty-state>
+      } @else {
+        <app-list-results-meta [start]="entitlementResultStart" [end]="entitlementResultEnd" [total]="filteredEntitlements().length" itemLabel="سهمیه" [pageSize]="entitlementPageSize"></app-list-results-meta>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          @for (ent of paginatedEntitlements(); track ent.id) {
+            <app-incentive-leave-entitlement-card
+              [title]="periodLabel(ent.period)"
+              [unitLabel]="unitLabel(ent.unit)"
+              [isActive]="!!ent.isActive"
+              [allocatedAmount]="balanceFor(ent.id)?.allocatedAmount ?? ent.allocatedAmount"
+              [usedAmount]="balanceFor(ent.id)?.usedAmount ?? null"
+              [remainingAmount]="balanceFor(ent.id)?.remainingAmount ?? null"
+              [effectiveStartDate]="ent.effectiveStartDate"
+              [expirationDate]="ent.expirationDate ?? null"
+              (detailsRequested)="showEntitlementDetails(ent)"
+            ></app-incentive-leave-entitlement-card>
+          }
+        </div>
+        <app-list-pagination [page]="currentEntitlementPage()" [totalPages]="entitlementTotalPages()" (pageChange)="goToEntitlementPage($event)"></app-list-pagination>
+      }
     }
 
     <!-- Usage form -->
