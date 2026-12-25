@@ -11,6 +11,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { parseApiError } from '../../../../core/http/api-error.util';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -31,6 +32,7 @@ type EmployeeFilter = 'all' | 'active' | 'inactive';
     RouterLink,
     FormsModule,
     PageHeaderComponent,
+    ViewDetailsActionComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
