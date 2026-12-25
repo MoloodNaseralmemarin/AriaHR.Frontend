@@ -125,6 +125,7 @@
         />
       </div>
     } @else {
+      <app-list-results-meta [start]="1" [end]="filteredWorkLocations().length" [total]="filteredWorkLocations().length" itemLabel="محل کار"></app-list-results-meta>
       <!-- Desktop table -->
       <div class="hidden md:block">
         <table class="w-full app-list-table">
