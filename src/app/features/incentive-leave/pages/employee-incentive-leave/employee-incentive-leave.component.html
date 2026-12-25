@@ -101,7 +101,7 @@
           }
         </p>
 
-        <button type="submit" [disabled]="isSubmitting()" class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+        <button type="submit" [disabled]="isSubmitting()" class="app-primary-button w-full sm:w-auto">
           {{ isSubmitting() ? 'در حال ثبت...' : 'ثبت' }}
         </button>
       </form>
