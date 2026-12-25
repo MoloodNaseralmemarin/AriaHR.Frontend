@@ -204,7 +204,7 @@
       <!-- Mobile Cards View (shown on small screens) -->
       <div class="grid grid-cols-1 gap-3 lg:hidden">
         <div
-          *ngFor="let emp of filteredEmployees()"
+          *ngFor="let emp of paginatedEmployees()"
           [appRowLink]="[basePath(), emp.id]"
           [rowLinkLabel]="'مشاهده جزئیات ' + getFullName(emp)"
           class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300"
