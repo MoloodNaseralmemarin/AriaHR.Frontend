@@ -299,10 +299,75 @@
     </div>
     <app-list-pagination *ngIf="totalPages() > 1" [page]="currentPage()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
   }
-  <app-record-details-dialog
-    [open]="!!selectedShift()"
-    title="جزئیات شیفت"
-    [items]="selectedShift() ? shiftDetails(selectedShift()!) : []"
-    (closed)="selectedShift.set(null)"
-  ></app-record-details-dialog>
+  @if (selectedShift(); as shift) {
+    <div
+      class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-5"
+      (click)="selectedShift.set(null)"
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shift-details-title"
+        class="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xl"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
+          <div class="min-w-0">
+            <div class="mb-2 flex flex-wrap items-center gap-2">
+              <app-status-badge [tone]="shift.isActive ? 'success' : 'neutral'" [label]="shift.isActive ? 'فعال' : 'غیرفعال'"></app-status-badge>
+              @if (isOvernight(shift)) {
+                <app-status-badge label="شبانه‌روزی" tone="info"></app-status-badge>
+              }
+            </div>
+            <h2 id="shift-details-title" class="truncate text-base font-bold text-slate-900 sm:text-lg">{{ shift.name }}</h2>
+            <p class="mt-1 text-xs leading-5 text-slate-500">جزئیات و اطلاعات ثبت‌شده برای این شیفت کاری</p>
+          </div>
+          <button type="button" (click)="selectedShift.set(null)" aria-label="بستن جزئیات شیفت" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"></path></svg>
+          </button>
+        </header>
+
+        <div class="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+            <h3 class="mb-4 border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">اطلاعات شیفت</h3>
+            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">نام شیفت</dt><dd class="text-sm font-semibold text-slate-800">{{ shift.name }}</dd></div>
+              <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">ساعت شروع</dt><dd class="text-sm font-semibold text-slate-800"><bdi dir="ltr" class="font-mono">{{ displayTime(shift.startTime) | persianDigits }}</bdi></dd></div>
+              <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">ساعت پایان</dt><dd class="text-sm font-semibold text-slate-800"><bdi dir="ltr" class="font-mono">{{ displayTime(shift.endTime) | persianDigits }}</bdi></dd></div>
+              <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">مدت شیفت</dt><dd class="text-sm font-semibold text-slate-800">{{ durationLabel(shift) | persianDigits }}</dd></div>
+              <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">نوع شیفت</dt><dd class="text-sm font-semibold text-slate-800">{{ isOvernight(shift) ? 'شبانه‌روزی' : 'روزانه' }}</dd></div>
+              <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">وضعیت</dt><dd><app-status-badge [tone]="shift.isActive ? 'success' : 'neutral'" [label]="shift.isActive ? 'فعال' : 'غیرفعال'"></app-status-badge></dd></div>
+            </dl>
+          </section>
+
+          @if (!shift.isActive) {
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <h3 class="mb-4 border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">سوابق غیرفعال‌سازی</h3>
+              <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="space-y-1 sm:col-span-2"><dt class="text-xs font-medium text-slate-400">دلیل غیرفعال‌سازی</dt><dd class="rounded-xl bg-slate-50 p-3 text-sm font-medium leading-6 text-slate-700">{{ shift.deactivationReason || 'دلیلی ثبت نشده است.' }}</dd></div>
+                <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">تاریخ غیرفعال‌سازی</dt><dd class="text-sm font-semibold text-slate-800">@if (shift.deactivatedAtUtc) { <bdi>{{ shift.deactivatedAtUtc | jalali }}</bdi> } @else { ثبت نشده }</dd></div>
+                @if (shift.deactivatedByUserId) {
+                  <div class="min-w-0 space-y-1"><dt class="text-xs font-medium text-slate-400">شناسه ثبت‌کننده تغییر وضعیت</dt><dd class="break-all font-mono text-xs text-slate-700"><bdi>{{ shift.deactivatedByUserId }}</bdi></dd></div>
+                }
+              </dl>
+            </section>
+          }
+
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+            <h3 class="mb-4 border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">شناسه‌های سیستمی</h3>
+            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="min-w-0 space-y-1"><dt class="text-xs font-medium text-slate-400">شناسه شیفت</dt><dd class="break-all font-mono text-xs text-slate-700"><bdi>{{ shift.id }}</bdi></dd></div>
+              @if (shift.organizationId) {
+                <div class="min-w-0 space-y-1"><dt class="text-xs font-medium text-slate-400">شناسه سازمان</dt><dd class="break-all font-mono text-xs text-slate-700"><bdi>{{ shift.organizationId }}</bdi></dd></div>
+              }
+            </dl>
+          </section>
+        </div>
+
+        <footer class="flex justify-end border-t border-slate-200 bg-white px-5 py-3 sm:px-6">
+          <button type="button" (click)="selectedShift.set(null)" class="inline-flex h-10 items-center justify-center rounded-xl bg-slate-100 px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">بستن</button>
+        </footer>
+      </section>
+    </div>
+  }
 </div>
