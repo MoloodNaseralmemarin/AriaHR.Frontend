@@ -50,31 +50,31 @@
             type="button"
             (click)="setStatusFilter('all')"
             [ngClass]="selectedStatusFilter() === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >همه <span class="mr-1 rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px]">{{ requests().length | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('pending')"
             [ngClass]="selectedStatusFilter() === 'pending' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >در انتظار <span class="mr-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px]">{{ pendingCount() | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('approved')"
             [ngClass]="selectedStatusFilter() === 'approved' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >تأیید شده <span class="mr-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px]">{{ approvedCount() | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('rejected')"
             [ngClass]="selectedStatusFilter() === 'rejected' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >رد شده <span class="mr-1 rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px]">{{ rejectedCount() | persianDigits }}</span></button>
           <button
             type="button"
             (click)="setStatusFilter('cancelled')"
             [ngClass]="selectedStatusFilter() === 'cancelled' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all"
+            class="inline-flex h-9 shrink-0 items-center justify-center rounded-lg px-4 text-xs font-medium whitespace-nowrap transition-all app-list-filter-button"
           >لغو شده <span class="mr-1 rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px]">{{ cancelledCount() | persianDigits }}</span></button>
         </div>
       </div>
