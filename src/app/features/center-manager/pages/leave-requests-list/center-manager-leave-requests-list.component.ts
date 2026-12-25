@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { BadgeTone, StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
@@ -38,7 +38,6 @@ const PAGE_SIZE = 10;
 export class CenterManagerLeaveRequestsListComponent implements OnInit {
   private readonly leaveRequestService = inject(LeaveRequestService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
 
   readonly isLoading = signal(true);
   readonly errorMsg = signal<string | null>(null);
@@ -49,7 +48,6 @@ export class CenterManagerLeaveRequestsListComponent implements OnInit {
   readonly searchTerm = signal('');
   readonly page = signal(1);
   readonly pageSize = PAGE_SIZE;
-
 
   readonly filteredRequests = computed(() => {
     let list = this.requests();
