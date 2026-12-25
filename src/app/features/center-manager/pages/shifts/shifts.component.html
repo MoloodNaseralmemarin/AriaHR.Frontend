@@ -1,38 +1,4 @@
 <div dir="rtl" class="space-y-6">
-  <!-- Toast Notification -->
-  @if (toastMessage()) {
-    <div class="fixed bottom-6 left-6 z-50">
-      <app-toast [message]="toastMessage()!" [tone]="toastTone()"></app-toast>
-    </div>
-  }
-
-  <!-- Status confirmation -->
-  @if (pendingStatus(); as target) {
-    <app-delete-confirmation
-      [title]="target.isActive ? 'غیرفعال کردن شیفت' : 'فعال کردن شیفت'"
-      [description]="
-        target.isActive
-          ? 'با غیرفعال شدن «' +
-            target.name +
-            '»، این شیفت دیگر قابل تخصیص به کارکنان نخواهد بود. آیا ادامه می‌دهید؟'
-          : 'با فعال شدن «' +
-            target.name +
-            '»، این شیفت دوباره قابل تخصیص به کارکنان می‌شود. آیا ادامه می‌دهید؟'
-      "
-      [confirmText]="target.isActive ? 'غیرفعال کن' : 'فعال کن'"
-      cancelText="انصراف"
-      [tone]="target.isActive ? 'warning' : 'primary'"
-      [busy]="isConfirmBusy()"
-      [reasonLabel]="target.isActive ? 'دلیل غیرفعال‌سازی' : ''"
-      reasonPlaceholder="مثلاً: این شیفت جایگزین شده است."
-      [reasonRequired]="target.isActive"
-      [reasonMinLength]="3"
-      reasonHint="این دلیل همراه با تغییر وضعیت شیفت ثبت می‌شود (حداقل ۳ کاراکتر)."
-      (confirm)="confirmStatusChange($event)"
-      (cancel)="cancelStatusChange()"
-    />
-  }
-
   <!-- Page Header: the only create-shift action on this screen -->
   <app-page-header title="مدیریت شیفت‌ها" subtitle="مشاهده، جستجو و مدیریت شیفت‌های مرکز">
     <a
@@ -82,17 +48,6 @@
       }
     </div>
   </app-list-toolbar>
-
-  <!-- Action Error -->
-  @if (actionError(); as message) {
-    <div class="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" role="alert">
-      <svg class="mt-0.5 h-4 w-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <circle cx="12" cy="12" r="9"></circle>
-        <path d="M12 8v5M12 16h.01"></path>
-      </svg>
-      <span>{{ message }}</span>
-    </div>
-  }
 
   <!-- Loading State -->
   @if (isLoading()) {
@@ -179,40 +134,9 @@
                   ></app-status-badge>
                 </td>
                 <td class="px-4 py-4 text-left">
-                  <div class="flex items-center justify-end gap-2">
-                    <a
-                      [routerLink]="['/center-manager/shifts', shift.id]"
-                      [attr.aria-label]="'مشاهده جزئیات شیفت ' + shift.name"
-                      class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
-                      مشاهده جزئیات
-                    </a>
-                    <a
-                      [routerLink]="['/center-manager/shifts', shift.id, 'edit']"
-                      class="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-amber-600"
-                      title="ویرایش"
-                      [attr.aria-label]="'ویرایش ' + shift.name"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                      </svg>
-                    </a>
-                    <button
-                      type="button"
-                      (click)="requestStatusChange(shift)"
-                      [disabled]="!!togglingId()"
-                      class="inline-flex h-9 w-9 items-center justify-center rounded-lg p-0 text-slate-500 transition hover:bg-slate-100 hover:text-emerald-600 disabled:opacity-50"
-                      [title]="shift.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'"
-                      [attr.aria-label]="(shift.isActive ? 'غیرفعال‌سازی ' : 'فعال‌سازی ') + shift.name"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-                        <line x1="12" y1="2" x2="12" y2="12"></line>
-                      </svg>
-                    </button>
-                  </div>
+                  <div class="flex items-center justify-end gap-2"><a [routerLink]="['/center-manager/shifts', shift.id]" [attr.aria-label]="'مشاهده جزئیات شیفت ' + shift.name" [title]="'مشاهده جزئیات ' + shift.name" class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-blue-700 transition hover:bg-blue-50 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="2.8"></circle></svg>
+            </a></div>
                 </td>
               </tr>
             }
@@ -275,33 +199,9 @@
             </p>
           }
 
-          <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-            <a
-                      [routerLink]="['/center-manager/shifts', shift.id]"
-                      [attr.aria-label]="'مشاهده جزئیات شیفت ' + shift.name"
-                      class="inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
-                      مشاهده جزئیات
-                    </a>
-            <a
-              [routerLink]="['/center-manager/shifts', shift.id, 'edit']"
-              class="text-xs font-semibold text-blue-700 hover:underline"
-            >
-              ویرایش
-            </a>
-            <button
-              type="button"
-              (click)="requestStatusChange(shift)"
-              [disabled]="!!togglingId()"
-              class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 text-sm font-semibold transition disabled:opacity-50"
-              [ngClass]="shift.isActive
-                ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'"
-            >
-              {{ shift.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی' }}
-            </button>
-          </div>
+          <div class="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-3"><a [routerLink]="['/center-manager/shifts', shift.id]" [attr.aria-label]="'مشاهده جزئیات شیفت ' + shift.name" [title]="'مشاهده جزئیات ' + shift.name" class="inline-flex h-11 w-11 items-center justify-center rounded-xl text-blue-700 transition hover:bg-blue-50 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="2.8"></circle></svg>
+            </a></div>
         </div>
       }
     </div>
