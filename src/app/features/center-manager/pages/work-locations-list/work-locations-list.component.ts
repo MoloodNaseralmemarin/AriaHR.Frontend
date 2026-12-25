@@ -9,6 +9,7 @@ import { DeleteConfirmationComponent } from '../../../../shared/components/delet
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
+import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -35,6 +36,7 @@ type StatusFilter = 'all' | 'active' | 'inactive';
     EmptyStateComponent,
     PageHeaderComponent,
     ListToolbarComponent,
+    ListResultsMetaComponent,
     ViewDetailsActionComponent,
     RecordDetailsDialogComponent,
     SkeletonLoaderComponent,
