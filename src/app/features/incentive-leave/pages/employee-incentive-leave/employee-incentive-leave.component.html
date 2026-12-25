@@ -49,12 +49,12 @@
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">سهمیه</label>
-            <select formControlName="entitlementId" (change)="onEntitlementSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">انتخاب کنید...</option>
+            <select formControlName="entitlementId" (change)="onEntitlementSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control"><option value="">انتخاب کنید...</option>
             @for (e of availableEntitlements(); track e.id) { <option [value]="e.id">{{ periodLabel(e.period) }} - {{ unitLabel(e.unit) }}</option> }</select>
           </div>
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">نوع استفاده</label>
-            <select formControlName="usageType" (change)="onUsageTypeSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2">
+            <select formControlName="usageType" (change)="onUsageTypeSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control">
             @for (opt of usageTypeOptions(); track opt.value) { <option [value]="opt.value">{{ opt.label }}</option> }</select>
           </div>
         </div>
@@ -66,7 +66,7 @@
           </div>
           <div>
             <label class="mb-1 block text-sm font-medium text-slate-700">مقدار ({{ isFullDay() ? 'روز' : 'ساعت' }})</label>
-            <input type="number" formControlName="amount" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+            <input type="number" formControlName="amount" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control" />
           </div>
         </div>
 
@@ -85,7 +85,7 @@
 
         <div>
           <label class="mb-1 block text-sm font-medium text-slate-700">دلیل ({{ isFullDay() ? 'الزامی' : 'اختیاری' }})</label>
-          <textarea formControlName="reason" rows="3" class="w-full rounded-xl border border-slate-200 px-3 py-2"></textarea>
+          <textarea formControlName="reason" rows="3" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control"></textarea>
         </div>
 
         <p class="text-xs text-slate-500">
