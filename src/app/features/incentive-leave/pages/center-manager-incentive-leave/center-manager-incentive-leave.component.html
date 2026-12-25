@@ -9,7 +9,7 @@
   } @else {
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <label class="mb-1 block text-sm font-medium text-slate-700">انتخاب کارمند</label>
-      <select [value]="selectedEmployeeId() ?? ''" (change)="onEmployeeSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">انتخاب کنید...</option>
+      <select [value]="selectedEmployeeId() ?? ''" (change)="onEmployeeSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control"><option value="">انتخاب کنید...</option>
             @for (e of employees(); track e.id) { <option [value]="e.id">{{ e.firstName }} {{ e.lastName }}</option> }</select>
     </div>
 
@@ -59,15 +59,15 @@
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
                 <label class="mb-1 block text-sm font-medium text-slate-700">دوره</label>
-                <select formControlName="period" class="w-full rounded-xl border border-slate-200 px-3 py-2"><option [value]="1">هفتگی</option><option [value]="2">ماهانه</option><option [value]="3">سالانه</option></select>
+                <select formControlName="period" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control"><option [value]="1">هفتگی</option><option [value]="2">ماهانه</option><option [value]="3">سالانه</option></select>
               </div>
               <div>
                 <label class="mb-1 block text-sm font-medium text-slate-700">واحد</label>
-                <select formControlName="unit" class="w-full rounded-xl border border-slate-200 px-3 py-2"><option [value]="1">ساعت</option><option [value]="2">روز</option></select>
+                <select formControlName="unit" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control"><option [value]="1">ساعت</option><option [value]="2">روز</option></select>
               </div>
               <div>
                 <label class="mb-1 block text-sm font-medium text-slate-700">مقدار</label>
-                <input type="number" formControlName="allocatedAmount" class="w-full rounded-xl border border-slate-200 px-3 py-2" />
+                <input type="number" formControlName="allocatedAmount" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control" />
               </div>
             </div>
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -82,7 +82,7 @@
             </div>
             <div>
               <label class="mb-1 block text-sm font-medium text-slate-700">توضیحات</label>
-              <textarea formControlName="description" rows="2" class="w-full rounded-xl border border-slate-200 px-3 py-2"></textarea>
+              <textarea formControlName="description" rows="2" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control"></textarea>
             </div>
             <div class="flex gap-4">
               <label class="flex items-center gap-2 text-sm">
