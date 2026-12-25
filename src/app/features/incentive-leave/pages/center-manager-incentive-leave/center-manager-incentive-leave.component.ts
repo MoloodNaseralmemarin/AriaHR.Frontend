@@ -17,6 +17,9 @@ import {
 } from '../../models/incentive-leave.model';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
+import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
 import { IncentiveLeaveEntitlementCardComponent } from '../../../../shared/components/incentive-leave-entitlement-card/incentive-leave-entitlement-card.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
@@ -34,6 +37,9 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
     ReactiveFormsModule,
     JalaliDatePickerComponent,
     PageHeaderComponent,
+    ListToolbarComponent,
+    ListResultsMetaComponent,
+    ListPaginationComponent,
     IncentiveLeaveEntitlementCardComponent,
     ViewDetailsActionComponent,
     RecordDetailsDialogComponent,
@@ -63,6 +69,39 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   readonly balances = signal<Record<string, IncentiveLeaveBalanceResponse>>({});
   readonly usages = signal<IncentiveLeaveUsage[]>([]);
   readonly reviewUsages = signal<IncentiveLeaveUsage[]>([]);
+  readonly entitlementSearchTerm = signal('');
+  readonly entitlementStatusFilter = signal<'all' | 'active' | 'inactive'>('all');
+  readonly entitlementPage = signal(1);
+  readonly usageSearchTerm = signal('');
+  readonly usageStatusFilter = signal<'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'>('all');
+  readonly usagePage = signal(1);
+  readonly pageSize = 10;
+  readonly filteredEntitlements = computed(() => {
+    const query = this.entitlementSearchTerm().trim().toLocaleLowerCase('fa');
+    const status = this.entitlementStatusFilter();
+    return this.entitlements().filter((item) => {
+      const searchable = [this.periodLabel(item.period), this.unitLabel(item.unit), item.description].filter(Boolean).join(' ').toLocaleLowerCase('fa');
+      return (!query || searchable.includes(query)) && (status === 'all' || (status === 'active' ? !!item.isActive : !item.isActive));
+    });
+  });
+  readonly entitlementTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredEntitlements().length / this.pageSize)));
+  readonly currentEntitlementPage = computed(() => Math.min(Math.max(1, this.entitlementPage()), this.entitlementTotalPages()));
+  readonly paginatedEntitlements = computed(() => this.filteredEntitlements().slice((this.currentEntitlementPage() - 1) * this.pageSize, this.currentEntitlementPage() * this.pageSize));
+  readonly filteredUsages = computed(() => {
+    const query = this.usageSearchTerm().trim().toLocaleLowerCase('fa');
+    const status = this.usageStatusFilter();
+    return this.usages().filter((item) => {
+      const searchable = [item.date, this.usageTypeLabel(item.usageType), item.reason, this.statusLabel(item.status)].filter(Boolean).join(' ').toLocaleLowerCase('fa');
+      return (!query || searchable.includes(query)) && (status === 'all' || this.normalizedUsageStatus(item.status) === status);
+    });
+  });
+  readonly usageTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredUsages().length / this.pageSize)));
+  readonly currentUsagePage = computed(() => Math.min(Math.max(1, this.usagePage()), this.usageTotalPages()));
+  readonly paginatedUsages = computed(() => this.filteredUsages().slice((this.currentUsagePage() - 1) * this.pageSize, this.currentUsagePage() * this.pageSize));
+  readonly filteredReviewUsages = computed(() => {
+    const query = this.usageSearchTerm().trim().toLocaleLowerCase('fa');
+    return this.reviewUsages().filter((item) => [item.employeeFullName, item.employeeName, item.date, item.reason].filter(Boolean).join(' ').toLocaleLowerCase('fa').includes(query));
+  });
 
   readonly isSubmitting = signal<boolean>(false);
   readonly editingId = signal<string | null>(null);
@@ -104,6 +143,24 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
       { label: 'وضعیت', value: entitlement.isActive ? 'فعال' : 'غیرفعال' },
     ];
   }
+
+  normalizedUsageStatus(status: number | string | undefined): 'pending' | 'approved' | 'rejected' | 'cancelled' | 'unknown' {
+    const value = String(status ?? '').toLowerCase();
+    if (value === '1' || value === 'pending') return 'pending';
+    if (value === '2' || value === 'approved') return 'approved';
+    if (value === '3' || value === 'rejected') return 'rejected';
+    if (value === '4' || value === 'cancelled') return 'cancelled';
+    return 'unknown';
+  }
+
+  onEntitlementSearch(event: Event): void { this.entitlementSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); this.entitlementPage.set(1); }
+  setEntitlementStatusFilter(status: 'all' | 'active' | 'inactive'): void { this.entitlementStatusFilter.set(status); this.entitlementPage.set(1); }
+  clearEntitlementFilters(): void { this.entitlementSearchTerm.set(''); this.entitlementStatusFilter.set('all'); this.entitlementPage.set(1); }
+  goToEntitlementPage(page: number): void { if (page >= 1 && page <= this.entitlementTotalPages()) this.entitlementPage.set(page); }
+  onUsageSearch(event: Event): void { this.usageSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); this.usagePage.set(1); }
+  setUsageStatusFilter(status: 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'): void { this.usageStatusFilter.set(status); this.usagePage.set(1); }
+  clearUsageFilters(): void { this.usageSearchTerm.set(''); this.usageStatusFilter.set('all'); this.usagePage.set(1); }
+  goToUsagePage(page: number): void { if (page >= 1 && page <= this.usageTotalPages()) this.usagePage.set(page); }
 
   showUsageDetails(usage: IncentiveLeaveUsage): void {
     this.selectedUsage.set(usage);
