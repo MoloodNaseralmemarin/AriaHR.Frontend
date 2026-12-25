@@ -102,7 +102,7 @@
             <input type="search" [value]="usageSearchTerm()" (input)="onUsageSearch($event)" placeholder="جستجو در تاریخ، نوع یا توضیحات..." aria-label="جستجوی تاریخچه مرخصی تشویقی" class="app-list-search-field w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-9 ps-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
           </div>
           <div list-filters class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت استفاده">
-            @for (option of [{value:'all',label:'همه'},{value:'pending',label:'در انتظار'},{value:'approved',label:'تأیید شده'},{value:'rejected',label:'رد شده'},{value:'cancelled',label:'لغو شده'}]; track option.value) {
+            @for (option of usageStatusOptions; track option.value) {
               <button type="button" (click)="setUsageStatusFilter(option.value)" [attr.aria-pressed]="usageStatusFilter() === option.value" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold transition app-list-filter-button" [ngClass]="usageStatusFilter() === option.value ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'">{{ option.label }}</button>
             }
           </div>
@@ -110,7 +110,7 @@
         @if (filteredUsages().length === 0) {
           <app-empty-state title="نتیجه‌ای پیدا نشد" description="عبارت جستجو یا فیلتر وضعیت را تغییر دهید." actionLabel="پاک کردن فیلترها" (action)="clearUsageFilters()"></app-empty-state>
         } @else {
-        <app-list-results-meta [start]="(currentUsagePage() - 1) * usagePageSize + 1" [end]="Math.min(currentUsagePage() * usagePageSize, filteredUsages().length)" [total]="filteredUsages().length" itemLabel="مورد" [pageSize]="usagePageSize"></app-list-results-meta>
+        <app-list-results-meta [start]="usageResultStart" [end]="usageResultEnd" [total]="filteredUsages().length" itemLabel="مورد" [pageSize]="usagePageSize"></app-list-results-meta>
         <div class="hidden overflow-x-auto lg:block">
           <table class="min-w-full text-sm app-list-table">
             <thead>
@@ -147,7 +147,7 @@
           </table>
         </div>
         <div class="space-y-3 lg:hidden">
-          @for (u of usages(); track u.id) {
+          @for (u of paginatedUsages(); track u.id) {
             <article class="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
               <div class="flex items-start justify-between gap-3">
                 <div>
