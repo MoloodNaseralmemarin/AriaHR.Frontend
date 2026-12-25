@@ -21,6 +21,7 @@ import { CenterLayoutComponent } from './features/center-manager/layout/center-l
 import { DashboardComponent as CenterManagerDashboardComponent } from './features/center-manager/pages/dashboard/dashboard.component';
 import { AttendanceComponent as CenterManagerAttendanceComponent } from './features/center-manager/pages/attendance/attendance.component';
 import { ShiftsComponent as CenterManagerShiftsComponent } from './features/center-manager/pages/shifts/shifts.component';
+import { ShiftDetailsComponent as CenterManagerShiftDetailsComponent } from './features/center-manager/pages/shift-details/shift-details.component';
 import { CreateShiftComponent as CenterManagerCreateShiftComponent } from './features/center-manager/pages/create-shift/create-shift.component';
 import { EditShiftComponent as CenterManagerEditShiftComponent } from './features/center-manager/pages/edit-shift/edit-shift.component';
 import { ReportsComponent as CenterManagerReportsComponent } from './features/center-manager/pages/reports/reports.component';
@@ -96,6 +97,7 @@ export const routes: Routes = [
       { path: 'shifts', component: CenterManagerShiftsComponent },
       { path: 'shifts/create', component: CenterManagerCreateShiftComponent },
       { path: 'shifts/:id/edit', component: CenterManagerEditShiftComponent },
+      { path: 'shifts/:id', component: CenterManagerShiftDetailsComponent },
       {
         path: 'work-locations',
         loadChildren: () =>
