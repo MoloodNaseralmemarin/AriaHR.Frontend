@@ -118,7 +118,7 @@
       description="عبارت دیگری را جستجو کرده یا فیلتر را تغییر دهید."
     ></app-empty-state>
   } @else {
-    <app-list-results-meta [start]="1" [end]="filteredShifts().length" [total]="filteredShifts().length" itemLabel="شیفت"></app-list-results-meta>
+    <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="filteredShifts().length" itemLabel="شیفت" [pageSize]="pageSize"></app-list-results-meta>
 
     <!-- Desktop Table -->
     <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:block">
@@ -135,7 +135,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            @for (shift of filteredShifts(); track shift.id) {
+            @for (shift of paginatedShifts(); track shift.id) {
               <tr class="transition-colors hover:bg-slate-50/60" [class.bg-slate-50/70]="!shift.isActive">
                 <td class="px-4 py-4">
                   <div class="min-w-0">
@@ -295,6 +295,7 @@
         </div>
       }
     </div>
+    <app-list-pagination *ngIf="totalPages() > 1" [page]="currentPage()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
   }
   <app-record-details-dialog
     [open]="!!selectedShift()"
