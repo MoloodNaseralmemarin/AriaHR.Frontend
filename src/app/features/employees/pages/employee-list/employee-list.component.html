@@ -106,10 +106,12 @@
 
   <div *ngIf="!isLoading() && !errorMessage()">
     <!-- Empty State -->
-          <app-empty-state
+    <app-empty-state
       *ngIf="filteredEmployees().length === 0"
-      title="هیچ کارمندی یافت نشد"
-      description="برای افزودن کارمند جدید از دکمه بالای صفحه استفاده کنید."
+      [title]="employees().length === 0 ? 'هنوز کارمندی ثبت نشده است' : 'نتیجه‌ای پیدا نشد'"
+      [description]="employees().length === 0 ? 'برای شروع، اولین کارمند را از طریق دکمه افزودن کارمند جدید ثبت کنید.' : 'عبارت جستجو یا فیلترهای انتخاب‌شده را تغییر دهید.'"
+      [actionLabel]="employees().length > 0 ? 'پاک کردن جستجو و فیلترها' : undefined"
+      (action)="clearFilters()"
     ></app-empty-state>
 
     <!-- Content Available -->
