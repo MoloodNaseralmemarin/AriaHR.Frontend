@@ -106,9 +106,9 @@
 <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="filteredRequests().length" itemLabel="درخواست" [pageSize]="pageSize"></app-list-results-meta>
 
 <!-- Desktop table follows the employee-list container and breakpoint -->
-    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs xl:block">
+    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:block">
       <div class="overflow-x-auto">
-        <table class="w-full text-right text-sm text-slate-700 app-list-table">
+        <table class="w-full text-right text-sm text-slate-700 app-list-table app-list-table">
           <caption class="sr-only">لیست درخواست‌های مرخصی</caption>
           <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
             <tr>
@@ -156,7 +156,7 @@
     </div>
 
     <!-- Responsive cards use the same breakpoint, border, radius and spacing as employee list -->
-    <div class="grid grid-cols-1 gap-3 xl:hidden">
+    <div class="grid grid-cols-1 gap-3 lg:hidden">
       <article *ngFor="let req of paginatedRequests()" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
