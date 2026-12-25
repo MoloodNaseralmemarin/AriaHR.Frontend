@@ -119,9 +119,9 @@
     <div *ngIf="filteredEmployees().length > 0" class="space-y-4">
       <app-list-results-meta [start]="1" [end]="filteredEmployees().length" [total]="filteredEmployees().length" itemLabel="کارمند"></app-list-results-meta>
       <!-- Desktop Table (hidden on mobile) -->
-      <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block">
+      <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:block">
         <div class="overflow-x-auto">
-        <table class="w-full text-right text-sm text-slate-700 app-list-table">
+        <table class="w-full text-right text-sm text-slate-700 app-list-table app-list-table">
           <thead class="border-b border-slate-100 bg-slate-50 text-xs font-semibold text-slate-500">
             <tr>
               <th class="whitespace-nowrap px-4 py-3.5">کد پرسنلی</th>
@@ -205,7 +205,7 @@
       </div>
 
       <!-- Mobile Cards View (shown on small screens) -->
-      <div class="grid grid-cols-1 gap-3 xl:hidden">
+      <div class="grid grid-cols-1 gap-3 lg:hidden">
         <div
           *ngFor="let emp of filteredEmployees()"
           [appRowLink]="[basePath(), emp.id]"
