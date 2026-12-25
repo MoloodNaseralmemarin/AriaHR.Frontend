@@ -194,7 +194,7 @@
           @if (reviewUsages().length === 0) {
             <app-empty-state title="درخواستی برای بررسی وجود ندارد." icon="info"></app-empty-state>
           } @else if (filteredReviewUsages().length === 0) {
-            <app-empty-state title="نتیجه‌ای برای بررسی پیدا نشد" description="عبارت جستجو را در تاریخچه استفاده تغییر دهید."></app-empty-state>
+            <app-empty-state title="نتیجه‌ای برای بررسی پیدا نشد" description="عبارت جستجو را تغییر دهید."></app-empty-state>
           } @else {
             <div class="space-y-3">
               @for (u of paginatedReviewUsages(); track u.id) {
