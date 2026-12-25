@@ -233,7 +233,7 @@
         rows="3"
         maxLength="500"
         placeholder="دلیل درخواست مرخصی را وارد کنید..."
-        class="w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-800 placeholder-slate-400 transition focus:border-blue-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+        class="w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-800 placeholder-slate-400 transition focus:border-blue-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 app-form-control"
       ></textarea>
       <p *ngIf="form.get('reason')?.hasError('serverError') && form.get('reason')?.touched" class="mt-1.5 text-xs font-medium text-rose-600">
         {{ form.get('reason')?.getError('serverError') }}
