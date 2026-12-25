@@ -123,7 +123,7 @@
       (action)="resetFilters()"
     ></app-empty-state>
 
-    <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="filteredRequests().length" itemLabel="درخواست" [pageSize]="pageSize"></app-list-results-meta>
+    <app-list-results-meta *ngIf="filteredRequests().length > 0" [start]="resultStart" [end]="resultEnd" [total]="filteredRequests().length" itemLabel="درخواست" [pageSize]="pageSize"></app-list-results-meta>
 
     <!-- Requests Table/Cards Container -->
     <div *ngIf="filteredRequests().length > 0" class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
