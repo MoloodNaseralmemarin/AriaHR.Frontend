@@ -83,14 +83,13 @@ describe('CenterManagerLeaveRequestsListComponent (isolated)', () => {
     expect(component.isLoading()).toBe(false);
   });
 
-  it('should calculate summary counts correctly', () => {
+  it('should calculate status filter counts correctly', () => {
     component.ngOnInit();
 
-    const summary = component.summary();
-    expect(summary.totalCount).toBe(3);
-    expect(summary.pendingCount).toBe(1);
-    expect(summary.approvedCount).toBe(1);
-    expect(summary.rejectedCount).toBe(1);
+    expect(component.pendingCount()).toBe(1);
+    expect(component.approvedCount()).toBe(1);
+    expect(component.rejectedCount()).toBe(1);
+    expect(component.cancelledCount()).toBe(0);
   });
 
   it('should filter requests by status and leave type', () => {
