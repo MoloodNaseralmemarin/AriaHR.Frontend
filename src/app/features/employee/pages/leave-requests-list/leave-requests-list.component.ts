@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { LeaveRequestService } from '../../services/leave-request.service';
 import { LeaveRequestDto, LeaveSummaryDto, LeaveType, LeaveRequestStatus } from '../../models/leave-request.model';
-import { SummaryCardComponent } from '../../../../shared/components/summary-card/summary-card.component';
+import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -19,7 +20,8 @@ import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe'
   imports: [
     CommonModule,
     RouterLink,
-    SummaryCardComponent,
+    PageHeaderComponent,
+    ViewDetailsActionComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
