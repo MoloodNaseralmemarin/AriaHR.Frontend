@@ -23,6 +23,7 @@ import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-
 import { ToastComponent, ToastTone } from '../../../../shared/components/toast/toast.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
+import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { toAsciiDigits } from '../../../../shared/utils/time.util';
 import { resolveApiErrorMessage } from '../../../../core/http/api-error.util';
 import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
@@ -56,6 +57,7 @@ type ShiftFilter = 'all' | 'active' | 'inactive';
     ToastComponent,
     PersianDigitsPipe,
     JalaliPipe,
+    ViewDetailsActionComponent,
   ],
   templateUrl: './shifts.component.html',
   styleUrls: ['./shifts.component.css'],
