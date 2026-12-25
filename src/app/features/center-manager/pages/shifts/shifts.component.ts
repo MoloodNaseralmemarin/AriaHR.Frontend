@@ -18,7 +18,6 @@ import { ListToolbarComponent } from '../../../../shared/components/list-toolbar
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
 import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
-import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -53,7 +52,6 @@ type ShiftFilter = 'all' | 'active' | 'inactive';
     ListResultsMetaComponent,
     ListPaginationComponent,
     ViewDetailsActionComponent,
-    RecordDetailsDialogComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
@@ -138,18 +136,6 @@ export class ShiftsComponent implements OnInit, OnDestroy {
 
   showShiftDetails(shift: ShiftDto): void {
     this.selectedShift.set(shift);
-  }
-
-  shiftDetails(shift: ShiftDto): RecordDetailItem[] {
-    return [
-      { label: 'نام شیفت', value: shift.name || '—' },
-      { label: 'ساعت شروع', value: normalizeTimeString(shift.startTime) || '—' },
-      { label: 'ساعت پایان', value: normalizeTimeString(shift.endTime) || '—' },
-      { label: 'مدت شیفت (دقیقه)', value: String(shift.durationMinutes ?? '—') },
-      { label: 'وضعیت', value: shift.isActive ? 'فعال' : 'غیرفعال' },
-      { label: 'دلیل غیرفعال‌سازی', value: shift.deactivationReason || '—' },
-      { label: 'تاریخ غیرفعال‌سازی', value: shift.deactivatedAtUtc || '—' },
-    ];
   }
 
   ngOnInit(): void {
