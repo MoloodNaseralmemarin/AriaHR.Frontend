@@ -88,7 +88,7 @@
               <th scope="col" class="whitespace-nowrap px-4 py-3.5">بازه زمانی</th>
               <th scope="col" class="whitespace-nowrap px-4 py-3.5">مدت زمان</th>
               <th scope="col" class="whitespace-nowrap px-4 py-3.5">وضعیت</th>
-              <th scope="col" class="whitespace-nowrap px-4 py-3.5 text-right">عملیات</th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3.5 text-left">عملیات</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
@@ -133,8 +133,8 @@
                     [label]="shift.isActive ? 'فعال' : 'غیرفعال'"
                   ></app-status-badge>
                 </td>
-                <td class="px-4 py-4 text-right">
-                  <div class="flex items-center justify-start gap-2">
+                <td class="px-4 py-4 text-left">
+                  <div class="flex items-center justify-end gap-2">
                     <app-view-details-action
                       [link]="['/center-manager/shifts', shift.id]"
                       [ariaLabel]="'مشاهده جزئیات شیفت ' + shift.name"
@@ -202,7 +202,7 @@
             </p>
           }
 
-          <div class="mt-3 flex items-center justify-start gap-2 border-t border-slate-100 pt-3">
+          <div class="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
             <app-view-details-action
               [link]="['/center-manager/shifts', shift.id]"
               [ariaLabel]="'مشاهده جزئیات شیفت ' + shift.name"
