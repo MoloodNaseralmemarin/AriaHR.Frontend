@@ -47,11 +47,11 @@
             (input)="onSearchInput($event)"
             placeholder="جستجو بر اساس نام محل کار…"
             aria-label="جستجوی محل کار"
-            class="w-full rounded-xl border border-slate-200 py-2.5 pr-9 pl-3 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            class="w-full rounded-xl border border-slate-200 py-2.5 pr-9 pl-3 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 app-list-search-field"
           />
         </div>
 
-        <div list-filters class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1" role="group" aria-label="فیلتر وضعیت">
+        <div list-filters class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت">
           <button
             type="button"
             (click)="statusFilter.set('all')"
@@ -127,7 +127,7 @@
     } @else {
       <!-- Desktop table -->
       <div class="hidden md:block">
-        <table class="w-full">
+        <table class="w-full app-list-table">
           <thead>
             <tr class="border-b border-slate-100 bg-slate-50/80">
               <th class="px-5 py-3.5 text-right text-xs font-semibold text-slate-500">محل کار</th>
