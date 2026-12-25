@@ -17,6 +17,7 @@ import {
 } from '../../models/incentive-leave.model';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { StatusBadgeComponent, BadgeTone } from '../../../../shared/components/status-badge/status-badge.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
 import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
@@ -37,6 +38,7 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
     ReactiveFormsModule,
     JalaliDatePickerComponent,
     PageHeaderComponent,
+    StatusBadgeComponent,
     ListToolbarComponent,
     ListResultsMetaComponent,
     ListPaginationComponent,
@@ -166,6 +168,16 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
       { label: 'توضیحات', value: entitlement.description || '—' },
       { label: 'وضعیت', value: entitlement.isActive ? 'فعال' : 'غیرفعال' },
     ];
+  }
+
+  usageStatusTone(status: number | string | undefined): BadgeTone {
+    switch (this.normalizedUsageStatus(status)) {
+      case 'pending': return 'warning';
+      case 'approved': return 'success';
+      case 'rejected': return 'danger';
+      case 'cancelled': return 'neutral';
+      default: return 'neutral';
+    }
   }
 
   normalizedUsageStatus(status: number | string | undefined): 'pending' | 'approved' | 'rejected' | 'cancelled' | 'unknown' {
