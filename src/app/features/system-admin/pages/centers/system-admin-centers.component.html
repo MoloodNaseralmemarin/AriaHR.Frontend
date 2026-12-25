@@ -29,8 +29,8 @@
     </div>
   </app-page-header>
 
-  <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-    <div class="relative w-full lg:w-80">
+  <app-list-toolbar>
+    <div list-search class="relative w-full lg:w-80">
       <input
         type="text"
         placeholder="جستجوی نام مرکز، کد، مدیر یا شماره تماس..."
@@ -44,18 +44,18 @@
       </span>
     </div>
 
-    <div class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1">
+    <div list-filters class="flex items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1">
       <button type="button" (click)="setFilter('all')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'all' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">همه <span class="mr-1 rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px]">{{ summary().total | persianDigits }}</span></button>
       <button type="button" (click)="setFilter('active')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'active' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">فعال <span class="mr-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px]">{{ summary().active | persianDigits }}</span></button>
       <button type="button" (click)="setFilter('inactive')" class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition" [ngClass]="filter() === 'inactive' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'">غیرفعال <span class="mr-1 rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px]">{{ summary().inactive | persianDigits }}</span></button>
     </div>
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <div list-sort class="flex flex-col gap-2 sm:flex-row sm:items-center">
       <label for="center-sort" class="text-xs font-medium text-slate-500">مرتب‌سازی:</label>
       <select id="center-sort" [ngModel]="sort()" (ngModelChange)="setSort($event)" class="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15">
         <option value="newest">جدیدترین ثبت‌شده</option><option value="name">نام مرکز</option><option value="type">نوع مرکز</option><option value="status">وضعیت</option>
       </select>
     </div>
-  </div>
+  </app-list-toolbar>
 
   @if (loading()) {
     <app-skeleton-loader variant="row" [count]="5"></app-skeleton-loader>
