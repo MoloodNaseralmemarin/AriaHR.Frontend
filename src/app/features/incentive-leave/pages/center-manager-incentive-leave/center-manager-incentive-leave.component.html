@@ -23,8 +23,23 @@
           @if (entitlements().length === 0) {
             <app-empty-state title="سهمیه‌ای ثبت نشده است." icon="info"></app-empty-state>
           } @else {
+            <app-list-toolbar>
+              <div list-search class="relative min-w-0 w-full lg:max-w-sm">
+                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                <input type="search" [value]="entitlementSearchTerm()" (input)="onEntitlementSearch($event)" placeholder="جستجو در دوره، واحد یا توضیحات..." aria-label="جستجوی سهمیه‌ها" class="app-list-search-field w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-9 ps-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+              </div>
+              <div list-filters class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت سهمیه">
+                @for (option of [{value:'all',label:'همه'},{value:'active',label:'فعال'},{value:'inactive',label:'غیرفعال'}]; track option.value) {
+                  <button type="button" (click)="setEntitlementStatusFilter(option.value)" [attr.aria-pressed]="entitlementStatusFilter() === option.value" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold transition app-list-filter-button" [ngClass]="entitlementStatusFilter() === option.value ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'">{{ option.label }}</button>
+                }
+              </div>
+            </app-list-toolbar>
+            @if (filteredEntitlements().length === 0) {
+              <app-empty-state title="سهمیه‌ای با این جستجو یا فیلتر پیدا نشد" actionLabel="پاک کردن فیلترها" (action)="clearEntitlementFilters()"></app-empty-state>
+            } @else {
+            <app-list-results-meta [start]="(currentEntitlementPage() - 1) * pageSize + 1" [end]="Math.min(currentEntitlementPage() * pageSize, filteredEntitlements().length)" [total]="filteredEntitlements().length" itemLabel="سهمیه" [pageSize]="pageSize"></app-list-results-meta>
             <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              @for (ent of entitlements(); track ent.id) {
+              @for (ent of paginatedEntitlements(); track ent.id) {
                 <app-incentive-leave-entitlement-card
                   [title]="periodLabel(ent.period)"
                   [unitLabel]="unitLabel(ent.unit)"
@@ -45,6 +60,8 @@
                 </app-incentive-leave-entitlement-card>
               }
             </div>
+            <app-list-pagination [page]="currentEntitlementPage()" [totalPages]="entitlementTotalPages()" (pageChange)="goToEntitlementPage($event)"></app-list-pagination>
+            }
           }
         </div>
 
@@ -100,6 +117,21 @@
           @if (usages().length === 0) {
             <app-empty-state title="هیچ استفاده‌ای ثبت نشده است." icon="info"></app-empty-state>
           } @else {
+            <app-list-toolbar>
+              <div list-search class="relative min-w-0 w-full lg:max-w-sm">
+                <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                <input type="search" [value]="usageSearchTerm()" (input)="onUsageSearch($event)" placeholder="جستجو در تاریخ، نوع یا توضیحات..." aria-label="جستجوی تاریخچه استفاده" class="app-list-search-field w-full rounded-xl border border-slate-200 bg-white py-2.5 pe-9 ps-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+              </div>
+              <div list-filters class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1 app-list-filter-group" role="group" aria-label="فیلتر وضعیت استفاده">
+                @for (option of [{value:'all',label:'همه'},{value:'pending',label:'در انتظار'},{value:'approved',label:'تأیید شده'},{value:'rejected',label:'رد شده'},{value:'cancelled',label:'لغو شده'}]; track option.value) {
+                  <button type="button" (click)="setUsageStatusFilter(option.value)" [attr.aria-pressed]="usageStatusFilter() === option.value" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold transition app-list-filter-button" [ngClass]="usageStatusFilter() === option.value ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'">{{ option.label }}</button>
+                }
+              </div>
+            </app-list-toolbar>
+            @if (filteredUsages().length === 0) {
+              <app-empty-state title="نتیجه‌ای پیدا نشد" description="عبارت جستجو یا فیلتر وضعیت را تغییر دهید." actionLabel="پاک کردن فیلترها" (action)="clearUsageFilters()"></app-empty-state>
+            } @else {
+            <app-list-results-meta [start]="(currentUsagePage() - 1) * pageSize + 1" [end]="Math.min(currentUsagePage() * pageSize, filteredUsages().length)" [total]="filteredUsages().length" itemLabel="مورد" [pageSize]="pageSize"></app-list-results-meta>
             <div class="hidden overflow-x-auto lg:block">
               <table class="min-w-full text-sm app-list-table">
                 <thead>
@@ -112,7 +144,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (u of usages(); track u.id) {
+                  @for (u of paginatedUsages(); track u.id) {
                     <tr class="border-b border-slate-100">
                       <td class="px-2 py-2">{{ u.date | jalali }}</td>
                       <td class="px-2 py-2">{{ usageTypeLabel(u.usageType) }}</td>
@@ -139,6 +171,8 @@
                 </article>
               }
             </div>
+            <app-list-pagination [page]="currentUsagePage()" [totalPages]="usageTotalPages()" (pageChange)="goToUsagePage($event)"></app-list-pagination>
+            }
           }
         </div>
 
@@ -147,9 +181,11 @@
           <h2 class="mb-3 font-semibold text-slate-800">بررسی غیبت کامل</h2>
           @if (reviewUsages().length === 0) {
             <app-empty-state title="درخواستی برای بررسی وجود ندارد." icon="info"></app-empty-state>
+          } @else if (filteredReviewUsages().length === 0) {
+            <app-empty-state title="نتیجه‌ای برای بررسی پیدا نشد" description="عبارت جستجو را در تاریخچه استفاده تغییر دهید."></app-empty-state>
           } @else {
             <div class="space-y-3">
-              @for (u of reviewUsages(); track u.id) {
+              @for (u of filteredReviewUsages(); track u.id) {
                 <div class="rounded-xl border border-slate-100 p-3">
                   <div class="text-sm">
                     <div>کارمند: {{ u.employeeFullName || u.employeeName || u.employeeId }}</div>
