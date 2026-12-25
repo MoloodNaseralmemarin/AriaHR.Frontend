@@ -1,38 +1,4 @@
 <div dir="rtl" class="space-y-6">
-  <!-- Toast Notification -->
-  @if (toastMessage()) {
-    <div class="fixed bottom-6 left-6 z-50">
-      <app-toast [message]="toastMessage()!" [tone]="toastTone()"></app-toast>
-    </div>
-  }
-
-  <!-- Status confirmation -->
-  @if (pendingStatus(); as target) {
-    <app-delete-confirmation
-      [title]="target.isActive ? 'غیرفعال کردن شیفت' : 'فعال کردن شیفت'"
-      [description]="
-        target.isActive
-          ? 'با غیرفعال شدن «' +
-            target.name +
-            '»، این شیفت دیگر قابل تخصیص به کارکنان نخواهد بود. آیا ادامه می‌دهید؟'
-          : 'با فعال شدن «' +
-            target.name +
-            '»، این شیفت دوباره قابل تخصیص به کارکنان می‌شود. آیا ادامه می‌دهید؟'
-      "
-      [confirmText]="target.isActive ? 'غیرفعال کن' : 'فعال کن'"
-      cancelText="انصراف"
-      [tone]="target.isActive ? 'warning' : 'primary'"
-      [busy]="isConfirmBusy()"
-      [reasonLabel]="target.isActive ? 'دلیل غیرفعال‌سازی' : ''"
-      reasonPlaceholder="مثلاً: این شیفت جایگزین شده است."
-      [reasonRequired]="target.isActive"
-      [reasonMinLength]="3"
-      reasonHint="این دلیل همراه با تغییر وضعیت شیفت ثبت می‌شود (حداقل ۳ کاراکتر)."
-      (confirm)="confirmStatusChange($event)"
-      (cancel)="cancelStatusChange()"
-    />
-  }
-
   <!-- Page Header: the only create-shift action on this screen -->
   <app-page-header title="مدیریت شیفت‌ها" subtitle="مشاهده، جستجو و مدیریت شیفت‌های مرکز">
     <a

@@ -1,0 +1,77 @@
+<div dir="rtl" class="space-y-6">
+  <app-page-header title="جزئیات شیفت" subtitle="مشاهده مشخصات کامل و اطلاعات ثبت‌شده شیفت کاری">
+    @if (shift(); as item) {
+      <a actions [routerLink]="['/center-manager/shifts', item.id, 'edit']" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        ویرایش شیفت
+      </a>
+    }
+    <a actions routerLink="/center-manager/shifts" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+      بازگشت به مدیریت شیفت‌ها
+    </a>
+  </app-page-header>
+
+  @if (loading()) {
+    <app-skeleton-loader variant="card" [count]="1"></app-skeleton-loader>
+  } @else if (error()) {
+    <div class="space-y-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-6 text-center text-rose-700" role="alert">
+      <p class="text-sm font-medium">{{ error() }}</p>
+      <button type="button" (click)="loadShiftDetails()" class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-rose-600 px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700">
+        تلاش مجدد
+      </button>
+    </div>
+  } @else if (!shift()) {
+    <app-empty-state title="شیفت مورد نظر یافت نشد" description="ممکن است شیفت حذف شده باشد یا اطلاعات آن در دسترس نباشد."></app-empty-state>
+  } @else {
+    @let s = shift()!;
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-xl font-bold text-blue-700">{{ s.name ? s.name.slice(0, 1) : 'ش' }}</div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="truncate text-lg font-bold text-slate-800">{{ s.name }}</h2>
+            <app-status-badge [tone]="s.isActive ? 'success' : 'neutral'" [label]="s.isActive ? 'فعال' : 'غیرفعال'"></app-status-badge>
+            @if (isOvernight(s)) { <app-status-badge label="شبانه‌روزی" tone="info"></app-status-badge> }
+          </div>
+          <p class="mt-1 text-xs text-slate-500">اطلاعات کامل شیفت و وضعیت فعلی آن</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+      <h3 class="border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">اطلاعات شیفت</h3>
+      <dl class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">نام شیفت</dt><dd class="text-sm font-semibold text-slate-800">{{ s.name }}</dd></div>
+        <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">ساعت شروع</dt><dd class="text-sm font-semibold text-slate-800"><bdi dir="ltr" class="font-mono">{{ displayTime(s.startTime) | persianDigits }}</bdi></dd></div>
+        <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">ساعت پایان</dt><dd class="text-sm font-semibold text-slate-800"><bdi dir="ltr" class="font-mono">{{ displayTime(s.endTime) | persianDigits }}</bdi></dd></div>
+        <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">مدت شیفت</dt><dd class="text-sm font-semibold text-slate-800">{{ durationLabel(s) | persianDigits }}</dd></div>
+        <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">نوع شیفت</dt><dd class="text-sm font-semibold text-slate-800">{{ isOvernight(s) ? 'شبانه‌روزی' : 'روزانه' }}</dd></div>
+        <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">وضعیت</dt><dd><app-status-badge [tone]="s.isActive ? 'success' : 'neutral'" [label]="s.isActive ? 'فعال' : 'غیرفعال'"></app-status-badge></dd></div>
+      </dl>
+    </section>
+
+    @if (!s.isActive) {
+      <section class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <h3 class="border-b border-slate-100 pb-3 text-sm font-bold text-slate-800">سوابق غیرفعال‌سازی</h3>
+        <dl class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div class="space-y-1 sm:col-span-2"><dt class="text-xs font-medium text-slate-400">دلیل غیرفعال‌سازی</dt><dd class="rounded-xl border border-rose-100 bg-rose-50/60 p-3 text-sm font-medium leading-6 text-rose-700">{{ s.deactivationReason || 'دلیلی ثبت نشده است.' }}</dd></div>
+          <div class="space-y-1"><dt class="text-xs font-medium text-slate-400">تاریخ غیرفعال‌سازی</dt><dd class="text-sm font-semibold text-slate-800">@if (s.deactivatedAtUtc) { <bdi>{{ s.deactivatedAtUtc | jalali }}</bdi> } @else { ثبت نشده } </dd></div>
+          @if (s.deactivatedByUserId) {
+            <div class="min-w-0 space-y-1"><dt class="text-xs font-medium text-slate-400">شناسه ثبت‌کننده تغییر وضعیت</dt><dd class="break-all font-mono text-xs text-slate-700"><bdi>{{ s.deactivatedByUserId }}</bdi></dd></div>
+          }
+        </dl>
+      </section>
+    }
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+      <h3 class="mb-3 text-xs font-semibold text-slate-500">شناسه‌های سیستمی</h3>
+      <dl class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+        <div class="min-w-0"><dt class="text-slate-400">شناسه شیفت</dt><dd class="mt-0.5 break-all font-mono text-slate-700"><bdi>{{ s.id }}</bdi></dd></div>
+        @if (s.organizationId) {
+          <div class="min-w-0"><dt class="text-slate-400">شناسه سازمان</dt><dd class="mt-0.5 break-all font-mono text-slate-700"><bdi>{{ s.organizationId }}</bdi></dd></div>
+        }
+      </dl>
+    </section>
+  }
+</div>
