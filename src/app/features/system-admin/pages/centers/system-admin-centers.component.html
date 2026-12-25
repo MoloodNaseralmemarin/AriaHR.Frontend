@@ -29,18 +29,6 @@
     </div>
   </app-page-header>
 
-  <section aria-label="خلاصه مراکز" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-      <p class="text-xs font-medium text-slate-500">کل مراکز</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ summary().total | persianDigits }}</p><p class="mt-1 text-[11px] text-slate-400">تمام مراکز ثبت‌شده در سامانه</p>
-    </article>
-    <article class="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 shadow-xs">
-      <p class="text-xs font-medium text-emerald-700">مراکز فعال</p><p class="mt-2 text-2xl font-bold text-emerald-800">{{ summary().active | persianDigits }}</p><p class="mt-1 text-[11px] text-emerald-600">دارای دسترسی به سامانه</p>
-    </article>
-    <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-      <p class="text-xs font-medium text-slate-500">مراکز غیرفعال</p><p class="mt-2 text-2xl font-bold text-slate-700">{{ summary().inactive | persianDigits }}</p><p class="mt-1 text-[11px] text-slate-400">نیازمند بررسی یا فعال‌سازی</p>
-    </article>
-  </section>
-
   <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
     <div class="relative w-full lg:w-80">
       <input
