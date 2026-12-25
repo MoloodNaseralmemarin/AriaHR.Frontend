@@ -97,30 +97,10 @@
       }
     </div>
 
-    @if (totalPages() > 1) {
-      <div class="mt-4 flex items-center justify-center gap-2">
-        <button
-          type="button"
-          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
-          [disabled]="pageNumber() <= 1"
-          aria-label="صفحه قبلی"
-          (click)="goToPage(pageNumber() - 1)"
-        >
-          قبلی
-        </button>
-        <span class="text-xs text-slate-500">
-          صفحه {{ pageNumber() | persianDigits }} از {{ totalPages() | persianDigits }}
-        </span>
-        <button
-          type="button"
-          class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
-          [disabled]="pageNumber() >= totalPages()"
-          aria-label="صفحه بعدی"
-          (click)="goToPage(pageNumber() + 1)"
-        >
-          بعدی
-        </button>
-      </div>
+    <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="totalCount()" itemLabel="کارمند"></app-list-results-meta>
+  @if (totalPages() > 1) {
+      <app-list-pagination [page]="pageNumber()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
+      -->
     }
   }
 </div>
