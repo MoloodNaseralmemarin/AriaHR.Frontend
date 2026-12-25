@@ -114,7 +114,7 @@
 
     <!-- Content Available -->
     <div *ngIf="filteredEmployees().length > 0" class="space-y-4">
-      <app-list-results-meta [start]="1" [end]="filteredEmployees().length" [total]="filteredEmployees().length" itemLabel="کارمند"></app-list-results-meta>
+      <app-list-results-meta [start]="resultStart" [end]="resultEnd" [total]="filteredEmployees().length" itemLabel="کارمند" [pageSize]="pageSize"></app-list-results-meta>
       <!-- Desktop Table (hidden on mobile) -->
       <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:block">
         <div class="overflow-x-auto">
@@ -133,7 +133,7 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr
-              *ngFor="let emp of filteredEmployees()"
+              *ngFor="let emp of paginatedEmployees()"
               [appRowLink]="[basePath(), emp.id]"
               [rowLinkLabel]="'مشاهده جزئیات ' + getFullName(emp)"
             >
@@ -274,6 +274,7 @@
           </div>
         </div>
       </div>
+      <app-list-pagination *ngIf="totalPages() > 1" [page]="currentPage()" [totalPages]="totalPages()" (pageChange)="goToPage($event)"></app-list-pagination>
     </div>
   </div>
 </div>
