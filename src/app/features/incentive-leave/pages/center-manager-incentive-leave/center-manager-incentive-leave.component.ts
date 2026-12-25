@@ -170,11 +170,11 @@ export class CenterManagerIncentiveLeaveComponent implements OnInit {
   }
 
   onEntitlementSearch(event: Event): void { this.entitlementSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); this.entitlementPage.set(1); }
-  setEntitlementStatusFilter(status: 'all' | 'active' | 'inactive'): void { this.entitlementStatusFilter.set(status); this.entitlementPage.set(1); }
+  setEntitlementStatusFilter(status: string): void { if (!['all', 'active', 'inactive'].includes(status)) return; this.entitlementStatusFilter.set(status as 'all' | 'active' | 'inactive'); this.entitlementPage.set(1); }
   clearEntitlementFilters(): void { this.entitlementSearchTerm.set(''); this.entitlementStatusFilter.set('all'); this.entitlementPage.set(1); }
   goToEntitlementPage(page: number): void { if (page >= 1 && page <= this.entitlementTotalPages()) this.entitlementPage.set(page); }
   onUsageSearch(event: Event): void { this.usageSearchTerm.set((event.target as HTMLInputElement | null)?.value ?? ''); this.usagePage.set(1); }
-  setUsageStatusFilter(status: 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'): void { this.usageStatusFilter.set(status); this.usagePage.set(1); }
+  setUsageStatusFilter(status: string): void { if (!['all', 'pending', 'approved', 'rejected', 'cancelled'].includes(status)) return; this.usageStatusFilter.set(status as 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled'); this.usagePage.set(1); }
   clearUsageFilters(): void { this.usageSearchTerm.set(''); this.usageStatusFilter.set('all'); this.usagePage.set(1); }
   goToUsagePage(page: number): void { if (page >= 1 && page <= this.usageTotalPages()) this.usagePage.set(page); }
 
