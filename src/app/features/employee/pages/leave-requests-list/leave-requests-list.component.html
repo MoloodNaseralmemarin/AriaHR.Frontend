@@ -26,23 +26,14 @@
     <app-skeleton-loader variant="card" [count]="3"></app-skeleton-loader>
   </div>
 
-  <!-- Error State -->
-  <div *ngIf="!isLoading() && errorMsg()" class="flex flex-col items-center justify-center rounded-2xl border border-rose-100 bg-rose-50/50 p-8 text-center">
-    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 mb-3">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <circle cx="12" cy="12" r="10" />
-        <line x1="12" y1="8" x2="12" y2="12" />
-        <line x1="12" y1="16" x2="12.01" y2="16" />
-      </svg>
-    </div>
-    <p class="text-sm font-medium text-slate-800 mb-4">{{ errorMsg() }}</p>
-    <button
-      (click)="loadData()"
-      class="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-rose-200 bg-white px-5 text-sm font-semibold text-rose-700 shadow-2xs hover:bg-rose-50 transition cursor-pointer"
-    >
-      تلاش مجدد
-    </button>
-  </div>
+  <app-empty-state
+    *ngIf="!isLoading() && errorMsg()"
+    title="دریافت درخواست‌های مرخصی با مشکل مواجه شد"
+    [description]="errorMsg()!"
+    actionLabel="تلاش مجدد"
+    [isError]="true"
+    (action)="loadData()"
+  ></app-empty-state>
 
   <!-- Empty State (No requests at all) -->
   <div *ngIf="!isLoading() && !errorMsg() && requests().length === 0">
@@ -124,15 +115,13 @@
     </app-list-toolbar>
 
     <!-- Empty Filter Results -->
-    <div *ngIf="filteredRequests().length === 0" class="rounded-2xl border border-slate-200 bg-white p-8 text-center space-y-3">
-      <p class="text-sm text-slate-600">هیچ درخواستی با فیلترهای انتخاب شده یافت نشد.</p>
-      <button
-        (click)="resetFilters()"
-        class="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-      >
-        حذف فیلترها
-      </button>
-    </div>
+    <app-empty-state
+      *ngIf="filteredRequests().length === 0"
+      title="درخواستی با این فیلترها پیدا نشد"
+      description="فیلترهای انتخاب‌شده را پاک کنید تا همه درخواست‌ها نمایش داده شوند."
+      actionLabel="حذف فیلترها"
+      (action)="resetFilters()"
+    ></app-empty-state>
 
     <app-list-results-meta [start]="1" [end]="filteredRequests().length" [total]="filteredRequests().length" itemLabel="درخواست"></app-list-results-meta>
 
