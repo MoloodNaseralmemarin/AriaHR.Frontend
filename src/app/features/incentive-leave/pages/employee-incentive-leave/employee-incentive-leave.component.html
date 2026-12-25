@@ -36,44 +36,44 @@
       <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-4">
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label class="mb-1 block text-sm font-medium text-slate-700">سهمیه</label>
-            <select formControlName="entitlementId" (change)="onEntitlementSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control"><option value="">انتخاب کنید...</option>
+            <label class="app-form-label">سهمیه</label>
+            <select formControlName="entitlementId" (change)="onEntitlementSelect($event)" class="app-form-control"><option value="">انتخاب کنید...</option>
             @for (e of availableEntitlements(); track e.id) { <option [value]="e.id">{{ periodLabel(e.period) }} - {{ unitLabel(e.unit) }}</option> }</select>
           </div>
           <div>
-            <label class="mb-1 block text-sm font-medium text-slate-700">نوع استفاده</label>
-            <select formControlName="usageType" (change)="onUsageTypeSelect($event)" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control">
+            <label class="app-form-label">نوع استفاده</label>
+            <select formControlName="usageType" (change)="onUsageTypeSelect($event)" class="app-form-control">
             @for (opt of usageTypeOptions(); track opt.value) { <option [value]="opt.value">{{ opt.label }}</option> }</select>
           </div>
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label class="mb-1 block text-sm font-medium text-slate-700">تاریخ</label>
+            <label class="app-form-label">تاریخ</label>
             <app-jalali-date-picker formControlName="date"></app-jalali-date-picker>
           </div>
           <div>
-            <label class="mb-1 block text-sm font-medium text-slate-700">مقدار ({{ isFullDay() ? 'روز' : 'ساعت' }})</label>
-            <input type="number" formControlName="amount" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control" />
+            <label class="app-form-label">مقدار ({{ isFullDay() ? 'روز' : 'ساعت' }})</label>
+            <input type="number" formControlName="amount" class="app-form-control" />
           </div>
         </div>
 
         @if (!isFullDay()) {
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label class="mb-1 block text-sm font-medium text-slate-700">ساعت شروع (اختیاری)</label>
+              <label class="app-form-label">ساعت شروع (اختیاری)</label>
               <app-time-input formControlName="startTime"></app-time-input>
             </div>
             <div>
-              <label class="mb-1 block text-sm font-medium text-slate-700">ساعت پایان (اختیاری)</label>
+              <label class="app-form-label">ساعت پایان (اختیاری)</label>
               <app-time-input formControlName="endTime"></app-time-input>
             </div>
           </div>
         }
 
         <div>
-          <label class="mb-1 block text-sm font-medium text-slate-700">دلیل ({{ isFullDay() ? 'الزامی' : 'اختیاری' }})</label>
-          <textarea formControlName="reason" rows="3" class="w-full rounded-xl border border-slate-200 px-3 py-2 app-form-control"></textarea>
+          <label class="app-form-label">دلیل ({{ isFullDay() ? 'الزامی' : 'اختیاری' }})</label>
+          <textarea formControlName="reason" rows="3" class="app-form-control"></textarea>
         </div>
 
         <p class="text-xs text-slate-500">
@@ -84,7 +84,7 @@
           }
         </p>
 
-        <button type="submit" [disabled]="isSubmitting()" class="rounded-xl bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
+        <button type="submit" [disabled]="isSubmitting()" class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
           {{ isSubmitting() ? 'در حال ثبت...' : 'ثبت' }}
         </button>
       </form>
