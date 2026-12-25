@@ -10,6 +10,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
 import { ListResultsMetaComponent } from '../../../../shared/components/list-results-meta/list-results-meta.component';
+import { ListPaginationComponent } from '../../../../shared/components/list-pagination/list-pagination.component';
 import { ViewDetailsActionComponent } from '../../../../shared/components/view-details-action/view-details-action.component';
 import { RecordDetailsDialogComponent, RecordDetailItem } from '../../../../shared/components/record-details-dialog/record-details-dialog.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -37,6 +38,7 @@ type StatusFilter = 'all' | 'active' | 'inactive';
     PageHeaderComponent,
     ListToolbarComponent,
     ListResultsMetaComponent,
+    ListPaginationComponent,
     ViewDetailsActionComponent,
     RecordDetailsDialogComponent,
     SkeletonLoaderComponent,
@@ -58,6 +60,8 @@ export class CenterManagerWorkLocationsListComponent implements OnInit {
 
   readonly searchTerm = signal('');
   readonly statusFilter = signal<StatusFilter>('all');
+  readonly page = signal(1);
+  readonly pageSize = 10;
 
   readonly activeCount = computed(
     () => this.workLocations().filter((item) => item.isActive).length
@@ -79,6 +83,25 @@ export class CenterManagerWorkLocationsListComponent implements OnInit {
       return matchesStatus && matchesTerm;
     });
   });
+
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredWorkLocations().length / this.pageSize)));
+  readonly currentPage = computed(() => Math.min(Math.max(1, this.page()), this.totalPages()));
+  readonly paginatedWorkLocations = computed(() => {
+    const start = (this.currentPage() - 1) * this.pageSize;
+    return this.filteredWorkLocations().slice(start, start + this.pageSize);
+  });
+
+  get resultStart(): number { return this.filteredWorkLocations().length ? (this.currentPage() - 1) * this.pageSize + 1 : 0; }
+  get resultEnd(): number { return Math.min(this.currentPage() * this.pageSize, this.filteredWorkLocations().length); }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages()) this.page.set(page);
+  }
+
+  setStatusFilter(filter: StatusFilter): void {
+    this.statusFilter.set(filter);
+    this.page.set(1);
+  }
 
   readonly hasFilters = computed(
     () => !!this.searchTerm().trim() || this.statusFilter() !== 'all'
@@ -131,11 +154,13 @@ export class CenterManagerWorkLocationsListComponent implements OnInit {
 
   onSearchInput(event: Event): void {
     this.searchTerm.set((event.target as HTMLInputElement).value);
+    this.page.set(1);
   }
 
   clearFilters(): void {
     this.searchTerm.set('');
     this.statusFilter.set('all');
+    this.page.set(1);
   }
 
   qrLabel(item: WorkLocationResponseDto): string {
