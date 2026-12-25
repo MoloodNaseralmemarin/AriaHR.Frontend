@@ -68,6 +68,7 @@
     </div>
 
     <!-- Categories Table -->
+    <app-list-results-meta [start]="1" [end]="filteredCategories().length" [total]="filteredCategories().length" itemLabel="دسته‌بندی"></app-list-results-meta>
     <div *ngIf="!isLoading() && filteredCategories().length > 0" class="overflow-x-auto">
       <table class="w-full text-right border-collapse app-list-table">
         <thead>
