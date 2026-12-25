@@ -69,7 +69,7 @@
         *ngFor="let filter of filters"
         type="button"
         (click)="setFilter(filter.value)"
-        class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition-all whitespace-nowrap"
+        class="inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-medium transition-all whitespace-nowrap app-list-filter-button"
         [ngClass]="activeFilter() === filter.value
           ? 'bg-white text-slate-800 shadow-sm'
           : 'text-slate-500 hover:text-slate-800'"
