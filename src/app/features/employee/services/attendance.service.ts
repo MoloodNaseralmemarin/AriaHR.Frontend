@@ -61,8 +61,13 @@ export class AttendanceService {
    * Registers check-in/check-out for the selected work location plus a fresh GPS reading.
    * POST /api/attendance/scan
    */
-  scanAttendance(request: ScanAttendanceRequestDto): Observable<AttendanceScanResponseDto> {
-    return this.http.post<AttendanceScanResponseDto>(`${this.apiUrl}/scan`, request);
+  scanAttendance(
+    request: ScanAttendanceRequestDto,
+    context?: HttpContext,
+  ): Observable<AttendanceScanResponseDto> {
+    return context
+      ? this.http.post<AttendanceScanResponseDto>(`${this.apiUrl}/scan`, request, { context })
+      : this.http.post<AttendanceScanResponseDto>(`${this.apiUrl}/scan`, request);
   }
 
   /**

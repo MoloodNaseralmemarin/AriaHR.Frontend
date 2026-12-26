@@ -41,6 +41,7 @@ import {
 } from '../../utils/attendance-error.util';
 import { parseApiError } from '../../../../core/http/api-error.util';
 import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
 import { TrustedDeviceService } from '../../services/trusted-device.service';
 import { MyTrustedDeviceDto } from '../../models/my-trusted-devices.models';
@@ -93,12 +94,8 @@ export type DeviceStatusKey =
   | 'rejected'
   | 'revoked';
 
-interface VerificationStatus {
-  label: string;
-  tone: 'pending' | 'success' | 'error';
-}
-
 const HISTORY_DAYS = 14;
+const ATTENDANCE_ERROR_FALLBACK = 'ثبت تردد انجام نشد. لطفاً دوباره تلاش کنید.';
 const CONTEXT_REFRESH_THROTTLE_MS = 20_000;
 
 @Component({
@@ -127,6 +124,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly trustedDeviceFlow = inject(TrustedDeviceFlowService, { optional: true });
   private readonly trustedDeviceService = inject(TrustedDeviceService, { optional: true });
+  private readonly notifications = inject(NotificationService);
 
   readonly todayFormattedDate = this.persianDateService.getTodayFormatted();
 
@@ -144,9 +142,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   // Attendance state, shared with the attendance page workflow.
   readonly viewState = signal<AttendanceViewState>('loading');
-  readonly errorMessage = signal<string | null>(null);
   readonly lastResult = signal<AttendanceScanResponseDto | null>(null);
-  readonly canRetry = signal(false);
 
   readonly currentRecord = signal<AttendanceRecordDto | null>(null);
   readonly history = signal<AttendanceRecordDto[]>([]);
@@ -254,8 +250,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     return 'desktop';
   });
   readonly isLoadingDeviceStatus = signal<boolean>(true);
-  readonly deviceStatusErrorMessage = signal<string | null>(null);
-  readonly deviceStatusError = computed(() => this.deviceStatusErrorMessage() !== null);
   private deviceStatusRequestInFlight = false;
 
   /** Normalized server device state used by the label, tone and template. */
@@ -413,68 +407,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   readonly gpsPhase = signal<GpsPhase>('idle');
   readonly qrPhase = signal<QrPhase>('idle');
-
-  readonly gpsStatus = computed<VerificationStatus>(() => {
-    if (this.gpsOutsideRadius() || this.gpsPhase() === 'outside') {
-      return { label: 'خارج از محدوده مجاز', tone: 'error' };
-    }
-    switch (this.gpsPhase()) {
-      case 'verified':
-        return { label: 'موقعیت مکانی تأیید شد', tone: 'success' };
-      case 'requesting':
-        return { label: 'در حال دریافت موقعیت مکانی...', tone: 'pending' };
-      case 'denied':
-        return { label: 'دسترسی به موقعیت مکانی رد شده', tone: 'error' };
-      case 'unavailable':
-        return { label: 'موقعیت مکانی در دسترس نیست', tone: 'error' };
-      case 'timeout':
-        return { label: 'دریافت موقعیت مکانی ناموفق بود', tone: 'error' };
-      case 'invalid':
-        return { label: 'موقعیت دریافتی معتبر نیست', tone: 'error' };
-      case 'lowAccuracy':
-        return { label: 'دقت موقعیت مکانی کافی نیست', tone: 'error' };
-      case 'stale':
-        return { label: 'موقعیت مکانی قدیمی است', tone: 'error' };
-      default:
-        return { label: 'در انتظار دریافت موقعیت مکانی', tone: 'pending' };
-    }
-  });
-
-  readonly qrStatus = computed<VerificationStatus>(() => {
-    if (this.qrScanned()) {
-      return { label: 'کد QR با موفقیت اسکن شد', tone: 'success' };
-    }
-    if (this.qrPhase() === 'scanning') {
-      return { label: 'در حال اسکن کد QR...', tone: 'pending' };
-    }
-    if (this.qrPhase() === 'error') {
-      return { label: 'اسکن کد QR ناموفق بود', tone: 'error' };
-    }
-    return { label: 'در انتظار اسکن کد QR', tone: 'pending' };
-  });
-
-  readonly gpsHint = computed<string | null>(() => {
-    switch (this.gpsPhase()) {
-      case 'denied':
-        return 'برای ثبت تردد، دسترسی موقعیت مکانی را در تنظیمات مرورگر برای این سایت فعال کنید.';
-      case 'unavailable':
-        return 'سیگنال GPS در دسترس نیست. موقعیت مکانی (GPS) دستگاه خود را روشن کنید.';
-      case 'timeout':
-        return 'دریافت موقعیت مکانی بیش از حد طول کشید. لطفاً دوباره تلاش کنید.';
-      case 'invalid':
-        return 'موقعیت دریافتی معتبر نبود. لطفاً دوباره تلاش کنید.';
-      case 'lowAccuracy':
-        return 'دقت موقعیت مکانی پایین است. در فضای باز قرار بگیرید، چند لحظه صبر کنید و دوباره تلاش کنید.';
-      case 'stale':
-        return 'موقعیت GPS قدیمی است. لطفاً موقعیت مکانی را دوباره دریافت کنید.';
-      case 'outside':
-        return this.allowedRadiusLabel()
-          ? `فاصله مجاز تا محل کار ${this.allowedRadiusLabel()} متر است. لطفاً در محدوده محل کار قرار بگیرید.`
-          : 'شما بیرون از محدوده مجاز محل کار هستید. لطفاً در محدوده محل کار قرار بگیرید.';
-      default:
-        return null;
-    }
-  });
 
   // Leave state.
   readonly leaveSummary = signal<LeaveSummaryDto | null>(null);
@@ -696,6 +628,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   pendingPosition: GeolocationPosition | null = null;
   private currentIdempotencyKey: string | null = null;
   private pendingAction: 'CheckIn' | 'CheckOut' | null = null;
+  private retryWithPreservedReading = false;
   private lastContextRefreshAt = 0;
 
   private syncWorkTimer(): void {
@@ -781,7 +714,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       this.viewState.set('loading');
       this.isLoadingAttendance.set(true);
       this.attendanceError.set(false);
-      this.errorMessage.set(null);
     }
 
     const endDate = new Date();
@@ -878,7 +810,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     }
     this.deviceStatusRequestInFlight = true;
     this.isLoadingDeviceStatus.set(true);
-    this.deviceStatusErrorMessage.set(null);
     this.attendanceService
       .getDeviceStatus()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -887,14 +818,13 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           this.deviceStatusRequestInFlight = false;
           this.deviceStatus.set(status ?? null);
           this.isLoadingDeviceStatus.set(false);
-          this.deviceStatusErrorMessage.set(null);
         },
         error: (error) => {
           this.deviceStatusRequestInFlight = false;
           // Keep the last known server status: a temporary failure must not
           // make a trusted device look unregistered.
           this.isLoadingDeviceStatus.set(false);
-          this.deviceStatusErrorMessage.set(parseApiError(error).message);
+          this.notifyAttendanceError(parseApiError(error).message);
         },
       });
   }
@@ -959,7 +889,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
     if (changed) {
       this.resetVerification();
-      this.errorMessage.set(null);
       this.lastResult.set(null);
       if (this.viewState() !== 'ready') {
         this.viewState.set('ready');
@@ -1003,10 +932,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     if (this.viewState() === 'submitting' || this.viewState() === 'loading' || this.viewState() === 'gettingLocation') {
       return;
     }
+    this.clearErrorNotifications();
     if (this.isDeviceAttendanceBlocked()) {
       // The server already said this device is not allowed to register attendance.
-      this.errorMessage.set('وضعیت دستگاه فعلی اجازه ثبت تردد نمی‌دهد. وضعیت دستگاه را بررسی کنید.');
-      this.canRetry.set(false);
+      this.notifyAttendanceError('وضعیت دستگاه فعلی اجازه ثبت تردد نمی‌دهد. وضعیت دستگاه را بررسی کنید.');
       this.viewState.set('error');
       return;
     }
@@ -1015,23 +944,35 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       if (this.workLocations().length === 1) {
         this.onWorkLocationSelect(this.workLocations()[0].workLocationId);
       } else {
-        this.errorMessage.set('یک محل کار انتخاب کنید و دوباره تلاش کنید.');
-        this.canRetry.set(false);
+        this.notifyAttendanceError(
+          getAttendanceErrorMessage('WORK_LOCATION_REQUIRED') ??
+            'یک محل کار انتخاب کنید و دوباره تلاش کنید.',
+        );
         this.viewState.set('error');
         return;
       }
     }
 
     if (!this.selectedWorkLocation()) {
-      this.errorMessage.set('یک محل کار انتخاب کنید و دوباره تلاش کنید.');
-      this.canRetry.set(false);
+      this.notifyAttendanceError(
+        getAttendanceErrorMessage('WORK_LOCATION_REQUIRED') ??
+          'یک محل کار انتخاب کنید و دوباره تلاش کنید.',
+      );
       this.viewState.set('error');
       return;
     }
 
-    this.errorMessage.set(null);
     this.lastResult.set(null);
 
+    if (this.retryWithPreservedReading && this.pendingPosition) {
+      const preservedPosition = this.pendingPosition;
+      this.retryWithPreservedReading = false;
+      this.viewState.set('confirming');
+      this.submitAttendance(preservedPosition);
+      return;
+    }
+
+    this.retryWithPreservedReading = false;
     this.scannedQrToken = null;
     this.qrScanned.set(false);
     this.qrPhase.set('idle');
@@ -1063,8 +1004,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   onScannerError(msg: string): void {
     this.qrPhase.set('error');
-    this.errorMessage.set(msg);
-    this.canRetry.set(true);
+    this.notifyAttendanceError(msg);
     this.viewState.set('error');
   }
 
@@ -1072,7 +1012,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.qrScanned.set(false);
     this.qrPhase.set('idle');
     this.scannedQrToken = null;
-    this.errorMessage.set(null);
     this.viewState.set('ready');
   }
 
@@ -1099,7 +1038,6 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   onCancelConfirmation(): void {
     this.resetVerification();
-    this.errorMessage.set(null);
     this.lastResult.set(null);
     this.viewState.set('ready');
   }
@@ -1117,6 +1055,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     this.scannedQrToken = null;
     this.pendingPosition = null;
     this.pendingAction = null;
+    this.retryWithPreservedReading = false;
     this.currentIdempotencyKey = null;
     this.gpsVerified.set(false);
     this.gpsAccuracyInMeters.set(null);
@@ -1146,8 +1085,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       this.gpsPhase.set('unavailable');
-      this.errorMessage.set('قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.');
-      this.canRetry.set(true);
+      this.notifyAttendanceError(
+        getAttendanceErrorMessage('LOCATION_UNAVAILABLE') ??
+          'قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.',
+      );
       this.viewState.set('error');
       return;
     }
@@ -1159,8 +1100,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           this.pendingPosition = null;
           this.gpsVerified.set(false);
           this.gpsPhase.set('invalid');
-          this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
-          this.canRetry.set(true);
+          this.notifyAttendanceError('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
           this.viewState.set('error');
           return;
         }
@@ -1173,8 +1113,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           this.pendingPosition = null;
           this.gpsVerified.set(false);
           this.gpsPhase.set('lowAccuracy');
-          this.errorMessage.set(getAttendanceErrorMessage('LOCATION_ACCURACY_INSUFFICIENT') ?? 'موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
-          this.canRetry.set(true);
+          this.notifyAttendanceError(
+            getAttendanceErrorMessage('LOCATION_ACCURACY_INSUFFICIENT') ??
+              'موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.',
+          );
           this.viewState.set('error');
           return;
         }
@@ -1184,8 +1126,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           this.pendingPosition = null;
           this.gpsVerified.set(false);
           this.gpsPhase.set('invalid');
-          this.errorMessage.set(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
-          this.canRetry.set(true);
+          this.notifyAttendanceError(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
           this.viewState.set('error');
           return;
         }
@@ -1214,8 +1155,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         this.pendingPosition = null;
         this.gpsVerified.set(false);
         this.gpsPhase.set('invalid');
-        this.errorMessage.set('موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
-        this.canRetry.set(true);
+        this.notifyAttendanceError('موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
         this.viewState.set('error');
       }
     };
@@ -1234,13 +1174,11 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           this.gpsPhase.set('denied');
         }
 
-        this.errorMessage.set(msg);
-        this.canRetry.set(true);
+        this.notifyAttendanceError(msg);
         this.viewState.set('error');
       } catch {
         this.gpsPhase.set('unavailable');
-        this.errorMessage.set('موقعیت مکانی در دسترس نیست. لطفاً دوباره تلاش کنید.');
-        this.canRetry.set(true);
+        this.notifyAttendanceError('موقعیت مکانی در دسترس نیست. لطفاً دوباره تلاش کنید.');
         this.viewState.set('error');
       }
     };
@@ -1268,15 +1206,19 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     const workLocationId = this.workLocationIdForAction(action);
 
     if (!workLocationId) {
-      this.errorMessage.set('یک محل کار انتخاب کنید و دوباره تلاش کنید.');
-      this.canRetry.set(false);
+      this.notifyAttendanceError(
+        getAttendanceErrorMessage('WORK_LOCATION_REQUIRED') ??
+          'یک محل کار انتخاب کنید و دوباره تلاش کنید.',
+      );
       this.viewState.set('error');
       return;
     }
 
     if (this.requiresQrCode() && !this.scannedQrToken) {
-      this.errorMessage.set('برای این محل کار، اسکن کد QR الزامی است.');
-      this.canRetry.set(false);
+      this.notifyAttendanceError(
+        getAttendanceErrorMessage('QR_CODE_REQUIRED') ??
+          'برای این محل کار، اسکن کد QR الزامی است.',
+      );
       this.viewState.set('error');
       return;
     }
@@ -1285,8 +1227,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     if (!Number.isFinite(accuracy) || accuracy < 0) {
       this.pendingPosition = null;
       this.gpsPhase.set('invalid');
-      this.errorMessage.set('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
-      this.canRetry.set(true);
+      this.notifyAttendanceError('دقت موقعیت مکانی معتبر نیست. لطفاً دوباره تلاش کنید.');
       this.viewState.set('error');
       return;
     }
@@ -1298,8 +1239,10 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       this.pendingPosition = null;
       this.gpsVerified.set(false);
       this.gpsPhase.set('lowAccuracy');
-      this.errorMessage.set(getAttendanceErrorMessage('LOCATION_ACCURACY_INSUFFICIENT') ?? 'موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
-      this.canRetry.set(true);
+      this.notifyAttendanceError(
+        getAttendanceErrorMessage('LOCATION_ACCURACY_INSUFFICIENT') ??
+          'موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.',
+      );
       this.viewState.set('error');
       return;
     }
@@ -1308,8 +1251,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     if (!validation.valid) {
       this.pendingPosition = null;
       this.gpsPhase.set('invalid');
-      this.errorMessage.set(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
-      this.canRetry.set(true);
+      this.notifyAttendanceError(validation.reason ?? 'موقعیت مکانی معتبر نیست.');
       this.viewState.set('error');
       return;
     }
@@ -1368,84 +1310,96 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     position: GeolocationPosition,
     challengeRetried: boolean,
   ): void {
+    // The dashboard shows one Alert for every attendance failure, so the global
+    // interceptor toast is suppressed for this request.
+    const silentContext = new HttpContext().set(SILENT_API_ERROR, true);
     this.attendanceService
-      .scanAttendance(request)
+      .scanAttendance(request, silentContext)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
-          if (!response?.success) {
-            const code = response?.code ?? null;
-            if (this.maybeRetryChallenge(code, request, position, challengeRetried)) {
+          try {
+            if (!response?.success) {
+              const code = response?.code ?? null;
+              if (this.maybeRetryChallenge(code, request, position, challengeRetried)) {
+                return;
+              }
+              this.handleFailure(code, response?.message ?? null);
+              this.loadAttendance();
               return;
             }
-            this.handleFailure(code, response?.message ?? null);
-            this.loadAttendance();
-            return;
-          }
 
-          this.lastResult.set(response);
+            this.clearErrorNotifications();
+            this.lastResult.set(response);
 
-          this.scannedQrToken = null;
-          this.pendingPosition = null;
-          this.pendingAction = null;
-          this.currentIdempotencyKey = null;
-          this.gpsVerified.set(false);
-          this.gpsAccuracyInMeters.set(null);
-          this.gpsOutsideRadius.set(false);
-          this.qrScanned.set(false);
-          this.gpsPhase.set('idle');
-          this.qrPhase.set('idle');
-          this.canRetry.set(false);
-          this.viewState.set('success');
-          if (response?.data?.attendanceAction === 'CheckIn') {
-            // Apply the confirmed check-in right away so the timer and the
-            // green state start without waiting for the follow-up refresh.
-            const checkInTime = response.data?.registeredAtUtc ?? new Date().toISOString();
-            this.currentRecord.set({
-              id: response.data?.attendanceId ?? `checkin-${Date.now()}`,
-              organizationId: '',
-              employeeId: '',
-              checkInTime,
-              checkOutTime: null,
-              workLocationId: response.data?.workLocationId ?? request.workLocationId,
-              method: '',
-              status: response.data?.attendanceStatus ?? 'Present',
-              isWithinGeofence: true,
-              createdAtUtc: checkInTime,
-            });
-            this.syncWorkTimer();
-            this.showCheckInConfirmation();
-          } else {
-            // Close the open record immediately so the inactive state returns
-            // as soon as the backend confirms the check-out.
-            const existing = this.currentRecord();
-            if (existing) {
+            this.retryWithPreservedReading = false;
+            this.scannedQrToken = null;
+            this.pendingPosition = null;
+            this.pendingAction = null;
+            this.currentIdempotencyKey = null;
+            this.gpsVerified.set(false);
+            this.gpsAccuracyInMeters.set(null);
+            this.gpsOutsideRadius.set(false);
+            this.qrScanned.set(false);
+            this.gpsPhase.set('idle');
+            this.qrPhase.set('idle');
+            this.viewState.set('success');
+            if (response?.data?.attendanceAction === 'CheckIn') {
+              // Apply the confirmed check-in right away so the timer and the
+              // green state start without waiting for the follow-up refresh.
+              const checkInTime = response.data?.registeredAtUtc ?? new Date().toISOString();
               this.currentRecord.set({
-                ...existing,
-                checkOutTime: response.data?.registeredAtUtc ?? new Date().toISOString(),
-                status: response.data?.attendanceStatus ?? 'Completed',
+                id: response.data?.attendanceId ?? `checkin-${Date.now()}`,
+                organizationId: '',
+                employeeId: '',
+                checkInTime,
+                checkOutTime: null,
+                workLocationId: response.data?.workLocationId ?? request.workLocationId,
+                method: '',
+                status: response.data?.attendanceStatus ?? 'Present',
+                isWithinGeofence: true,
+                createdAtUtc: checkInTime,
               });
+              this.syncWorkTimer();
+              this.showCheckInConfirmation();
+            } else {
+              // Close the open record immediately so the inactive state returns
+              // as soon as the backend confirms the check-out.
+              const existing = this.currentRecord();
+              if (existing) {
+                this.currentRecord.set({
+                  ...existing,
+                  checkOutTime: response.data?.registeredAtUtc ?? new Date().toISOString(),
+                  status: response.data?.attendanceStatus ?? 'Completed',
+                });
+              }
+              this.syncWorkTimer();
+              this.clearCheckInConfirmation();
             }
-            this.syncWorkTimer();
-            this.clearCheckInConfirmation();
-          }
-          this.loadAttendance();
-          // The first successful check-in registers the device and a manager can
-          // change its approval at any time, so reload the authoritative status.
-          this.loadDeviceStatus();
-          // Persist the selected location after a successful operation.
-          const selected = this.selectedWorkLocation();
-          if (selected) {
-            this.persistWorkLocationId(selected.workLocationId);
+            this.loadAttendance();
+            // The first successful check-in registers the device and a manager can
+            // change its approval at any time, so reload the authoritative status.
+            this.loadDeviceStatus();
+            // Persist the selected location after a successful operation.
+            const selected = this.selectedWorkLocation();
+            if (selected) {
+              this.persistWorkLocationId(selected.workLocationId);
+            }
+          } catch (unexpected) {
+            this.handleUnexpectedAttendanceError(unexpected);
           }
         },
         error: (error) => {
-          const code = getAttendanceErrorCode(error);
-          if (this.maybeRetryChallenge(code, request, position, challengeRetried)) {
-            return;
+          try {
+            const code = getAttendanceErrorCode(error);
+            if (this.maybeRetryChallenge(code, request, position, challengeRetried)) {
+              return;
+            }
+            this.handleFailure(code, resolveAttendanceErrorMessage(error));
+            this.loadAttendance();
+          } catch (unexpected) {
+            this.handleUnexpectedAttendanceError(unexpected);
           }
-          this.handleFailure(code, resolveAttendanceErrorMessage(error));
-          this.loadAttendance();
         },
       });
   }
@@ -1469,8 +1423,33 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
     return true;
   }
 
+  private notifyAttendanceError(message: string | null | undefined): void {
+    const text = message?.trim() || ATTENDANCE_ERROR_FALLBACK;
+    this.notifications.showError(text);
+  }
+
+  private clearErrorNotifications(): void {
+    for (const item of this.notifications.notifications()) {
+      if (item.tone === 'error') {
+        this.notifications.dismiss(item.id);
+      }
+    }
+  }
+
+  private handleUnexpectedAttendanceError(error: unknown): void {
+    this.notifyAttendanceError(resolveAttendanceErrorMessage(error));
+    this.viewState.set('error');
+  }
+
   private handleFailure(code: string | null, fallbackMessage: string | null): void {
-    this.errorMessage.set(resolveAttendanceFailureMessage(code, fallbackMessage));
+    this.notifyAttendanceError(resolveAttendanceFailureMessage(code, fallbackMessage));
+    const retryable = isRetryableAttendanceError(code);
+    // A retryable failure keeps the GPS reading and the scanned QR token so the
+    // next attempt can resubmit without scanning the QR code again.
+    this.retryWithPreservedReading =
+      retryable &&
+      !!this.pendingPosition &&
+      (!this.requiresQrCode() || !!this.scannedQrToken);
     if (code === 'DEVICE_REVOKED') {
       this.trustedDeviceFlow?.markRevoked();
     }
@@ -1528,36 +1507,11 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       this.loadWorkLocations();
     }
 
-    this.canRetry.set(isRetryableAttendanceError(code));
     this.viewState.set('error');
   }
 
-  onRetry(): void {
-    this.errorMessage.set(null);
-    const reusableKey = this.currentIdempotencyKey;
-
-    if (
-      this.pendingPosition &&
-      this.requiresQrCode() &&
-      !this.scannedQrToken &&
-      this.gpsVerified()
-    ) {
-      this.qrPhase.set('scanning');
-      this.viewState.set('scanner');
-      return;
-    }
-
-    this.resetVerification();
-    this.currentIdempotencyKey = reusableKey;
-    this.viewState.set('ready');
-    this.loadAttendance();
-    this.onStartScan();
-  }
-
   onViewTodayStatus(): void {
-    this.errorMessage.set(null);
     this.lastResult.set(null);
-    this.canRetry.set(false);
     this.clearCheckInConfirmation();
     this.viewState.set('ready');
     this.loadAttendance();

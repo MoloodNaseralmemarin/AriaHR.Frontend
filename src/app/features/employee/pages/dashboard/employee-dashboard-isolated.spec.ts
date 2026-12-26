@@ -10,6 +10,7 @@ import { AttendanceService } from '../../services/attendance.service';
 import { LeaveRequestService } from '../../services/leave-request.service';
 import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
+import { NotificationService, AppNotification } from '../../../../core/services/notification.service';
 import { CurrentUserDto, AuthUserDto } from '../../../../core/auth/auth.models';
 import {
   AttendanceRecordDto,
@@ -41,6 +42,11 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
   };
   let mockPersianDateService: {
     getTodayFormatted: ReturnType<typeof vi.fn>;
+  };
+  let mockNotificationService: {
+    notifications: ReturnType<typeof signal<readonly AppNotification[]>>;
+    showError: ReturnType<typeof vi.fn>;
+    dismiss: ReturnType<typeof vi.fn>;
   };
   let mockFlow: {
     registering: ReturnType<typeof signal<boolean>>;
@@ -148,6 +154,12 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       getTodayFormatted: vi.fn().mockReturnValue('دوشنبه ۱۴ اردیبهشت ۱۴۰۳'),
     };
 
+    mockNotificationService = {
+      notifications: signal<readonly AppNotification[]>([]),
+      showError: vi.fn(),
+      dismiss: vi.fn(),
+    };
+
     mockFlow = {
       registering: signal(false),
       createAttendanceProof: vi.fn().mockResolvedValue({
@@ -165,6 +177,7 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
         { provide: AttendanceService, useValue: mockAttendanceService },
         { provide: LeaveRequestService, useValue: mockLeaveRequestService },
         { provide: PersianDateService, useValue: mockPersianDateService },
+        { provide: NotificationService, useValue: mockNotificationService },
         { provide: TrustedDeviceFlowService, useValue: mockFlow },
       ],
     });
@@ -441,7 +454,7 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       expect(component.deviceStatusKey()).toBe('approved');
       expect(component.deviceStatusLabel()).toBe('دستگاه تأیید شده');
       expect(component.deviceStatusTone()).toBe('success');
-      expect(component.deviceStatusError()).toBe(false);
+      expect(mockNotificationService.showError).not.toHaveBeenCalled();
       expect(component.isAttendanceActionAllowed()).toBe(true);
     });
 
@@ -462,7 +475,7 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       expect(component.deviceStatusKey()).toBe('unregistered');
       expect(component.deviceStatusLabel()).toBe('دستگاه ثبت نشده');
       expect(component.deviceStatusTone()).toBe('neutral');
-      expect(component.deviceStatusError()).toBe(false);
+      expect(mockNotificationService.showError).not.toHaveBeenCalled();
       // The first successful check-in registers the device on the server.
       expect(component.isAttendanceActionAllowed()).toBe(true);
     });
@@ -541,8 +554,8 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       );
       component.loadDeviceStatus();
 
-      expect(component.deviceStatusError()).toBe(true);
-      expect(component.deviceStatusErrorMessage()).toBe(
+      expect(mockNotificationService.showError).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.showError).toHaveBeenCalledWith(
         'خطایی در سرور رخ داد. لطفاً چند لحظه بعد دوباره تلاش کنید.',
       );
       expect(component.deviceStatusKey()).toBe('approved');
@@ -557,8 +570,7 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       const component = createComponent();
       component.ngOnInit();
 
-      expect(component.deviceStatusError()).toBe(true);
-      expect(component.deviceStatusErrorMessage()).toBe(
+      expect(mockNotificationService.showError).toHaveBeenCalledWith(
         'نشست شما منقضی شده است. لطفاً دوباره وارد حساب خود شوید.',
       );
       expect(component.deviceStatus()).toBeNull();
@@ -571,8 +583,7 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       const component = createComponent();
       component.ngOnInit();
 
-      expect(component.deviceStatusError()).toBe(true);
-      expect(component.deviceStatusErrorMessage()).toBe(
+      expect(mockNotificationService.showError).toHaveBeenCalledWith(
         'شما دسترسی لازم برای انجام این عملیات را ندارید.',
       );
       expect(component.deviceStatusKey()).toBe('unknown');
@@ -586,8 +597,7 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       const component = createComponent();
       component.ngOnInit();
 
-      expect(component.deviceStatusError()).toBe(true);
-      expect(component.deviceStatusErrorMessage()).toBe(
+      expect(mockNotificationService.showError).toHaveBeenCalledWith(
         'ارتباط با سرور برقرار نشد. اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.',
       );
       expect(component.deviceStatusKey()).toBe('unknown');
@@ -600,13 +610,12 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
         .mockReturnValueOnce(of(approvedStatus));
       const component = createComponent();
       component.ngOnInit();
-      expect(component.deviceStatusError()).toBe(true);
+      expect(mockNotificationService.showError).toHaveBeenCalledTimes(1);
 
       component.loadDeviceStatus();
 
       expect(mockAttendanceService.getDeviceStatus).toHaveBeenCalledTimes(2);
-      expect(component.deviceStatusError()).toBe(false);
-      expect(component.deviceStatusErrorMessage()).toBeNull();
+      expect(mockNotificationService.showError).toHaveBeenCalledTimes(1);
       expect(component.deviceStatusKey()).toBe('approved');
     });
 
@@ -648,7 +657,8 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       expect(component.viewState()).toBe('error');
       expect(component.lastResult()).toBeNull();
       expect(component.checkInSuccessVisible()).toBe(false);
-      expect(component.errorMessage()).toContain('دستگاه');
+      expect(mockNotificationService.showError).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.showError.mock.calls[0][0]).toContain('دستگاه');
       expect(mockFlow.markRevoked).toHaveBeenCalledTimes(1);
       component.ngOnDestroy();
     });
@@ -691,6 +701,7 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
 
       expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(1);
       expect(component.viewState()).toBe('success');
+      expect(mockNotificationService.showError).not.toHaveBeenCalled();
       component.ngOnDestroy();
     });
 
@@ -714,6 +725,159 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       expect(component.viewState()).toBe('success');
       expect(component.lastResult()?.success).toBe(true);
       expect(mockAttendanceService.getDeviceStatus).toHaveBeenCalledTimes(2);
+      expect(mockNotificationService.showError).not.toHaveBeenCalled();
+      component.ngOnDestroy();
+    });
+
+    it('shows exactly one Alert with the backend message when check-in fails', async () => {
+      mockAttendanceService.getWorkLocations.mockReturnValue(of([workLocation]));
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      mockAttendanceService.scanAttendance.mockReturnValue(
+        throwError(() => ({
+          status: 400,
+          error: {
+            success: false,
+            code: 'OUTSIDE_ALLOWED_RADIUS',
+            message: 'شما بیرون از شعاع مجاز محل کار هستید.',
+          },
+        })),
+      );
+      mockValidReading();
+
+      const component = createComponent();
+      component.ngOnInit();
+      component.onStartScan();
+      await flush();
+
+      expect(component.viewState()).toBe('error');
+      expect(component.lastResult()).toBeNull();
+      expect(mockNotificationService.showError).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.showError).toHaveBeenCalledWith(
+        'شما بیرون از شعاع محل کار انتخاب‌شده هستید.',
+      );
+      component.ngOnDestroy();
+    });
+
+    it('shows exactly one Alert with the server message when check-out fails', async () => {
+      mockAttendanceService.getCurrentAttendance.mockReturnValue(of(openRecord));
+      mockAttendanceService.getWorkLocations.mockReturnValue(of([workLocation]));
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      mockAttendanceService.scanAttendance.mockReturnValue(
+        throwError(() => ({
+          status: 422,
+          error: {
+            success: false,
+            code: 'UNKNOWN_CHECKOUT_ERROR',
+            message: 'ثبت خروج در این زمان مجاز نیست.',
+          },
+        })),
+      );
+      mockValidReading();
+
+      const component = createComponent();
+      component.ngOnInit();
+      component.onStartScan();
+      await flush();
+
+      expect(component.viewState()).toBe('error');
+      expect(mockNotificationService.showError).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.showError).toHaveBeenCalledWith(
+        'ثبت خروج در این زمان مجاز نیست.',
+      );
+      component.ngOnDestroy();
+    });
+
+    it('does not show an error Alert after a successful check-out', async () => {
+      const successResponse: AttendanceScanResponseDto = {
+        success: true,
+        code: 'ATTENDANCE_REGISTERED',
+        message: 'خروج شما با موفقیت ثبت شد',
+        data: { attendanceAction: 'CheckOut', workLocationId: 'wl-gps', isReplay: false },
+      };
+      mockAttendanceService.getCurrentAttendance.mockReturnValue(of(openRecord));
+      mockAttendanceService.getWorkLocations.mockReturnValue(of([workLocation]));
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      mockAttendanceService.scanAttendance.mockReturnValue(of(successResponse));
+      mockValidReading();
+
+      const component = createComponent();
+      component.ngOnInit();
+      component.onStartScan();
+      await flush();
+
+      expect(component.viewState()).toBe('success');
+      expect(mockNotificationService.showError).not.toHaveBeenCalled();
+      component.ngOnDestroy();
+    });
+
+    it('notifies a GPS permission error through the Alert service only', async () => {
+      mockAttendanceService.getWorkLocations.mockReturnValue(of([workLocation]));
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      Object.defineProperty(global.navigator, 'geolocation', {
+        value: {
+          getCurrentPosition: vi.fn((_success: PositionCallback, error?: PositionErrorCallback) => {
+            error?.({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError);
+          }),
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      const component = createComponent();
+      component.ngOnInit();
+      component.onStartScan();
+      await flush();
+
+      expect(component.viewState()).toBe('error');
+      expect(mockNotificationService.showError).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.showError.mock.calls[0][0]).toContain('موقعیت مکانی');
+      component.ngOnDestroy();
+    });
+
+    it('keeps the GPS reading and QR token after a retryable failure', async () => {
+      const qrLocation: AttendanceWorkLocationDto = {
+        ...workLocation,
+        workLocationId: 'wl-qr',
+        attendanceVerificationMode: 'QR_CODE_AND_GPS',
+        qrCodeRequired: true,
+        qrCodeEnabled: true,
+      };
+      const successResponse: AttendanceScanResponseDto = {
+        success: true,
+        code: 'ATTENDANCE_REGISTERED',
+        message: 'حضور شما با موفقیت ثبت شد',
+        data: { attendanceAction: 'CheckIn', workLocationId: 'wl-qr', isReplay: false },
+      };
+      mockAttendanceService.getCurrentAttendance.mockReturnValue(of(null));
+      mockAttendanceService.getWorkLocations.mockReturnValue(of([qrLocation]));
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      mockAttendanceService.scanAttendance
+        .mockReturnValueOnce(
+          throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error', error: null })),
+        )
+        .mockReturnValueOnce(of(successResponse));
+      mockValidReading();
+      const geoSpy = navigator.geolocation.getCurrentPosition as unknown as ReturnType<typeof vi.fn>;
+
+      const component = createComponent();
+      component.ngOnInit();
+      component.onStartScan();
+      await flush();
+      expect(component.viewState()).toBe('scanner');
+
+      component.onQrScanned('qr-token-1');
+      await flush();
+      expect(component.viewState()).toBe('error');
+      expect(mockNotificationService.showError).toHaveBeenCalledTimes(1);
+
+      component.onStartScan();
+      await flush();
+
+      expect(component.viewState()).toBe('success');
+      expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(2);
+      expect(mockAttendanceService.scanAttendance.mock.calls[1][0].qrCodeToken).toBe('qr-token-1');
+      expect(geoSpy).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.showError).toHaveBeenCalledTimes(1);
       component.ngOnDestroy();
     });
   });
