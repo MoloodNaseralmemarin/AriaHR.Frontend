@@ -29,8 +29,8 @@ const CODE_MESSAGES: Readonly<Record<string, string>> = {
   // Device location
   LOCATION_UNAVAILABLE: 'موقعیت مکانی دستگاه را روشن کنید و دسترسی آن را برای برنامه بدهید.',
   LOCATION_COORDINATES_INVALID: 'موقعیت GPS را دوباره بخوانید.',
-  LOCATION_ACCURACY_INSUFFICIENT: 'برای سیگنال GPS بهتر صبر کنید و دوباره تلاش کنید.',
-  LOCATION_DATA_EXPIRED: 'موقعیت GPS را دوباره بخوانید.',
+  LOCATION_ACCURACY_INSUFFICIENT: 'دقت موقعیت مکانی برای تأیید حضور در محدوده کافی نیست. لطفاً در فضای باز قرار بگیرید، چند لحظه صبر کنید و دوباره تلاش کنید.',
+  LOCATION_DATA_EXPIRED: 'موقعیت GPS قدیمی است. لطفاً موقعیت مکانی را دوباره دریافت کنید.',
   LOCATION_TIMESTAMP_INVALID: 'زمان دستگاه را بفرستید، نه زمان آینده.',
   OUTSIDE_ALLOWED_RADIUS: 'شما بیرون از شعاع محل کار انتخاب‌شده هستید.',
 

@@ -39,7 +39,12 @@ import {
   resolveAttendanceFailureMessage,
 } from '../../utils/attendance-error.util';
 import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
-import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
+import {
+  acquireBestCurrentPosition,
+  resolveMaxGpsAccuracy,
+  toUtcIsoTimestamp,
+  validateGeolocationReading,
+} from '../../utils/geo.util';
 
 export type AttendanceViewState =
   | 'loading'
@@ -65,7 +70,8 @@ export type GpsPhase =
   | 'unavailable'
   | 'timeout'
   | 'invalid'
-  | 'lowAccuracy';
+  | 'lowAccuracy'
+  | 'stale';
 
 /** QR sub-state; only meaningful when the selected work location requires a QR code. */
 export type QrPhase = 'idle' | 'scanning' | 'scanned' | 'error';
@@ -184,6 +190,15 @@ export class EmployeeAttendanceComponent implements OnInit {
   /** Local GPS validation state (the backend re-validates everything). */
   readonly gpsVerified = signal(false);
   readonly gpsAccuracyInMeters = signal<number | null>(null);
+
+  /** Rounded GPS accuracy for diagnostic display. */
+  readonly gpsAccuracyLabel = computed(() => {
+    const accuracy = this.gpsAccuracyInMeters();
+    return typeof accuracy === 'number' && Number.isFinite(accuracy)
+      ? String(Math.round(accuracy * 10) / 10)
+      : null;
+  });
+
   /** Set only when the backend rejected the reading for being outside the geofence. */
   readonly gpsOutsideRadius = signal(false);
   /** Whether the QR token was decoded in this attempt. */
@@ -212,6 +227,8 @@ export class EmployeeAttendanceComponent implements OnInit {
         return { label: 'موقعیت دریافتی معتبر نیست', tone: 'error' };
       case 'lowAccuracy':
         return { label: 'دقت موقعیت مکانی کافی نیست', tone: 'error' };
+      case 'stale':
+        return { label: 'موقعیت مکانی قدیمی است', tone: 'error' };
       default:
         return { label: 'در انتظار دریافت موقعیت مکانی', tone: 'pending' };
     }
@@ -242,7 +259,9 @@ export class EmployeeAttendanceComponent implements OnInit {
       case 'invalid':
         return 'موقعیت دریافتی معتبر نبود. لطفاً دوباره تلاش کنید.';
       case 'lowAccuracy':
-        return 'دقت موقعیت مکانی پایین است. در فضای باز قرار بگیرید و دوباره تلاش کنید.';
+        return 'دقت موقعیت مکانی پایین است. در فضای باز قرار بگیرید، چند لحظه صبر کنید و دوباره تلاش کنید.';
+      case 'stale':
+        return 'موقعیت GPS قدیمی است. لطفاً موقعیت مکانی را دوباره دریافت کنید.';
       case 'outside':
         return this.allowedRadiusLabel()
           ? `فاصله مجاز تا محل کار ${this.allowedRadiusLabel()} متر است. لطفاً در محدوده محل کار قرار بگیرید.`
@@ -397,6 +416,7 @@ export class EmployeeAttendanceComponent implements OnInit {
   );
 
   private scannedQrToken: string | null = null;
+  private cancelLocationAcquire: (() => void) | null = null;
   pendingPosition: GeolocationPosition | null = null;
   private currentIdempotencyKey: string | null = null;
   private pendingAction: 'CheckIn' | 'CheckOut' | null = null;
@@ -719,6 +739,8 @@ export class EmployeeAttendanceComponent implements OnInit {
 
   /** Clears every per-attempt artifact (GPS reading, QR token, replay key). */
   private resetVerification(): void {
+    this.cancelLocationAcquire?.();
+    this.cancelLocationAcquire = null;
     this.scannedQrToken = null;
     this.pendingPosition = null;
     this.pendingAction = null;
@@ -745,6 +767,8 @@ export class EmployeeAttendanceComponent implements OnInit {
       return;
     }
 
+    this.cancelLocationAcquire?.();
+    this.cancelLocationAcquire = null;
     this.viewState.set('gettingLocation');
     this.gpsVerified.set(false);
     this.gpsAccuracyInMeters.set(null);
@@ -775,16 +799,15 @@ export class EmployeeAttendanceComponent implements OnInit {
           return;
         }
 
-        const allowedRadius = this.selectedWorkLocation()?.allowedRadiusInMeters;
-        const maxAccuracy =
-          typeof allowedRadius === 'number' && Number.isFinite(allowedRadius) && allowedRadius > 0
-            ? Math.min(allowedRadius, 1000)
-            : 1000;
+        // The accuracy limit is server configuration; the allowed radius is never used as it.
+        const maxAccuracy = resolveMaxGpsAccuracy(
+          this.selectedWorkLocation()?.maxGpsAccuracyInMeters,
+        );
         if (accuracy > maxAccuracy) {
           this.pendingPosition = null;
           this.gpsVerified.set(false);
           this.gpsPhase.set('lowAccuracy');
-          this.errorMessage.set('موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
+          this.errorMessage.set(getAttendanceErrorMessage('LOCATION_ACCURACY_INSUFFICIENT') ?? 'موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
           this.canRetry.set(true);
           this.viewState.set('error');
           return;
@@ -853,21 +876,7 @@ export class EmployeeAttendanceComponent implements OnInit {
       }
     };
 
-    try {
-      navigator.geolocation.getCurrentPosition(handleSuccess, handleError, {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0,
-      });
-    } catch {
-      this.gpsPhase.set('unavailable');
-      this.errorMessage.set(
-        getAttendanceErrorMessage('LOCATION_UNAVAILABLE') ??
-          'قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.',
-      );
-      this.canRetry.set(true);
-      this.viewState.set('error');
-    }
+    this.cancelLocationAcquire = acquireBestCurrentPosition(handleSuccess, handleError);
   }
 
   /** Work location of the request: the open check-in's location for a check-out. */
@@ -925,16 +934,14 @@ export class EmployeeAttendanceComponent implements OnInit {
       return;
     }
 
-    const allowedRadius = this.selectedWorkLocation()?.allowedRadiusInMeters;
-    const maxAccuracy =
-      typeof allowedRadius === 'number' && Number.isFinite(allowedRadius) && allowedRadius > 0
-        ? Math.min(allowedRadius, 1000)
-        : 1000;
+    const maxAccuracy = resolveMaxGpsAccuracy(
+      this.selectedWorkLocation()?.maxGpsAccuracyInMeters,
+    );
     if (accuracy > maxAccuracy) {
       this.pendingPosition = null;
       this.gpsVerified.set(false);
       this.gpsPhase.set('lowAccuracy');
-      this.errorMessage.set('موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
+      this.errorMessage.set(getAttendanceErrorMessage('LOCATION_ACCURACY_INSUFFICIENT') ?? 'موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
       this.canRetry.set(true);
       this.viewState.set('error');
       return;
@@ -1092,9 +1099,12 @@ export class EmployeeAttendanceComponent implements OnInit {
         this.gpsPhase.set('lowAccuracy');
         break;
       case 'LOCATION_UNAVAILABLE':
-      case 'LOCATION_DATA_EXPIRED':
         this.gpsVerified.set(false);
         this.gpsPhase.set('unavailable');
+        break;
+      case 'LOCATION_DATA_EXPIRED':
+        this.gpsVerified.set(false);
+        this.gpsPhase.set('stale');
         break;
       case 'LOCATION_COORDINATES_INVALID':
       case 'LOCATION_TIMESTAMP_INVALID':

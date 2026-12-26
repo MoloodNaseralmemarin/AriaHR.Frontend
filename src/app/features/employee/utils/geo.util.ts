@@ -18,6 +18,21 @@ export interface GeoValidationResult {
 
 const EARTH_RADIUS_METERS = 6_371_000;
 
+/**
+ * Fallback absolute GPS accuracy limit (metres) when the server does not provide one.
+ * It matches the server default and is never derived from a work location's allowed radius.
+ */
+export const DEFAULT_MAX_GPS_ACCURACY_METERS = 100;
+
+/** Time window used to sample multiple readings and pick the most accurate one. */
+export const GPS_ACQUISITION_MAX_WAIT_MS = 8_000;
+
+/** Accuracy (metres) at which sampling stops early because the fix is already good. */
+export const GPS_DESIRED_ACCURACY_METERS = 10;
+
+/** Single-reading fallback timeout when watchPosition is not available. */
+export const GPS_SINGLE_READING_TIMEOUT_MS = 15_000;
+
 /** Converts degrees to radians. */
 function toRadians(value: number): number {
   return (value * Math.PI) / 180;
@@ -83,6 +98,148 @@ export function validateGeolocationReading(reading: {
   }
 
   return { valid: true };
+}
+
+/** Resolves the absolute GPS accuracy limit sent by the server, never the work location radius. */
+export function resolveMaxGpsAccuracy(configuredMaxAccuracy: unknown): number {
+  return typeof configuredMaxAccuracy === 'number' &&
+    Number.isFinite(configuredMaxAccuracy) &&
+    configuredMaxAccuracy > 0
+    ? configuredMaxAccuracy
+    : DEFAULT_MAX_GPS_ACCURACY_METERS;
+}
+
+export interface AcquireBestPositionOptions {
+  /** Stop early once a reading has at least this accuracy (metres). */
+  desiredAccuracyMeters?: number;
+  /** Total time budget for sampling readings (milliseconds). */
+  maxWaitMs?: number;
+  /** Optional geolocation implementation (used by tests). */
+  geolocation?: Geolocation | null;
+}
+
+/**
+ * Acquires the most accurate GPS reading within a bounded time window.
+ *
+ * When watchPosition is available, multiple readings are sampled and the one
+ * with the smallest reported accuracy wins. Sampling stops early when a reading
+ * reaches the desired accuracy or when the time budget ends. When watchPosition
+ * is not available (or the browser rejects it), a single fresh reading is used.
+ *
+ * Returns a cancel function that stops sampling and clears the timer.
+ */
+export function acquireBestCurrentPosition(
+  onSuccess: (position: GeolocationPosition) => void,
+  onError: (error: GeolocationPositionError) => void,
+  options: AcquireBestPositionOptions = {},
+): () => void {
+  const geolocation =
+    options.geolocation ?? (typeof navigator !== 'undefined' ? navigator.geolocation : null);
+
+  if (!geolocation) {
+    onError({ code: 2, message: 'Geolocation unavailable' } as GeolocationPositionError);
+    return () => undefined;
+  }
+
+  const desiredAccuracy = options.desiredAccuracyMeters ?? GPS_DESIRED_ACCURACY_METERS;
+  const maxWaitMs = options.maxWaitMs ?? GPS_ACQUISITION_MAX_WAIT_MS;
+  const positionOptions: PositionOptions = {
+    enableHighAccuracy: true,
+    timeout: GPS_SINGLE_READING_TIMEOUT_MS,
+    maximumAge: 0,
+  };
+
+  let finished = false;
+  let best: GeolocationPosition | null = null;
+  let watchId: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const cleanup = (): void => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (watchId !== null && typeof geolocation.clearWatch === 'function') {
+      geolocation.clearWatch(watchId);
+    }
+    watchId = null;
+  };
+
+  const finishSuccess = (position: GeolocationPosition): void => {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    onSuccess(position);
+  };
+
+  const finishError = (error: GeolocationPositionError): void => {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    onError(error);
+  };
+
+  const cancel = (): void => {
+    if (!finished) {
+      finished = true;
+      cleanup();
+    }
+  };
+
+  if (typeof geolocation.watchPosition === 'function') {
+    const consider = (position: GeolocationPosition): void => {
+      const accuracy = Number(position?.coords?.accuracy);
+      if (!Number.isFinite(accuracy) || accuracy < 0) {
+        return;
+      }
+      if (!best || accuracy < Number(best.coords.accuracy)) {
+        best = position;
+      }
+      if (accuracy <= desiredAccuracy) {
+        finishSuccess(position);
+      }
+    };
+
+    timer = setTimeout(() => {
+      if (best) {
+        finishSuccess(best);
+      } else {
+        finishError({ code: 3, message: 'timeout' } as GeolocationPositionError);
+      }
+    }, maxWaitMs);
+
+    watchId = geolocation.watchPosition(
+      consider,
+      (error) => {
+        if (error?.code === 1) {
+          finishError(error);
+          return;
+        }
+        if (best) {
+          finishSuccess(best);
+          return;
+        }
+        if (error?.code === 3) {
+          finishError(error);
+        }
+      },
+      { ...positionOptions, timeout: maxWaitMs },
+    );
+
+    return cancel;
+  }
+
+  try {
+    geolocation.getCurrentPosition(
+      (position) => finishSuccess(position),
+      (error) => finishError(error),
+      positionOptions,
+    );
+  } catch {
+    finishError({ code: 2, message: 'Geolocation unavailable' } as GeolocationPositionError);
+  }
+
+  return cancel;
 }
 
 /** Formats a GeolocationPosition timestamp as a UTC ISO-8601 string. */

@@ -77,10 +77,10 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     });
   }
 
-  function mockValidReading(): void {
+  function mockValidReading(accuracy = 12.34): void {
     mockGeolocation((success) => {
       success({
-        coords: { latitude: 35.6892, longitude: 51.389, accuracy: 12.34 },
+        coords: { latitude: 35.6892, longitude: 51.389, accuracy },
         timestamp: 1763281800000,
       } as unknown as GeolocationPosition);
     });
@@ -272,6 +272,75 @@ describe('EmployeeAttendanceComponent (Isolated Unit Tests)', () => {
     expect(mockAttendanceService.getWorkLocations).toHaveBeenCalledTimes(2);
     expect(component.errorMessage()).toBe('این محل کار بسته است. محل کار دیگری انتخاب کنید.');
     expect(component.canRetry()).toBe(false);
+  });
+
+  it('does not reject a small radius because of normal GPS accuracy', () => {
+    mockAttendanceService.getWorkLocations.mockReturnValue(
+      of([workLocation('GPS_ONLY', { allowedRadiusInMeters: 5, maxGpsAccuracyInMeters: 100 })]),
+    );
+    mockAttendanceService.scanAttendance.mockReturnValue(of(successResponse));
+    mockValidReading(8);
+
+    component.ngOnInit();
+    component.onWorkLocationSelect('wl-gps');
+    component.onStartScan();
+
+    expect(component.viewState()).toBe('confirming');
+    expect(component.gpsVerified()).toBe(true);
+    component.onConfirmAttendance();
+
+    const payload = mockAttendanceService.scanAttendance.mock.calls[0][0];
+    expect(payload.workLocationId).toBe('wl-gps');
+    expect(payload.gpsAccuracyInMeters).toBe(8);
+  });
+
+  it('maps insufficient GPS accuracy to lowAccuracy and not to outside the radius', () => {
+    mockAttendanceService.getWorkLocations.mockReturnValue(
+      of([workLocation('GPS_ONLY', { allowedRadiusInMeters: 5, maxGpsAccuracyInMeters: 100 })]),
+    );
+    mockAttendanceService.scanAttendance.mockReturnValue(
+      throwError(() => ({
+        status: 400,
+        error: {
+          success: false,
+          code: 'LOCATION_ACCURACY_INSUFFICIENT',
+          message: 'accuracy insufficient',
+          data: { geofenceOutcome: 'Uncertain' },
+        },
+      })),
+    );
+    mockValidReading(8);
+
+    component.ngOnInit();
+    component.onWorkLocationSelect('wl-gps');
+    component.onStartScan();
+    component.onConfirmAttendance();
+
+    expect(component.gpsPhase()).toBe('lowAccuracy');
+    expect(component.gpsOutsideRadius()).toBe(false);
+    expect(component.errorMessage()).toContain('دقت موقعیت مکانی');
+    expect(component.errorMessage()).not.toContain('بیرون از شعاع');
+    expect(component.canRetry()).toBe(true);
+  });
+
+  it('maps an expired GPS reading to a separate stale state', () => {
+    mockAttendanceService.getWorkLocations.mockReturnValue(of([workLocation('GPS_ONLY')]));
+    mockAttendanceService.scanAttendance.mockReturnValue(
+      throwError(() => ({
+        status: 400,
+        error: { success: false, code: 'LOCATION_DATA_EXPIRED', message: 'expired' },
+      })),
+    );
+    mockValidReading();
+
+    component.ngOnInit();
+    component.onWorkLocationSelect('wl-gps');
+    component.onStartScan();
+    component.onConfirmAttendance();
+
+    expect(component.gpsPhase()).toBe('stale');
+    expect(component.gpsOutsideRadius()).toBe(false);
+    expect(component.errorMessage()).toContain('قدیمی');
   });
 
   it('should mark the GPS reading as outside the radius and allow a retry', () => {

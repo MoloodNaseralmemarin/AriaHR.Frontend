@@ -80,6 +80,8 @@ export interface AttendanceWorkLocationDto {
   latitude: number;
   longitude: number;
   allowedRadiusInMeters: number;
+  /** Absolute GPS accuracy limit from server configuration; never the allowed radius. */
+  maxGpsAccuracyInMeters?: number;
   attendanceVerificationMode: AttendanceVerificationMode | string;
   gpsRequired: boolean;
   qrCodeRequired: boolean;
@@ -127,6 +129,8 @@ export interface AttendanceScanDataDto {
   distanceInMeters?: number | null;
   allowedRadiusInMeters?: number | null;
   gpsAccuracyInMeters?: number | null;
+  /** One of Inside, Uncertain or Outside. */
+  geofenceOutcome?: string | null;
   registeredAtUtc?: string | null;
   attendanceStatus?: string | null;
   isLate?: boolean | null;

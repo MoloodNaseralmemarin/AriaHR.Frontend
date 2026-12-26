@@ -670,6 +670,30 @@ describe('EmployeeDashboardComponent (Isolated Tests)', () => {
       component.ngOnDestroy();
     });
 
+    it('does not use a small allowed radius as the GPS accuracy limit', async () => {
+      const successResponse: AttendanceScanResponseDto = {
+        success: true,
+        code: 'ATTENDANCE_REGISTERED',
+        message: 'حضور شما با موفقیت ثبت شد',
+        data: { attendanceAction: 'CheckIn', workLocationId: 'wl-gps', isReplay: false },
+      };
+      mockAttendanceService.getWorkLocations.mockReturnValue(
+        of([{ ...workLocation, allowedRadiusInMeters: 5, maxGpsAccuracyInMeters: 100 }]),
+      );
+      mockAttendanceService.getDeviceStatus.mockReturnValue(of(approvedStatus));
+      mockAttendanceService.scanAttendance.mockReturnValue(of(successResponse));
+      mockValidReading();
+
+      const component = createComponent();
+      component.ngOnInit();
+      component.onStartScan();
+      await flush();
+
+      expect(mockAttendanceService.scanAttendance).toHaveBeenCalledTimes(1);
+      expect(component.viewState()).toBe('success');
+      component.ngOnDestroy();
+    });
+
     it('refreshes device status after a successful attendance action', async () => {
       const successResponse: AttendanceScanResponseDto = {
         success: true,

@@ -44,7 +44,12 @@ import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
 import { TrustedDeviceFlowService } from '../../services/trusted-device-flow.service';
 import { TrustedDeviceService } from '../../services/trusted-device.service';
 import { MyTrustedDeviceDto } from '../../models/my-trusted-devices.models';
-import { toUtcIsoTimestamp, validateGeolocationReading } from '../../utils/geo.util';
+import {
+  acquireBestCurrentPosition,
+  resolveMaxGpsAccuracy,
+  toUtcIsoTimestamp,
+  validateGeolocationReading,
+} from '../../utils/geo.util';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import { SummaryCardComponent } from '../../../../shared/components/summary-card/summary-card.component';
@@ -72,7 +77,8 @@ export type GpsPhase =
   | 'unavailable'
   | 'timeout'
   | 'invalid'
-  | 'lowAccuracy';
+  | 'lowAccuracy'
+  | 'stale';
 
 export type QrPhase = 'idle' | 'scanning' | 'scanned' | 'error';
 
@@ -393,6 +399,15 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
 
   readonly gpsVerified = signal(false);
   readonly gpsAccuracyInMeters = signal<number | null>(null);
+
+  /** Rounded GPS accuracy for diagnostic display. */
+  readonly gpsAccuracyLabel = computed(() => {
+    const accuracy = this.gpsAccuracyInMeters();
+    return typeof accuracy === 'number' && Number.isFinite(accuracy)
+      ? String(Math.round(accuracy * 10) / 10)
+      : null;
+  });
+
   readonly gpsOutsideRadius = signal(false);
   readonly qrScanned = signal(false);
 
@@ -418,6 +433,8 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         return { label: 'موقعیت دریافتی معتبر نیست', tone: 'error' };
       case 'lowAccuracy':
         return { label: 'دقت موقعیت مکانی کافی نیست', tone: 'error' };
+      case 'stale':
+        return { label: 'موقعیت مکانی قدیمی است', tone: 'error' };
       default:
         return { label: 'در انتظار دریافت موقعیت مکانی', tone: 'pending' };
     }
@@ -447,7 +464,9 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       case 'invalid':
         return 'موقعیت دریافتی معتبر نبود. لطفاً دوباره تلاش کنید.';
       case 'lowAccuracy':
-        return 'دقت موقعیت مکانی پایین است. در فضای باز قرار بگیرید و دوباره تلاش کنید.';
+        return 'دقت موقعیت مکانی پایین است. در فضای باز قرار بگیرید، چند لحظه صبر کنید و دوباره تلاش کنید.';
+      case 'stale':
+        return 'موقعیت GPS قدیمی است. لطفاً موقعیت مکانی را دوباره دریافت کنید.';
       case 'outside':
         return this.allowedRadiusLabel()
           ? `فاصله مجاز تا محل کار ${this.allowedRadiusLabel()} متر است. لطفاً در محدوده محل کار قرار بگیرید.`
@@ -673,6 +692,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   });
 
   private scannedQrToken: string | null = null;
+  private cancelLocationAcquire: (() => void) | null = null;
   pendingPosition: GeolocationPosition | null = null;
   private currentIdempotencyKey: string | null = null;
   private pendingAction: 'CheckIn' | 'CheckOut' | null = null;
@@ -738,6 +758,8 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cancelLocationAcquire?.();
+    this.cancelLocationAcquire = null;
     this.clearCheckInConfirmation();
     this.stopCountdown();
     this.stopWorkTimer();
@@ -1090,6 +1112,8 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
   }
 
   private resetVerification(): void {
+    this.cancelLocationAcquire?.();
+    this.cancelLocationAcquire = null;
     this.scannedQrToken = null;
     this.pendingPosition = null;
     this.pendingAction = null;
@@ -1112,6 +1136,8 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.cancelLocationAcquire?.();
+    this.cancelLocationAcquire = null;
     this.viewState.set('gettingLocation');
     this.gpsVerified.set(false);
     this.gpsAccuracyInMeters.set(null);
@@ -1139,16 +1165,15 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
           return;
         }
 
-        const allowedRadius = this.selectedWorkLocation()?.allowedRadiusInMeters;
-        const maxAccuracy =
-          typeof allowedRadius === 'number' && Number.isFinite(allowedRadius) && allowedRadius > 0
-            ? Math.min(allowedRadius, 1000)
-            : 1000;
+        // The accuracy limit is server configuration; the allowed radius is never used as it.
+        const maxAccuracy = resolveMaxGpsAccuracy(
+          this.selectedWorkLocation()?.maxGpsAccuracyInMeters,
+        );
         if (accuracy > maxAccuracy) {
           this.pendingPosition = null;
           this.gpsVerified.set(false);
           this.gpsPhase.set('lowAccuracy');
-          this.errorMessage.set('موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
+          this.errorMessage.set(getAttendanceErrorMessage('LOCATION_ACCURACY_INSUFFICIENT') ?? 'موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
           this.canRetry.set(true);
           this.viewState.set('error');
           return;
@@ -1220,18 +1245,7 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       }
     };
 
-    try {
-      navigator.geolocation.getCurrentPosition(handleSuccess, handleError, {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0,
-      });
-    } catch {
-      this.gpsPhase.set('unavailable');
-      this.errorMessage.set('قابلیت موقعیت مکانی در مرورگر شما پشتیبانی نمی‌شود.');
-      this.canRetry.set(true);
-      this.viewState.set('error');
-    }
+    this.cancelLocationAcquire = acquireBestCurrentPosition(handleSuccess, handleError);
   }
 
   private workLocationIdForAction(action: 'CheckIn' | 'CheckOut'): string | null {
@@ -1277,16 +1291,14 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const allowedRadius = this.selectedWorkLocation()?.allowedRadiusInMeters;
-    const maxAccuracy =
-      typeof allowedRadius === 'number' && Number.isFinite(allowedRadius) && allowedRadius > 0
-        ? Math.min(allowedRadius, 1000)
-        : 1000;
+    const maxAccuracy = resolveMaxGpsAccuracy(
+      this.selectedWorkLocation()?.maxGpsAccuracyInMeters,
+    );
     if (accuracy > maxAccuracy) {
       this.pendingPosition = null;
       this.gpsVerified.set(false);
       this.gpsPhase.set('lowAccuracy');
-      this.errorMessage.set('موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
+      this.errorMessage.set(getAttendanceErrorMessage('LOCATION_ACCURACY_INSUFFICIENT') ?? 'موقعیت مکانی دقیق دریافت نشد. لطفاً دوباره تلاش کنید.');
       this.canRetry.set(true);
       this.viewState.set('error');
       return;
@@ -1477,9 +1489,12 @@ export class EmployeeDashboardComponent implements OnInit, OnDestroy {
         this.gpsPhase.set('lowAccuracy');
         break;
       case 'LOCATION_UNAVAILABLE':
-      case 'LOCATION_DATA_EXPIRED':
         this.gpsVerified.set(false);
         this.gpsPhase.set('unavailable');
+        break;
+      case 'LOCATION_DATA_EXPIRED':
+        this.gpsVerified.set(false);
+        this.gpsPhase.set('stale');
         break;
       case 'LOCATION_COORDINATES_INVALID':
       case 'LOCATION_TIMESTAMP_INVALID':

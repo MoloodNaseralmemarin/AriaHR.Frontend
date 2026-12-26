@@ -358,10 +358,13 @@
                 <p class="mt-1 truncate text-[11px] text-slate-500">{{ selectedAddressLabel() }}</p>
               }
 
-              @if (selectedWorkLocation() && (allowedRadiusLabel() || gpsVerified())) {
+              @if (selectedWorkLocation() && (allowedRadiusLabel() || gpsVerified() || gpsAccuracyLabel())) {
                 <p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
                   @if (allowedRadiusLabel()) {
                     <span>شعاع مجاز {{ allowedRadiusLabel() | persianDigits }} متر</span>
+                  }
+                  @if (gpsAccuracyLabel()) {
+                    <span>دقت GPS حدود {{ gpsAccuracyLabel() | persianDigits }} متر</span>
                   }
                   @if (gpsVerified()) {
                     <span class="font-semibold text-emerald-600">موقعیت مکانی تأیید شد</span>
