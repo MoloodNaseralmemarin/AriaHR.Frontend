@@ -16,9 +16,14 @@ import { UpdateOrganizationDto } from '../../../organizations/models/update-orga
 import {
   ORGANIZATION_TYPE_OPTIONS,
   OrganizationType,
+  normalizeOrganizationTypeValue,
 } from '../../../organizations/models/organization-type.enum';
 import { parseApiError, resolveApiErrorMessage } from '../../../../core/http/api-error.util';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
+import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
+import { CustomSelectComponent } from '../../../../shared/components/custom-select/custom-select.component';
 import {
   IRAN_LANDLINE_PATTERN,
   MAX_PHONE_DIGITS,
@@ -39,7 +44,15 @@ function firstMessage(messages: ReadonlyArray<string | undefined>): string | nul
 @Component({
   selector: 'app-system-admin-edit-center',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PersianDigitsPipe],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    PersianDigitsPipe,
+    PageHeaderComponent,
+    SkeletonLoaderComponent,
+    EmptyStateComponent,
+    CustomSelectComponent,
+  ],
   templateUrl: './system-admin-edit-center.component.html',
   styleUrl: './system-admin-edit-center.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -114,12 +127,15 @@ export class SystemAdminEditCenterComponent implements OnInit {
           );
           this.managerMobile.set(organization.managerMobile ?? null);
 
+          // The API may return the type as a numeric enum, a numeric string or
+          // an enum name (for example "Clinic"). Normalize it to the option
+          // value so the current center type is always shown when editing.
           const type = organization.organizationType ?? organization.type;
 
           this.form.patchValue({
             centerName: organization.name ?? '',
             centerCode: organization.code ?? '',
-            centerType: type === null || type === undefined ? '' : String(type),
+            centerType: normalizeOrganizationTypeValue(type),
             address: organization.address ?? '',
             phone: organization.phone ?? '',
           });

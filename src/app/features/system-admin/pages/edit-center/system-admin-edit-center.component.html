@@ -1,123 +1,162 @@
-<section class="space-y-5">
-  <a [routerLink]="['/system-admin/centers', centerId() ?? '']" class="back">→ بازگشت به جزئیات مرکز</a>
-
-  <div>
-    <p class="eyebrow">ویرایش مرکز</p>
-    <h1>ویرایش اطلاعات مرکز</h1>
-    <p class="subtitle">فقط نام، کد، نوع، آدرس و شماره تماس مرکز قابل ویرایش است.</p>
-  </div>
+<div dir="rtl" class="mx-auto max-w-2xl space-y-6">
+  <app-page-header title="ویرایش مرکز" subtitle="فقط نام، کد، نوع، آدرس و شماره تماس مرکز قابل ویرایش است.">
+    <a
+      actions
+      [routerLink]="['/system-admin/centers', centerId() ?? '']"
+      class="app-btn app-btn-secondary"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l7-7-7-7"/></svg>
+      بازگشت به جزئیات مرکز
+    </a>
+  </app-page-header>
 
   @if (loading()) {
-    <div class="state" role="status">در حال بارگذاری اطلاعات مرکز…</div>
+    <app-skeleton-loader variant="card" [count]="1"></app-skeleton-loader>
   } @else if (loadError()) {
-    <div class="state error" role="alert">
-      <p>{{ loadError() }}</p>
-      @if (centerId()) {
-        <button type="button" class="secondary" (click)="loadCenter(centerId()!)">تلاش مجدد</button>
-      }
-    </div>
+    <app-empty-state
+      title="دریافت اطلاعات مرکز با مشکل مواجه شد"
+      [description]="loadError()!"
+      actionLabel="تلاش مجدد"
+      [isError]="true"
+      (action)="centerId() && loadCenter(centerId()!)"
+    ></app-empty-state>
   } @else {
-    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="form-card" novalidate>
-      <label>
-        نام مرکز *
+    <form
+      id="edit-center-form"
+      [formGroup]="form"
+      (ngSubmit)="onSubmit()"
+      class="app-form-card space-y-5"
+      novalidate
+    >
+      <div>
+        <label for="centerName" class="app-form-label">
+          نام مرکز <span class="text-rose-500">*</span>
+        </label>
         <input
+          id="centerName"
+          type="text"
           formControlName="centerName"
           placeholder="مثلاً کلینیک آریا"
-          [class.invalid]="isControlInvalid('centerName')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('centerName')"
           [attr.aria-invalid]="isControlInvalid('centerName') ? 'true' : null"
         />
-        @if (getControlError('centerName')) {
-          <span class="error-msg" role="alert">{{ getControlError('centerName') }}</span>
+        @if (getControlError('centerName'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <label>
-        کد مرکز *
-        <input
-          formControlName="centerCode"
-          placeholder="مثلاً C-101"
-          [class.invalid]="isControlInvalid('centerCode')"
-          [attr.aria-invalid]="isControlInvalid('centerCode') ? 'true' : null"
-        />
-        @if (getControlError('centerCode')) {
-          <span class="error-msg" role="alert">{{ getControlError('centerCode') }}</span>
-        }
-      </label>
-
-      <label>
-        نوع مرکز *
-        <select
-          formControlName="centerType"
-          [class.invalid]="isControlInvalid('centerType')"
-          [attr.aria-invalid]="isControlInvalid('centerType') ? 'true' : null"
-        >
-          <option value="">انتخاب کنید</option>
-          @for (opt of organizationTypeOptions; track opt.value) {
-            <option [value]="opt.value">{{ opt.label }}</option>
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div>
+          <label for="centerCode" class="app-form-label">
+            کد مرکز <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="centerCode"
+            type="text"
+            formControlName="centerCode"
+            placeholder="مثلاً C-101"
+            class="app-form-control"
+            [class.border-rose-300]="isControlInvalid('centerCode')"
+            [attr.aria-invalid]="isControlInvalid('centerCode') ? 'true' : null"
+          />
+          @if (getControlError('centerCode'); as message) {
+            <p class="app-form-error" role="alert">{{ message }}</p>
           }
-        </select>
-        @if (getControlError('centerType')) {
-          <span class="error-msg" role="alert">{{ getControlError('centerType') }}</span>
-        }
-      </label>
+        </div>
 
-      <label>
-        آدرس مرکز
+        <div>
+          <label for="centerType" class="app-form-label">
+            نوع مرکز <span class="text-rose-500">*</span>
+          </label>
+          <app-custom-select
+            id="centerType"
+            formControlName="centerType"
+            [options]="organizationTypeOptions"
+            [invalid]="isControlInvalid('centerType')"
+            placeholder="انتخاب کنید"
+            ariaLabel="نوع مرکز"
+          ></app-custom-select>
+          @if (getControlError('centerType'); as message) {
+            <p class="app-form-error" role="alert">{{ message }}</p>
+          }
+        </div>
+      </div>
+
+      <div>
+        <label for="address" class="app-form-label">آدرس مرکز</label>
         <textarea
+          id="address"
           formControlName="address"
           rows="3"
           placeholder="آدرس کامل مرکز"
-          [class.invalid]="isControlInvalid('address')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('address')"
+          [attr.aria-invalid]="isControlInvalid('address') ? 'true' : null"
         ></textarea>
-        @if (getControlError('address')) {
-          <span class="error-msg" role="alert">{{ getControlError('address') }}</span>
+        @if (getControlError('address'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <label>
-        شماره تماس
+      <div>
+        <label for="phone" class="app-form-label">شماره تماس</label>
         <input
+          id="phone"
+          type="tel"
           formControlName="phone"
           inputmode="tel"
           autocomplete="tel"
           [attr.maxlength]="phoneMaxDigits"
           (input)="onPhoneInput($event)"
-          [class.invalid]="isControlInvalid('phone')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('phone')"
+          [attr.aria-invalid]="isControlInvalid('phone') ? 'true' : null"
         />
-        @if (getControlError('phone')) {
-          <span class="error-msg" role="alert">{{ getControlError('phone') }}</span>
+        @if (getControlError('phone'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <section class="readonly">
-        <h2>مدیر مرکز</h2>
-        <dl>
-          <div>
-            <dt>نام مدیر</dt>
-            <dd>{{ managerFullName() || 'ثبت نشده' }}</dd>
+      <section class="space-y-3 rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+        <h2 class="border-b border-slate-200/70 pb-3 text-sm font-bold text-slate-800">مدیر مرکز</h2>
+        <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="space-y-1">
+            <dt class="text-xs font-medium text-slate-400">نام مدیر</dt>
+            <dd class="text-sm font-semibold text-slate-800">{{ managerFullName() || 'ثبت نشده' }}</dd>
           </div>
-          <div>
-            <dt>شماره موبایل (شناسه ورود)</dt>
-            <dd>
+          <div class="space-y-1">
+            <dt class="text-xs font-medium text-slate-400">شماره موبایل (شناسه ورود)</dt>
+            <dd class="text-sm font-semibold text-slate-800">
               @if (managerMobile()) {
-                <bdi dir="ltr">{{ managerMobile() | persianDigits }}</bdi>
+                <bdi dir="ltr" class="font-mono">{{ managerMobile() | persianDigits }}</bdi>
               } @else {
                 ثبت نشده
               }
             </dd>
           </div>
         </dl>
-        <p class="hint">
+        <p class="text-xs leading-5 text-slate-500">
           اطلاعات مدیر در این صفحه قابل تغییر نیست، زیرا شماره موبایل شناسه ورود او به سامانه است.
         </p>
       </section>
 
-      <div class="actions">
-        <a class="secondary" [routerLink]="['/system-admin/centers', centerId() ?? '']">انصراف</a>
-        <button class="submit" type="submit" [disabled]="saving()">
-          {{ saving() ? 'در حال ذخیره…' : 'ذخیره تغییرات' }}
+      <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
+        <a
+          [routerLink]="['/system-admin/centers', centerId() ?? '']"
+          class="app-btn app-btn-secondary w-full sm:w-auto"
+        >
+          انصراف
+        </a>
+        <button type="submit" [disabled]="saving()" class="app-btn app-btn-primary w-full sm:w-auto">
+          @if (saving()) {
+            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true"></span>
+            <span>در حال ذخیره…</span>
+          } @else {
+            <span>ذخیره تغییرات</span>
+          }
         </button>
       </div>
     </form>
   }
-</section>
+</div>

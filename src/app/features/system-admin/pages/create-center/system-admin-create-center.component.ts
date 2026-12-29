@@ -25,6 +25,8 @@ import {
   OrganizationType,
 } from '../../../organizations/models/organization-type.enum';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
+import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { CustomSelectComponent } from '../../../../shared/components/custom-select/custom-select.component';
 import {
   IRAN_LANDLINE_PATTERN,
   IRAN_MOBILE_PATTERN,
@@ -61,7 +63,13 @@ function firstMessage(messages: ReadonlyArray<string | undefined>): string | nul
 @Component({
   selector: 'app-system-admin-create-center',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PersianDigitsPipe],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    PersianDigitsPipe,
+    PageHeaderComponent,
+    CustomSelectComponent,
+  ],
   templateUrl: './system-admin-create-center.component.html',
   styleUrl: './system-admin-create-center.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

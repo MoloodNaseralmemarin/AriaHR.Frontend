@@ -36,11 +36,14 @@ export interface SelectOption {
       <!-- Trigger Button -->
       <button
         type="button"
+        [id]="id || null"
         [disabled]="disabled"
         (click)="toggleOpen()"
         (blur)="onBlur()"
         [class]="buttonClasses()"
         [attr.aria-expanded]="isOpen()"
+        [attr.aria-invalid]="invalid ? 'true' : null"
+        [attr.aria-label]="ariaLabel || null"
         aria-haspopup="listbox"
       >
         <span class="truncate" [class.text-slate-400]="!selectedOption()">
@@ -53,27 +56,25 @@ export interface SelectOption {
         </span>
       </button>
 
-      <!-- Options Dropdown Panel -->
+      <!-- Options Dropdown Panel: fixed max height with vertical scrolling -->
       <div
         *ngIf="isOpen()"
         role="listbox"
-        class="absolute right-0 left-0 z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl ring-1 ring-slate-950/5 transition duration-150 ease-out focus:outline-none"
-       
+        class="app-select-panel absolute right-0 left-0 mt-1 w-full rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl ring-1 ring-slate-950/5 transition duration-150 ease-out focus:outline-none"
       >
         <div
           *ngFor="let option of normalizedOptions(); let i = index"
           role="option"
           [attr.aria-selected]="isSelected(option)"
-          [class.bg-indigo-50]="isSelected(option) || highlightedIndex() === i"
-          [class.text-indigo-600]="isSelected(option)"
+          [class.bg-blue-50]="isSelected(option) || highlightedIndex() === i"
+          [class.text-blue-700]="isSelected(option)"
           [class.font-semibold]="isSelected(option)"
           [class.text-slate-800]="!isSelected(option)"
           [class.opacity-50]="option.disabled"
           [class.cursor-not-allowed]="option.disabled"
           (click)="selectOption(option)"
           (mouseenter)="highlightedIndex.set(i)"
-          class="group relative flex w-full cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2.5 text-xs transition-colors duration-150 hover:bg-indigo-50 hover:text-indigo-600"
-         
+          class="group relative flex w-full cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2.5 text-xs transition-colors duration-150 hover:bg-blue-50 hover:text-blue-700"
         >
           <span class="truncate">{{ option.label | persianDigits }}</span>
           <svg
@@ -83,7 +84,7 @@ export interface SelectOption {
             viewBox="0 0 24 24"
             stroke-width="2.5"
             stroke="currentColor"
-            class="h-4 w-4 text-indigo-600 shrink-0"
+            class="h-4 w-4 text-blue-700 shrink-0"
           >
             <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
           </svg>
@@ -108,6 +109,8 @@ export class CustomSelectComponent implements ControlValueAccessor {
 
   @Input() options: SelectOption[] | any[] = [];
   @Input() placeholder = 'انتخاب کنید...';
+  @Input() id = '';
+  @Input() ariaLabel = '';
   @Input() disabled = false;
   @Input() invalid = false;
   @Input() triggerClass = '';
@@ -147,9 +150,9 @@ export class CustomSelectComponent implements ControlValueAccessor {
 
   readonly buttonClasses = computed(() => {
     const base =
-      'flex w-full items-center justify-between rounded-xl border bg-white px-3 py-3 text-sm transition duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed';
+      'flex min-h-11 w-full items-center justify-between rounded-xl border bg-white px-3.5 text-sm text-slate-800 transition duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed';
     const border = this.invalid
-      ? 'border-rose-500 focus:border-rose-500'
+      ? 'border-rose-300 focus:border-rose-500'
       : this.isOpen()
       ? 'border-blue-500 ring-2 ring-blue-500/20'
       : 'border-slate-200 focus:border-blue-500';

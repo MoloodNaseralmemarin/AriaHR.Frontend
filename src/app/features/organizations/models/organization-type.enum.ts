@@ -76,3 +76,37 @@ export function getOrganizationTypeLabel(
 
   return 'نامشخص';
 }
+
+/**
+ * Converts any API form of the organization type (numeric enum, numeric string,
+ * or enum name such as "Clinic") into the option value used by the form select.
+ * Returns an empty string when the value is missing or unknown.
+ */
+export function normalizeOrganizationTypeValue(
+  type: OrganizationType | number | string | null | undefined,
+): string {
+  if (type === null || type === undefined || type === '') {
+    return '';
+  }
+
+  if (typeof type === 'string') {
+    const trimmed = type.trim();
+    if (trimmed in ORGANIZATION_TYPE_NAME_MAP) {
+      return String(ORGANIZATION_TYPE_NAME_MAP[trimmed]);
+    }
+    const lower = trimmed.toLowerCase();
+    const nameKey = Object.keys(ORGANIZATION_TYPE_NAME_MAP).find(
+      (key) => key.toLowerCase() === lower,
+    );
+    if (nameKey) {
+      return String(ORGANIZATION_TYPE_NAME_MAP[nameKey]);
+    }
+  }
+
+  const numeric = Number(type);
+  if (!Number.isNaN(numeric) && numeric in ORGANIZATION_TYPE_LABELS) {
+    return String(numeric);
+  }
+
+  return '';
+}

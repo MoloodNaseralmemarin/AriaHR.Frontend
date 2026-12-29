@@ -1,147 +1,211 @@
-<section class="space-y-5">
-  <a routerLink="/system-admin/centers" class="back">→ بازگشت</a>
-  <div>
-    <p class="eyebrow">مرحله {{ step() | persianDigits }} از ۲</p>
-    <h1>{{ step() === 1 ? 'ثبت مرکز جدید' : 'اطلاعات مدیر مرکز' }}</h1>
-    <p class="subtitle">
-      {{ step() === 1 ? 'اطلاعات اصلی مرکز را وارد کنید' : 'مدیر این مرکز را مشخص کنید' }}
-    </p>
-  </div>
-  <div class="progress">
-    <span [class.done]="step() >= 1"></span>
-    <span [class.done]="step() >= 2"></span>
+<div dir="rtl" class="mx-auto max-w-2xl space-y-6">
+  <app-page-header
+    [title]="step() === 1 ? 'ثبت مرکز جدید' : 'اطلاعات مدیر مرکز'"
+    [subtitle]="step() === 1 ? 'اطلاعات اصلی مرکز را وارد کنید' : 'مدیر این مرکز را مشخص کنید'"
+  >
+    <a actions routerLink="/system-admin/centers" class="app-btn app-btn-secondary">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l7-7-7-7"/></svg>
+      بازگشت به لیست مراکز
+    </a>
+  </app-page-header>
+
+  <div class="space-y-2">
+    <p class="text-xs font-semibold text-blue-600">مرحله {{ step() | persianDigits }} از ۲</p>
+    <div class="flex gap-1.5" aria-hidden="true">
+      <span class="h-1 flex-1 rounded-full" [class]="step() >= 1 ? 'bg-blue-600' : 'bg-slate-200'"></span>
+      <span class="h-1 flex-1 rounded-full" [class]="step() >= 2 ? 'bg-blue-600' : 'bg-slate-200'"></span>
+    </div>
   </div>
 
-  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="form-card">
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="app-form-card space-y-5" novalidate>
     @if (step() === 1) {
-      <label>
-        نام مرکز *
+      <div>
+        <label for="centerName" class="app-form-label">
+          نام مرکز <span class="text-rose-500">*</span>
+        </label>
         <input
+          id="centerName"
+          type="text"
           formControlName="centerName"
           placeholder="مثلاً کلینیک آریا"
-          [class.invalid]="isControlInvalid('centerName')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('centerName')"
+          [attr.aria-invalid]="isControlInvalid('centerName') ? 'true' : null"
         />
-        @if (getControlError('centerName')) {
-          <span class="error-msg" role="alert">{{ getControlError('centerName') }}</span>
+        @if (getControlError('centerName'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <label>
-        کد مرکز *
-        <input
-          formControlName="centerCode"
-          placeholder="مثلاً C-101"
-          [class.invalid]="isControlInvalid('centerCode')"
-        />
-        @if (getControlError('centerCode')) {
-          <span class="error-msg" role="alert">{{ getControlError('centerCode') }}</span>
-        }
-      </label>
-
-      <label>
-        نوع مرکز *
-        <select formControlName="centerType" [class.invalid]="isControlInvalid('centerType')">
-          <option value="">انتخاب کنید</option>
-          @for (opt of organizationTypeOptions; track opt.value) {
-            <option [value]="opt.value">{{ opt.label }}</option>
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div>
+          <label for="centerCode" class="app-form-label">
+            کد مرکز <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="centerCode"
+            type="text"
+            formControlName="centerCode"
+            placeholder="مثلاً C-101"
+            class="app-form-control"
+            [class.border-rose-300]="isControlInvalid('centerCode')"
+            [attr.aria-invalid]="isControlInvalid('centerCode') ? 'true' : null"
+          />
+          @if (getControlError('centerCode'); as message) {
+            <p class="app-form-error" role="alert">{{ message }}</p>
           }
-        </select>
-        @if (getControlError('centerType')) {
-          <span class="error-msg" role="alert">{{ getControlError('centerType') }}</span>
-        }
-      </label>
-      <label>
-        آدرس مرکز
+        </div>
+
+        <div>
+          <label for="centerType" class="app-form-label">
+            نوع مرکز <span class="text-rose-500">*</span>
+          </label>
+          <app-custom-select
+            id="centerType"
+            formControlName="centerType"
+            [options]="organizationTypeOptions"
+            [invalid]="isControlInvalid('centerType')"
+            placeholder="انتخاب کنید"
+            ariaLabel="نوع مرکز"
+          ></app-custom-select>
+          @if (getControlError('centerType'); as message) {
+            <p class="app-form-error" role="alert">{{ message }}</p>
+          }
+        </div>
+      </div>
+
+      <div>
+        <label for="address" class="app-form-label">آدرس مرکز</label>
         <textarea
+          id="address"
           formControlName="address"
           rows="3"
           placeholder="آدرس کامل مرکز"
-          [class.invalid]="isControlInvalid('address')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('address')"
+          [attr.aria-invalid]="isControlInvalid('address') ? 'true' : null"
         ></textarea>
-        @if (getControlError('address')) {
-          <span class="error-msg" role="alert">{{ getControlError('address') }}</span>
+        @if (getControlError('address'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <label>
-        شماره تماس
+      <div>
+        <label for="phone" class="app-form-label">شماره تماس</label>
         <input
+          id="phone"
+          type="tel"
           formControlName="phone"
           inputmode="tel"
           autocomplete="tel"
           [attr.maxlength]="phoneMaxDigits"
           (input)="onPhoneInput('phone', $event)"
-          [class.invalid]="isControlInvalid('phone')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('phone')"
+          [attr.aria-invalid]="isControlInvalid('phone') ? 'true' : null"
         />
-        @if (getControlError('phone')) {
-          <span class="error-msg" role="alert">{{ getControlError('phone') }}</span>
+        @if (getControlError('phone'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <div class="actions">
-        <button class="submit" type="submit" [disabled]="saving()">ادامه <span>←</span></button>
+      <div class="flex justify-end border-t border-slate-100 pt-4">
+        <button type="submit" [disabled]="saving()" class="app-btn app-btn-primary w-full sm:w-auto">
+          ادامه
+        </button>
       </div>
     } @else {
-      <label>
-        نام مدیر *
+      <div>
+        <label for="managerFirstName" class="app-form-label">
+          نام مدیر <span class="text-rose-500">*</span>
+        </label>
         <input
+          id="managerFirstName"
+          type="text"
           formControlName="managerFirstName"
           placeholder="مثلاً علی"
-          [class.invalid]="isControlInvalid('managerFirstName')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('managerFirstName')"
+          [attr.aria-invalid]="isControlInvalid('managerFirstName') ? 'true' : null"
         />
-        @if (getControlError('managerFirstName')) {
-          <span class="error-msg" role="alert">{{ getControlError('managerFirstName') }}</span>
+        @if (getControlError('managerFirstName'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <label>
-        نام خانوادگی مدیر *
+      <div>
+        <label for="managerLastName" class="app-form-label">
+          نام خانوادگی مدیر <span class="text-rose-500">*</span>
+        </label>
         <input
+          id="managerLastName"
+          type="text"
           formControlName="managerLastName"
           placeholder="مثلاً محمدی"
-          [class.invalid]="isControlInvalid('managerLastName')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('managerLastName')"
+          [attr.aria-invalid]="isControlInvalid('managerLastName') ? 'true' : null"
         />
-        @if (getControlError('managerLastName')) {
-          <span class="error-msg" role="alert">{{ getControlError('managerLastName') }}</span>
+        @if (getControlError('managerLastName'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <label>
-        شماره موبایل مدیر *
+      <div>
+        <label for="managerMobile" class="app-form-label">
+          شماره موبایل مدیر <span class="text-rose-500">*</span>
+        </label>
         <input
+          id="managerMobile"
+          type="tel"
           formControlName="managerMobile"
           inputmode="tel"
           autocomplete="tel"
           [attr.maxlength]="phoneMaxDigits"
           (input)="onPhoneInput('managerMobile', $event)"
-          [class.invalid]="isControlInvalid('managerMobile')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('managerMobile')"
+          [attr.aria-invalid]="isControlInvalid('managerMobile') ? 'true' : null"
         />
-        @if (getControlError('managerMobile')) {
-          <span class="error-msg" role="alert">{{ getControlError('managerMobile') }}</span>
+        @if (getControlError('managerMobile'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <label>
-        ایمیل مدیر (اختیاری)
+      <div>
+        <label for="managerEmail" class="app-form-label">ایمیل مدیر (اختیاری)</label>
         <input
-          formControlName="managerEmail"
+          id="managerEmail"
           type="email"
+          formControlName="managerEmail"
           placeholder="manager@example.com"
-          [class.invalid]="isControlInvalid('managerEmail')"
+          class="app-form-control"
+          [class.border-rose-300]="isControlInvalid('managerEmail')"
+          [attr.aria-invalid]="isControlInvalid('managerEmail') ? 'true' : null"
         />
-        @if (getControlError('managerEmail')) {
-          <span class="error-msg" role="alert">{{ getControlError('managerEmail') }}</span>
+        @if (getControlError('managerEmail'); as message) {
+          <p class="app-form-error" role="alert">{{ message }}</p>
         }
-      </label>
+      </div>
 
-      <div class="actions">
-        <button class="secondary" type="button" (click)="prevStep()" [disabled]="saving()">
+      <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
+        <button
+          type="button"
+          (click)="prevStep()"
+          [disabled]="saving()"
+          class="app-btn app-btn-secondary w-full sm:w-auto"
+        >
           مرحله قبل
         </button>
-        <button class="submit" type="submit" [disabled]="saving()">
-          {{ saving() ? 'در حال ثبت...' : 'ثبت مرکز و مدیر' }} <span>←</span>
+        <button type="submit" [disabled]="saving()" class="app-btn app-btn-primary w-full sm:w-auto">
+          @if (saving()) {
+            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true"></span>
+            <span>در حال ثبت…</span>
+          } @else {
+            <span>ثبت مرکز و مدیر</span>
+          }
         </button>
       </div>
     }
   </form>
-</section>
+</div>
