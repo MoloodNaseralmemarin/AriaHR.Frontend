@@ -3,10 +3,10 @@
     <a
       actions
       routerLink="/center-manager/shifts"
-      class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+      class="app-btn app-btn-secondary"
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      بازگشت به لیست
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l7-7-7-7"/></svg>
+      بازگشت به جزئیات شیفت
     </a>
   </app-page-header>
 
@@ -21,16 +21,8 @@
 
   <!-- Loading State -->
   @if (isLoading()) {
-    <div class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div class="animate-pulse space-y-4">
-        <div class="h-4 w-24 rounded bg-slate-200"></div>
-        <div class="h-10 w-full rounded-xl bg-slate-200"></div>
-        <div class="grid grid-cols-2 gap-4">
-          <div class="h-10 rounded-xl bg-slate-200"></div>
-          <div class="h-10 rounded-xl bg-slate-200"></div>
-        </div>
-        <div class="h-10 w-28 rounded-xl bg-slate-200"></div>
-      </div>
+    <div class="mx-auto max-w-2xl">
+      <app-skeleton-loader variant="card" [count]="1"></app-skeleton-loader>
     </div>
   } @else if (loadError()) {
     <!-- Load Error State -->
@@ -45,7 +37,7 @@
     </div>
   } @else {
     <!-- Edit Form -->
-    <div class="mx-auto max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <div class="app-form-card mx-auto max-w-2xl space-y-5">
       @if (shiftDetails(); as saved) {
         <!-- Current stored details (read-only) -->
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
@@ -111,7 +103,7 @@
             [ngClass]="{ 'border-rose-300 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-100': isControlInvalid('name') }"
           />
           @if (nameErrorMessage(); as message) {
-            <p class="mt-1 text-xs text-rose-600" role="alert">{{ message }}</p>
+            <p class="app-form-error" role="alert">{{ message }}</p>
           }
         </div>
 
@@ -127,7 +119,7 @@
               ariaLabel="ساعت شروع شیفت"
             ></app-time-input>
             @if (requiredTimeError('startTime'); as message) {
-              <p class="mt-1 text-xs text-rose-600" role="alert">{{ message }}</p>
+              <p class="app-form-error" role="alert">{{ message }}</p>
             }
           </div>
 
@@ -141,7 +133,7 @@
               ariaLabel="ساعت پایان شیفت"
             ></app-time-input>
             @if (requiredTimeError('endTime'); as message) {
-              <p class="mt-1 text-xs text-rose-600" role="alert">{{ message }}</p>
+              <p class="app-form-error" role="alert">{{ message }}</p>
             }
           </div>
         </div>
@@ -160,31 +152,39 @@
           </p>
         }
 
-        <!-- IsActive Toggle -->
-        <div class="flex items-center gap-2 border-t border-slate-100 pt-4">
-          <input
-            id="isActive"
-            type="checkbox"
-            formControlName="isActive"
-            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-          />
-          <label for="isActive" class="cursor-pointer select-none text-xs font-medium text-slate-700 app-form-label">
-            شیفت کاری فعال باشد
+        <!-- IsActive Toggle: same switch pattern as Create Shift -->
+        <div class="flex items-center justify-between border-t border-slate-100 pt-4">
+          <div>
+            <label for="isActive" class="cursor-pointer text-sm font-medium text-slate-800 app-form-label">
+              فعال بودن شیفت
+            </label>
+            <p class="mt-0.5 text-xs text-slate-500">
+              شیفت‌های فعال در برنامه‌ریزی نوبت‌کاری قابل استفاده خواهند بود.
+            </p>
+          </div>
+          <label class="relative inline-flex cursor-pointer items-center">
+            <input
+              id="isActive"
+              type="checkbox"
+              formControlName="isActive"
+              class="peer sr-only"
+            />
+            <div class="h-6 w-11 rounded-full bg-slate-200 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-slate-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-blue-600 peer-checked:after:-translate-x-full peer-checked:after:border-white peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500"></div>
           </label>
         </div>
 
         <!-- Submit & Cancel Buttons -->
-        <div class="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+        <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
           <a
             routerLink="/center-manager/shifts"
-            class="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            class="app-btn app-btn-secondary w-full sm:w-auto"
           >
             انصراف
           </a>
           <button
             type="submit"
             [disabled]="isSubmitting() || timeRangeInvalid()"
-            class="app-primary-button"
+            class="app-btn app-btn-primary w-full sm:w-auto"
           >
             @if (isSubmitting()) {
               <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true"></span>

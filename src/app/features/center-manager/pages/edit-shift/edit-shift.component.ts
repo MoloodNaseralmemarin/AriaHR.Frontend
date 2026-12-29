@@ -23,6 +23,7 @@ import { UpdateShiftDto } from '../../models/update-shift.dto';
 import { ToastComponent } from '../../../../shared/components/toast/toast.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
+import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
 import { TimeInputComponent } from '../../../../shared/components/time-input/time-input.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
@@ -55,6 +56,7 @@ type SubmitState = 'idle' | 'submitting' | 'success' | 'error';
     ToastComponent,
     PageHeaderComponent,
     EmptyStateComponent,
+    SkeletonLoaderComponent,
     TimeInputComponent,
     PersianDigitsPipe,
     JalaliPipe,

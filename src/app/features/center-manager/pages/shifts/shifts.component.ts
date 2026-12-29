@@ -21,7 +21,9 @@ import { ViewDetailsActionComponent } from '../../../../shared/components/view-d
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
-import { ToastTone } from '../../../../shared/components/toast/toast.component';
+import { ToastTone, ToastComponent } from '../../../../shared/components/toast/toast.component';
+import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
+import { RowLinkDirective } from '../../../../shared/directives/row-link.directive';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import { toAsciiDigits } from '../../../../shared/utils/time.util';
@@ -56,7 +58,9 @@ type ShiftFilter = 'all' | 'active' | 'inactive';
     SkeletonLoaderComponent,
     PersianDigitsPipe,
     JalaliPipe,
-    ViewDetailsActionComponent,
+    DeleteConfirmationComponent,
+    ToastComponent,
+    RowLinkDirective,
   ],
   templateUrl: './shifts.component.html',
   styleUrls: ['./shifts.component.css'],
@@ -91,6 +95,15 @@ export class ShiftsComponent implements OnInit, OnDestroy {
   ];
 
   readonly hasAnyShifts = computed(() => this.shifts().length > 0);
+
+  readonly summary = computed(() => {
+    const list = this.shifts();
+    return {
+      total: list.length,
+      active: list.filter((item) => item.isActive).length,
+      inactive: list.filter((item) => !item.isActive).length,
+    };
+  });
 
   readonly filteredShifts = computed<ShiftDto[]>(() => {
     let list = this.shifts();
