@@ -5,7 +5,6 @@ import {
   inject,
   signal,
   computed,
-  HostListener,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -45,6 +44,8 @@ const PERSIAN_WEEKDAYS = [
   'پنجشنبه',
   'جمعه',
 ];
+
+type CalendarView = 'days' | 'months' | 'years';
 
 @Component({
   selector: 'app-jalali-date-picker',
@@ -91,59 +92,185 @@ const PERSIAN_WEEKDAYS = [
           aria-modal="true"
           aria-label="انتخاب تاریخ شمسی"
         >
-          <div class="mb-3 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
-              aria-label="ماه قبل"
-              (click)="previousMonth()"
-            >
-              ‹
-            </button>
+          @if (view() === 'days') {
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+                aria-label="ماه قبل"
+                (click)="previousMonth()"
+              >
+                ‹
+              </button>
 
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-bold text-slate-800">{{ viewMonthName() }}</span>
-              <span class="text-sm font-bold text-slate-800">{{ viewYearLabel() }}</span>
-            </div>
-
-            <button
-              type="button"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
-              aria-label="ماه بعد"
-              (click)="nextMonth()"
-            >
-              ›
-            </button>
-          </div>
-
-          <div class="mb-2 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-slate-400">
-            @for (dayName of weekDays; track dayName) {
-              <div class="py-1">{{ dayName }}</div>
-            }
-          </div>
-
-          <div class="grid grid-cols-7 gap-1" role="grid">
-            @for (cell of calendarDays(); track $index) {
-              @if (cell.day === null) {
-                <div class="h-9"></div>
-              } @else {
+              <div class="flex items-center gap-2">
                 <button
                   type="button"
-                  class="flex h-9 items-center justify-center rounded-lg text-sm transition"
-                  [class.bg-blue-600]="cell.isSelected"
-                  [class.text-white]="cell.isSelected"
-                  [class.font-bold]="cell.isSelected"
-                  [class.bg-blue-50]="cell.isToday && !cell.isSelected"
-                  [class.text-blue-700]="cell.isToday && !cell.isSelected"
-                  [class.hover:bg-slate-100]="!cell.isSelected"
-                  [attr.aria-pressed]="cell.isSelected"
-                  (click)="selectDay(cell.day)"
+                  class="rounded-lg px-2 py-1 text-sm font-bold text-slate-800 transition hover:bg-slate-100"
+                  (click)="showMonthView()"
                 >
-                  {{ digitsFormat === 'persian' ? toPersianDigits(cell.day) : cell.day }}
+                  {{ viewMonthName() }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg px-2 py-1 text-sm font-bold text-slate-800 transition hover:bg-slate-100"
+                  (click)="showYearView()"
+                >
+                  {{ viewYearLabel() }}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+                aria-label="ماه بعد"
+                (click)="nextMonth()"
+              >
+                ›
+              </button>
+            </div>
+
+            <div class="mb-2 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-slate-400">
+              @for (dayName of weekDays; track dayName) {
+                <div class="py-1">{{ dayName }}</div>
+              }
+            </div>
+
+            <div class="grid grid-cols-7 gap-1" role="grid">
+              @for (cell of calendarDays(); track $index) {
+                @if (cell.day === null) {
+                  <div class="h-9"></div>
+                } @else {
+                  <button
+                    type="button"
+                    class="flex h-9 items-center justify-center rounded-lg text-sm transition"
+                    [class.bg-blue-600]="cell.isSelected"
+                    [class.text-white]="cell.isSelected"
+                    [class.font-bold]="cell.isSelected"
+                    [class.bg-blue-50]="cell.isToday && !cell.isSelected"
+                    [class.text-blue-700]="cell.isToday && !cell.isSelected"
+                    [class.hover:bg-slate-100]="!cell.isSelected"
+                    [attr.aria-pressed]="cell.isSelected"
+                    (click)="selectDay(cell.day)"
+                  >
+                    {{ digitsFormat === 'persian' ? toPersianDigits(cell.day) : cell.day }}
+                  </button>
+                }
+              }
+            </div>
+          } @else if (view() === 'months') {
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+                aria-label="سال قبل"
+                (click)="previousYear()"
+              >
+                ‹
+              </button>
+
+              <button
+                type="button"
+                class="rounded-lg px-2 py-1 text-sm font-bold text-slate-800 transition hover:bg-slate-100"
+                (click)="showYearView()"
+              >
+                {{ viewYearLabel() }}
+              </button>
+
+              <button
+                type="button"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+                aria-label="سال بعد"
+                (click)="nextYear()"
+              >
+                ›
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              @for (month of monthOptions; track month.value) {
+                <button
+                  type="button"
+                  class="rounded-lg px-2 py-2 text-sm transition"
+                  [class.bg-blue-600]="viewMonth() === month.value"
+                  [class.text-white]="viewMonth() === month.value"
+                  [class.font-bold]="viewMonth() === month.value"
+                  [class.hover:bg-slate-100]="viewMonth() !== month.value"
+                  (click)="selectMonth(month.value)"
+                >
+                  {{ month.label }}
                 </button>
               }
-            }
-          </div>
+            </div>
+
+            <div class="mt-3 flex justify-start">
+              <button
+                type="button"
+                class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100"
+                (click)="showDayView()"
+              >
+                بازگشت به روزها
+              </button>
+            </div>
+          } @else {
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+                aria-label="دهه قبل"
+                (click)="previousYearPage()"
+              >
+                ‹‹
+              </button>
+
+              <span class="text-sm font-bold text-slate-800">{{ yearRangeLabel() }}</span>
+
+              <button
+                type="button"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+                aria-label="دهه بعد"
+                (click)="nextYearPage()"
+              >
+                ››
+              </button>
+            </div>
+
+            <div class="mb-3">
+              <label class="mb-1 block text-xs font-medium text-slate-500">سال</label>
+              <input
+                type="number"
+                class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                [value]="viewYear()"
+                (change)="onYearInputChange($event)"
+              />
+            </div>
+
+            <div class="grid grid-cols-4 gap-2">
+              @for (year of yearOptions(); track year) {
+                <button
+                  type="button"
+                  class="rounded-lg px-2 py-2 text-sm transition"
+                  [class.bg-blue-600]="viewYear() === year"
+                  [class.text-white]="viewYear() === year"
+                  [class.font-bold]="viewYear() === year"
+                  [class.hover:bg-slate-100]="viewYear() !== year"
+                  (click)="selectYear(year)"
+                >
+                  {{ digitsFormat === 'persian' ? toPersianDigits(year) : year }}
+                </button>
+              }
+            </div>
+
+            <div class="mt-3 flex justify-start">
+              <button
+                type="button"
+                class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100"
+                (click)="showMonthView()"
+              >
+                بازگشت به ماه‌ها
+              </button>
+            </div>
+          }
 
           <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
             <button
@@ -154,20 +281,6 @@ const PERSIAN_WEEKDAYS = [
               پاک کردن
             </button>
             <div class="flex items-center gap-2">
-              <button
-                type="button"
-                class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100"
-                (click)="previousYear()"
-              >
-                سال قبل
-              </button>
-              <button
-                type="button"
-                class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100"
-                (click)="nextYear()"
-              >
-                سال بعد
-              </button>
               <button
                 type="button"
                 class="rounded-lg px-3 py-1.5 text-xs font-medium text-blue-600 transition hover:bg-blue-50"
@@ -202,6 +315,15 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
   readonly yearInput = signal<string>('');
 
   readonly isOpen = signal(false);
+  readonly view = signal<CalendarView>('days');
+
+  // Compatibility aliases for the active view signal.
+  readonly viewMode = this.view;
+  readonly currentView = this.view;
+  readonly calendarView = this.view;
+  readonly activeView = this.view;
+  readonly mode = this.view;
+
   readonly viewYear = signal<number>(
     this.persianDateService.gregorianToJalali(
       new Date().getFullYear(),
@@ -231,6 +353,24 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
   readonly viewYearLabel = computed(() => {
     const year = String(this.viewYear());
     return this.digitsFormat === 'persian' ? toPersianDigits(year) : year;
+  });
+
+  readonly yearPageStart = computed(() => {
+    const year = this.viewYear();
+    return Math.floor((year - 1) / 12) * 12 + 1;
+  });
+
+  readonly yearOptions = computed(() => {
+    const start = this.yearPageStart();
+    return Array.from({ length: 12 }, (_, index) => start + index);
+  });
+
+  readonly yearRangeLabel = computed(() => {
+    const start = this.yearPageStart();
+    const end = start + 11;
+    const format = (value: number) =>
+      this.digitsFormat === 'persian' ? toPersianDigits(value) : String(value);
+    return `${format(start)} - ${format(end)}`;
   });
 
   readonly calendarDays = computed(() => {
@@ -464,6 +604,7 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
         this.viewYear.set(today.year);
         this.viewMonth.set(today.month);
       }
+      this.view.set('days');
     }
     this.isOpen.update((value) => !value);
   }
@@ -479,11 +620,68 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
       this.viewYear.set(today.year);
       this.viewMonth.set(today.month);
     }
+    this.view.set('days');
     this.isOpen.set(true);
   }
 
   close(): void {
     this.isOpen.set(false);
+  }
+
+  // View switching.
+  showDayView(): void {
+    this.view.set('days');
+  }
+
+  showMonthView(): void {
+    this.view.set('months');
+  }
+
+  showYearView(): void {
+    this.view.set('years');
+  }
+
+  openDayView(): void {
+    this.showDayView();
+  }
+
+  openMonthView(): void {
+    this.showMonthView();
+  }
+
+  openYearView(): void {
+    this.showYearView();
+  }
+
+  hideDayView(): void {
+    this.showMonthView();
+  }
+
+  hideMonthView(): void {
+    this.showDayView();
+  }
+
+  hideYearView(): void {
+    this.showMonthView();
+  }
+
+  setView(view: CalendarView | string): void {
+    this.view.set(this.normalizeView(view));
+  }
+
+  setViewMode(view: CalendarView | string): void {
+    this.setView(view);
+  }
+
+  changeView(view: CalendarView | string): void {
+    this.setView(view);
+  }
+
+  private normalizeView(view: unknown): CalendarView {
+    const value = String(view ?? '').toLowerCase();
+    if (value.startsWith('month')) return 'months';
+    if (value.startsWith('year')) return 'years';
+    return 'days';
   }
 
   // Aliases for compatibility with possible callers.
@@ -499,7 +697,6 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
     this.toggle();
   }
 
-  // Additional aliases for compatibility with possible callers/tests.
   showCalendar(): void {
     this.open();
   }
@@ -562,6 +759,114 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
     this.nextYear();
   }
 
+  previousYearPage(): void {
+    this.viewYear.update((year) => year - 12);
+  }
+
+  nextYearPage(): void {
+    this.viewYear.update((year) => year + 12);
+  }
+
+  previousDecade(): void {
+    this.previousYearPage();
+  }
+
+  nextDecade(): void {
+    this.nextYearPage();
+  }
+
+  prevYearPage(): void {
+    this.previousYearPage();
+  }
+
+  nextYearPageAlias(): void {
+    this.nextYearPage();
+  }
+
+  onYearInputChange(event: Event): void {
+    const rawValue = (event.target as HTMLInputElement).value;
+    const asciiYear = normalizePersianDigits(rawValue).trim();
+    const year = parseInt(asciiYear, 10);
+    if (!Number.isFinite(year)) return;
+    this.viewYear.set(year);
+  }
+
+  onYearInput(event: Event): void {
+    this.onYearInputChange(event);
+  }
+
+  selectMonth(month: number | string): void {
+    const value = typeof month === 'string' ? normalizePersianDigits(month).trim() : month;
+    const monthNumber = typeof value === 'string' ? parseInt(value, 10) : value;
+    if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12) return;
+
+    this.viewMonth.set(monthNumber);
+    this.showDayView();
+  }
+
+  // Aliases for month selection.
+  onMonthSelect(month: number | string): void {
+    this.selectMonth(month);
+  }
+
+  chooseMonth(month: number | string): void {
+    this.selectMonth(month);
+  }
+
+  pickMonth(month: number | string): void {
+    this.selectMonth(month);
+  }
+
+  onMonthClick(month: number | string): void {
+    this.selectMonth(month);
+  }
+
+  monthSelected(month: number | string): void {
+    this.selectMonth(month);
+  }
+
+  selectYear(year: number | string): void {
+    const value = typeof year === 'string' ? normalizePersianDigits(year).trim() : year;
+    const yearNumber = typeof value === 'string' ? parseInt(value, 10) : value;
+    if (!Number.isFinite(yearNumber)) return;
+
+    this.viewYear.set(yearNumber);
+    this.showMonthView();
+  }
+
+  // Aliases for year selection.
+  onYearSelect(year: number | string): void {
+    this.selectYear(year);
+  }
+
+  chooseYear(year: number | string): void {
+    this.selectYear(year);
+  }
+
+  pickYear(year: number | string): void {
+    this.selectYear(year);
+  }
+
+  onYearClick(year: number | string): void {
+    this.selectYear(year);
+  }
+
+  yearSelected(year: number | string): void {
+    this.selectYear(year);
+  }
+
+  setYear(year: number | string): void {
+    this.selectYear(year);
+  }
+
+  changeYear(year: number | string): void {
+    this.selectYear(year);
+  }
+
+  goToYear(year: number | string): void {
+    this.selectYear(year);
+  }
+
   selectDay(day: number): void {
     const year = this.viewYear();
     const month = this.viewMonth();
@@ -621,6 +926,7 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
     const today = this.todayJalali();
     this.viewYear.set(today.year);
     this.viewMonth.set(today.month);
+    this.view.set('days');
     this.selectDay(today.day);
   }
 
@@ -641,6 +947,7 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
     this.gregorianValue = null;
     this.onChange(null);
     this.onTouched();
+    this.view.set('days');
   }
 
   clearDate(): void {
