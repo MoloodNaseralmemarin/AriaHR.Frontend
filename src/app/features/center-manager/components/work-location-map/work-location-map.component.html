@@ -4,64 +4,83 @@
   >
     <div
       #mapContainer
-      class="h-full w-full"
+      class="work-location-map-canvas h-full w-full"
+      dir="ltr"
       role="application"
       aria-label="نقشهٔ انتخاب محل کار"
+      [attr.aria-busy]="isMapLoading()"
     ></div>
 
-    @if (!isMapLoading() && !mapError()) {
-      <button
-        type="button"
-        (click)="useCurrentLocation()"
-        [disabled]="disabled || isLocatingCurrentPosition()"
-        class="absolute bottom-4 left-4 z-[500] inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white/95 px-5 text-sm font-semibold text-slate-700 shadow-lg backdrop-blur transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
-        title="نمایش موقعیت فعلی من روی نقشه"
-      >
-        @if (isLocatingCurrentPosition()) {
-          <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-          </svg>
-        } @else {
-          <svg class="h-4 w-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
-            <circle cx="12" cy="12" r="8"></circle>
-          </svg>
-        }
-        موقعیت فعلی من
-      </button>
-    }
-
     @if (isMapLoading()) {
-      <div class="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-3 bg-slate-100/90 px-6 text-center">
+      <div
+        class="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-3 bg-slate-100/90 px-6 text-center"
+        role="status"
+        aria-live="polite"
+      >
         <svg class="h-7 w-7 animate-spin text-blue-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
         </svg>
-        <p class="text-sm font-medium text-slate-600">در حال بارگذاری نقشه…</p>
+        <p class="text-sm font-medium text-slate-600">در حال بارگذاری نقشه نشان…</p>
         <p class="text-xs text-slate-500">برای انتخاب محل کار، روی نقشه کلیک کنید.</p>
       </div>
     }
 
-    @if (mapError()) {
-      <div class="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-3 bg-white/95 px-6 text-center">
+    @if (!isMapLoading() && mapError()) {
+      <div
+        class="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-2.5 bg-white/95 px-6 text-center"
+        role="alert"
+      >
         <div class="flex h-11 w-11 items-center justify-center rounded-full bg-rose-50 text-rose-600">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M12 9v4M12 17h.01"></path>
-            <path d="M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"></path>
+            <path d="M10.3 3.9L2.4 18a2 2 0 001.7 3h15.9a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"></path>
           </svg>
         </div>
+        <p class="text-sm font-bold text-slate-800">بارگذاری نقشه انجام نشد</p>
         <p class="max-w-md text-sm leading-6 text-slate-700">{{ mapError() }}</p>
+        @if (mapErrorHint()) {
+          <p class="max-w-md text-xs leading-5 text-slate-500">{{ mapErrorHint() }}</p>
+        }
+        @if (mapErrorCode()) {
+          <p class="font-mono text-[10px] tracking-wide text-slate-400" dir="ltr">{{ mapErrorCode() }}</p>
+        }
         <button
           type="button"
           (click)="retryMap()"
-          class="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 whitespace-nowrap"
+          class="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 whitespace-nowrap"
         >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12a9 9 0 11-3-6.7"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
           تلاش دوباره
         </button>
       </div>
     }
+
+    <!-- Geolocation stays available even while the map is loading or failed. -->
+    <button
+      type="button"
+      (click)="useCurrentLocation()"
+      [disabled]="disabled || isLocatingCurrentPosition()"
+      class="absolute bottom-4 left-4 z-[700] inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white/95 px-5 text-sm font-semibold text-slate-700 shadow-lg backdrop-blur transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+      title="نمایش موقعیت فعلی من روی نقشه"
+    >
+      @if (isLocatingCurrentPosition()) {
+        <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+      } @else {
+        <svg class="h-4 w-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+          <circle cx="12" cy="12" r="8"></circle>
+        </svg>
+      }
+      موقعیت فعلی من
+    </button>
   </div>
 
   @if (mapWarning()) {
@@ -71,6 +90,16 @@
         <path d="M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"></path>
       </svg>
       <span>{{ mapWarning() }}</span>
+    </div>
+  }
+
+  @if (devicePositionNotice()) {
+    <div class="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-blue-800" role="status">
+      <svg class="mt-0.5 h-4 w-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 8v5M12 16h.01"></path>
+      </svg>
+      <span>{{ devicePositionNotice() }}</span>
     </div>
   }
 
