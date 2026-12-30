@@ -12,7 +12,12 @@ export const WORK_LOCATION_DEFAULT_ZOOM = 13;
 /** Close enough to distinguish streets once the user's own position is known. */
 export const WORK_LOCATION_CURRENT_LOCATION_ZOOM = 16;
 export const WORK_LOCATION_GEOLOCATION_TIMEOUT_MS = 15000;
-export const WORK_LOCATION_ASSET_LOAD_TIMEOUT_MS = 20000;
+/** Maximum wait for the external Neshan SDK stylesheet and script. */
+export const WORK_LOCATION_ASSET_LOAD_TIMEOUT_MS = 15000;
+/** Maximum wait for the first basemap tile after the map instance is created. */
+export const WORK_LOCATION_MAP_READY_TIMEOUT_MS = 12000;
+/** Maximum wait for the map container to have a non-zero size. */
+export const WORK_LOCATION_CONTAINER_SIZE_TIMEOUT_MS = 5000;
 
 export const WORK_LOCATION_MIN_LATITUDE = -90;
 export const WORK_LOCATION_MAX_LATITUDE = 90;
