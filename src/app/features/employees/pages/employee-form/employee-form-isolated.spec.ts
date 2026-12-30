@@ -8,6 +8,7 @@ import { of, throwError } from 'rxjs';
 import { EmployeeFormComponent } from './employee-form.component';
 import { EmployeeService } from '../../services/employee.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 
 describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
   const mockEmployeeService = {
@@ -37,6 +38,11 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
     navigate: vi.fn(),
   };
 
+  const mockNotificationService = {
+    showSuccess: vi.fn(),
+    showError: vi.fn(),
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -50,6 +56,7 @@ describe('EmployeeFormComponent (Isolated Unit Tests)', () => {
         { provide: AuthService, useValue: mockAuthService },
         { provide: ActivatedRoute, useValue: mockActivatedRoute },
         { provide: Router, useValue: mockRouter },
+        { provide: NotificationService, useValue: mockNotificationService },
       ],
     });
 

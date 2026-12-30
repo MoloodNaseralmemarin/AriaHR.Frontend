@@ -1,14 +1,24 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpContext } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 
 import { EmployeeService } from '../../services/employee.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { parseApiError } from '../../../../core/http/api-error.util';
+import { SILENT_API_ERROR } from '../../../../core/http/api-error.interceptor';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { ListToolbarComponent } from '../../../../shared/components/list-toolbar/list-toolbar.component';
@@ -18,14 +28,16 @@ import { ViewDetailsActionComponent } from '../../../../shared/components/view-d
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
-import { ToastComponent, ToastTone } from '../../../../shared/components/toast/toast.component';
 import { DeleteConfirmationComponent } from '../../../../shared/components/delete-confirmation/delete-confirmation.component';
 import { RowLinkDirective } from '../../../../shared/directives/row-link.directive';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
-import { normalizePersianDigits } from '../../../../shared/utils/mobile-number.util';
+import { toAsciiDigits } from '../../../../shared/utils/time.util';
 
 type EmployeeFilter = 'all' | 'active' | 'inactive';
+type EmployeeSort = 'newest' | 'name' | 'personnelCode' | 'status';
+
+const PAGE_SIZE = 10;
 
 @Component({
   selector: 'app-employee-list',
@@ -42,20 +54,22 @@ type EmployeeFilter = 'all' | 'active' | 'inactive';
     StatusBadgeComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
-    ToastComponent,
     DeleteConfirmationComponent,
     RowLinkDirective,
     JalaliPipe,
     PersianDigitsPipe,
   ],
   templateUrl: './employee-list.component.html',
-  styleUrls: ['./employee-list.component.css'],
+  styleUrl: './employee-list.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EmployeeListComponent implements OnInit {
   private readonly employeeService = inject(EmployeeService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly notificationService = inject(NotificationService);
+  private readonly silentContext = new HttpContext().set(SILENT_API_ERROR, true);
 
   readonly imageUrls = signal<Map<string, string>>(new Map());
   private imageSubscriptions = new Subscription();
@@ -63,87 +77,95 @@ export class EmployeeListComponent implements OnInit {
 
   readonly employees = signal<EmployeeResponseDto[]>([]);
 
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      this.cancelImageRequests();
-      this.revokeImageUrls();
-    });
-  }
-
   readonly basePath = signal<string>('/center-manager/employees');
-  readonly isLoading = signal(false);
+  readonly isLoading = signal(true);
   readonly errorMessage = signal<string | null>(null);
   readonly searchTerm = signal('');
   readonly activeFilter = signal<EmployeeFilter>('all');
+  readonly sort = signal<EmployeeSort>('newest');
   readonly page = signal(1);
-  readonly pageSize = 10;
+  readonly pageSize = PAGE_SIZE;
 
-  readonly toastMessage = signal<string | null>(null);
-  readonly toastTone = signal<ToastTone>('success');
-  readonly actionError = signal<string | null>(null);
-
-  /** Employee awaiting status confirmation; never changed until the API succeeds. */
+  /** Employee awaiting activation confirmation; its badge never changes before the API responds. */
   readonly pendingStatus = signal<EmployeeResponseDto | null>(null);
+  /** Id of the employee whose activation request is in flight. */
+  readonly activatingId = signal<string | null>(null);
 
-  /** Id of the employee whose status request is in flight. */
-  readonly processingId = signal<string | null>(null);
-  readonly processingAction = signal<'status' | null>(null);
+  readonly summary = computed(() => {
+    const list = this.employees();
+    return {
+      total: list.length,
+      active: list.filter((item) => item.isActive).length,
+      inactive: list.filter((item) => !item.isActive).length,
+    };
+  });
 
-  readonly isConfirmBusy = computed(
-    () => this.processingAction() === 'status' && this.processingId() === this.pendingStatus()?.id
-  );
-
-  readonly filters: { value: EmployeeFilter; label: string }[] = [
-    { value: 'all', label: 'همه' },
-    { value: 'active', label: 'فعال' },
-    { value: 'inactive', label: 'غیرفعال' },
-  ];
-
-  filteredEmployees = computed<EmployeeResponseDto[]>(() => {
+  readonly filteredEmployees = computed<EmployeeResponseDto[]>(() => {
     let list = this.employees();
     const filter = this.activeFilter();
-    const query = this.searchTerm().trim().toLowerCase();
 
     if (filter === 'active') {
-      list = list.filter((e) => e.isActive);
+      list = list.filter((employee) => employee.isActive);
     } else if (filter === 'inactive') {
-      list = list.filter((e) => !e.isActive);
+      list = list.filter((employee) => !employee.isActive);
     }
 
+    const query = toAsciiDigits(this.searchTerm().trim()).toLowerCase();
     if (query) {
-      const asciiQuery = normalizePersianDigits(query).toLowerCase();
-      list = list.filter((e) => {
-        const fullName = `${e.firstName ?? ''} ${e.lastName ?? ''}`.toLowerCase();
-        const personnelCode = (e.personnelCode ?? '').toLowerCase();
-        const nationalCode = (e.nationalCode ?? '').toLowerCase();
-        const phoneNumber = (e.phoneNumber ?? '').toLowerCase();
-        const email = (e.email ?? '').toLowerCase();
-
-        return (
-          fullName.includes(query) ||
-          personnelCode.includes(asciiQuery) ||
-          nationalCode.includes(asciiQuery) ||
-          phoneNumber.includes(asciiQuery) ||
-          email.includes(query)
-        );
+      list = list.filter((employee) => {
+        const haystack = toAsciiDigits(
+          `${employee.firstName ?? ''} ${employee.lastName ?? ''} ` +
+            `${employee.personnelCode ?? ''} ${employee.nationalCode ?? ''} ` +
+            `${employee.phoneNumber ?? ''} ${employee.email ?? ''}`
+        ).toLowerCase();
+        return haystack.includes(query);
       });
     }
 
     return list;
   });
 
-  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredEmployees().length / this.pageSize)));
+  readonly sortedEmployees = computed<EmployeeResponseDto[]>(() => {
+    const list = [...this.filteredEmployees()];
+    switch (this.sort()) {
+      case 'name':
+        return list.sort((a, b) => this.getFullName(a).localeCompare(this.getFullName(b), 'fa'));
+      case 'personnelCode':
+        return list.sort((a, b) =>
+          (a.personnelCode ?? '').localeCompare(b.personnelCode ?? '', 'fa', { numeric: true })
+        );
+      case 'status':
+        return list.sort((a, b) => Number(b.isActive) - Number(a.isActive));
+      case 'newest':
+      default:
+        return list.sort(
+          (a, b) =>
+            new Date(b.createdAtUtc ?? 0).getTime() - new Date(a.createdAtUtc ?? 0).getTime()
+        );
+    }
+  });
+
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.sortedEmployees().length / this.pageSize))
+  );
   readonly currentPage = computed(() => Math.min(Math.max(1, this.page()), this.totalPages()));
   readonly paginatedEmployees = computed(() => {
     const start = (this.currentPage() - 1) * this.pageSize;
-    return this.filteredEmployees().slice(start, start + this.pageSize);
+    return this.sortedEmployees().slice(start, start + this.pageSize);
   });
 
-  get resultStart(): number { return this.filteredEmployees().length ? (this.currentPage() - 1) * this.pageSize + 1 : 0; }
-  get resultEnd(): number { return Math.min(this.currentPage() * this.pageSize, this.filteredEmployees().length); }
+  get resultStart(): number {
+    return this.sortedEmployees().length ? (this.currentPage() - 1) * this.pageSize + 1 : 0;
+  }
+  get resultEnd(): number {
+    return Math.min(this.currentPage() * this.pageSize, this.sortedEmployees().length);
+  }
 
-  goToPage(page: number): void {
-    if (page >= 1 && page <= this.totalPages()) this.page.set(page);
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.cancelImageRequests();
+      this.revokeImageUrls();
+    });
   }
 
   ngOnInit(): void {
@@ -161,18 +183,21 @@ export class EmployeeListComponent implements OnInit {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.employeeService.getEmployees().subscribe({
-      next: (data) => {
-        const list = data || [];
-        this.employees.set(list);
-        this.isLoading.set(false);
-        this.loadImages(list);
-      },
-      error: (err) => {
-        this.errorMessage.set(parseApiError(err).message);
-        this.isLoading.set(false);
-      },
-    });
+    this.employeeService
+      .getEmployees(undefined, this.silentContext)
+      .pipe(finalize(() => this.isLoading.set(false)))
+      .subscribe({
+        next: (data) => {
+          const list = data || [];
+          this.employees.set(list);
+          this.page.set(1);
+          this.loadImages(list);
+        },
+        error: (err) => {
+          this.employees.set([]);
+          this.errorMessage.set(parseApiError(err).message);
+        },
+      });
   }
 
   clearFilters(): void {
@@ -189,6 +214,17 @@ export class EmployeeListComponent implements OnInit {
   setFilter(filter: EmployeeFilter): void {
     this.activeFilter.set(filter);
     this.page.set(1);
+  }
+
+  setSort(sort: EmployeeSort): void {
+    this.sort.set(sort);
+    this.page.set(1);
+  }
+
+  goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages()) {
+      this.page.set(page);
+    }
   }
 
   loadImages(employees: EmployeeResponseDto[]): void {
@@ -260,62 +296,53 @@ export class EmployeeListComponent implements OnInit {
     return gender;
   }
 
-  /** Opens the confirmation dialog; the employee status is untouched until confirmed. */
-  requestToggleActive(employee: EmployeeResponseDto): void {
-    if (this.processingId()) return;
-    this.actionError.set(null);
+  getStatusLabel(emp: EmployeeResponseDto): string {
+    return emp.isActive ? 'فعال' : 'غیرفعال';
+  }
+
+  rowLinkLabel(emp: EmployeeResponseDto): string {
+    return `مشاهده جزئیات ${this.getFullName(emp)}`;
+  }
+
+  /**
+   * Opens the activation dialog for inactive employees. Deactivation is only
+   * available from the employee details page, where a reason can be entered.
+   */
+  requestStatusChange(employee: EmployeeResponseDto): void {
+    if (this.activatingId() || employee.isActive) return;
     this.pendingStatus.set(employee);
   }
 
-  cancelToggleActive(): void {
-    if (!this.processingId()) {
+  cancelStatusChange(): void {
+    if (!this.activatingId()) {
       this.pendingStatus.set(null);
     }
   }
 
-  /** Runs activate/deactivate from the list without leaving the page or its filters. */
-  confirmToggleActive(reason?: string): void {
+  /** Activates an inactive employee in place, then updates only that row. */
+  confirmStatusChange(): void {
     const employee = this.pendingStatus();
-    if (!employee || this.processingId()) return;
+    if (!employee || employee.isActive || this.activatingId()) return;
 
-    const action$ = employee.isActive
-      ? this.employeeService.deactivateEmployee(employee.id, reason)
-      : this.employeeService.activateEmployee(employee.id);
+    this.activatingId.set(employee.id);
 
-    this.processingId.set(employee.id);
-    this.processingAction.set('status');
-
-    action$
-      .pipe(
-        finalize(() => {
-          this.processingId.set(null);
-          this.processingAction.set(null);
-        })
-      )
+    this.employeeService
+      .activateEmployee(employee.id)
+      .pipe(finalize(() => this.activatingId.set(null)))
       .subscribe({
         next: (updated) => {
-          const nextState =
-            updated && typeof updated.isActive === 'boolean' ? updated.isActive : !employee.isActive;
+          const isActive = updated && typeof updated.isActive === 'boolean' ? updated.isActive : true;
           this.employees.update((list) =>
-            list.map((e) => (e.id === employee.id ? { ...e, isActive: nextState } : e))
+            list.map((item) => (item.id === employee.id ? { ...item, isActive } : item))
           );
           this.pendingStatus.set(null);
-          this.showToast(
-            nextState ? 'کارمند با موفقیت فعال شد.' : 'کارمند با موفقیت غیرفعال شد.',
-            'success'
-          );
+          this.notificationService.showSuccess('کارمند با موفقیت فعال شد.');
         },
         error: (err) => {
-          // Leave the current status in place; only report the failure.
+          // Keep the previous status; only report the failure.
           this.pendingStatus.set(null);
-          this.actionError.set(parseApiError(err).message);
+          this.notificationService.showError(parseApiError(err).message);
         },
       });
-  }
-
-  showToast(msg: string, tone: ToastTone = 'success'): void {
-    this.toastMessage.set(msg);
-    this.toastTone.set(tone);
-    setTimeout(() => this.toastMessage.set(null), 3000);
   }
 }

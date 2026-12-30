@@ -1,19 +1,35 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import { EmployeeService } from '../../services/employee.service';
+import { EmployeeResponseDto } from '../../models/employee-response.dto';
 import { CreateEmployeeDto } from '../../models/create-employee.dto';
 import { UpdateEmployeeDto } from '../../models/update-employee.dto';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { inlineFormErrors } from '../../../../core/http/api-error.interceptor';
 import { parseApiError } from '../../../../core/http/api-error.util';
-import { isValidIranianMobile, normalizeMobileNumber, normalizePersianDigits, toPersianDigits } from '../../../../shared/utils/mobile-number.util';
+import {
+  isValidIranianMobile,
+  normalizeMobileNumber,
+  normalizePersianDigits,
+  toPersianDigits,
+} from '../../../../shared/utils/mobile-number.util';
 
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
-import { ToastComponent, ToastTone } from '../../../../shared/components/toast/toast.component';
+import { SkeletonLoaderComponent } from '../../../../shared/components/skeleton-loader/skeleton-loader.component';
+import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
+import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
 export function iranianMobileValidator(control: AbstractControl): ValidationErrors | null {
   if (!control.value) return null;
@@ -50,6 +66,17 @@ export type StringEmployeeFormControlName = Exclude<EmployeeFormControlName, 'is
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB, enforced by the API
 
+/**
+ * Identity fields are owned by the user account. The update endpoint does not
+ * accept them, so they are read-only when editing and only sent on create.
+ */
+const IDENTITY_CONTROLS: ReadonlyArray<StringEmployeeFormControlName> = [
+  'firstName',
+  'lastName',
+  'phoneNumber',
+  'email',
+];
+
 @Component({
   selector: 'app-employee-form',
   standalone: true,
@@ -58,11 +85,14 @@ const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB, enforced by the API
     ReactiveFormsModule,
     RouterLink,
     PageHeaderComponent,
-    ToastComponent,
+    SkeletonLoaderComponent,
+    EmptyStateComponent,
     JalaliDatePickerComponent,
+    PersianDigitsPipe,
   ],
   templateUrl: './employee-form.component.html',
-  styleUrls: ['./employee-form.component.css'],
+  styleUrl: './employee-form.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EmployeeFormComponent implements OnInit, OnDestroy {
   private readonly fb = inject(NonNullableFormBuilder);
@@ -70,16 +100,19 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(NotificationService);
 
   readonly basePath = signal<string>('/center-manager/employees');
 
   readonly isEditMode = signal(false);
   readonly isSubmitting = signal(false);
   readonly isLoading = signal(false);
+  /** Load failure of the employee being edited (the form is not shown). */
+  readonly loadError = signal<string | null>(null);
+  /** General submit failure shown above the form. */
   readonly errorMessage = signal<string | null>(null);
-
-  readonly toastMessage = signal<string | null>(null);
-  readonly toastTone = signal<ToastTone>('success');
+  /** Values returned by the details endpoint, shown read-only in edit mode. */
+  readonly loadedEmployee = signal<EmployeeResponseDto | null>(null);
 
   // Image upload signals and state
   readonly selectedProfileImage = signal<File | null>(null);
@@ -91,6 +124,8 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
   private employeeId: string | null = null;
   /** `isActive` as loaded, so an untouched form omits the field on PUT. */
   private initialIsActive = true;
+  /** Gender as loaded, so clearing a previously set value is sent explicitly. */
+  private initialGender = '';
 
   readonly genderOptions = [
     { value: 'Male', label: 'مرد' },
@@ -126,65 +161,88 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
   }
 
   private setupServerErrorClearing(): void {
-    const fields: StringEmployeeFormControlName[] = [
-      'phoneNumber',
-      'nationalCode',
-      'personnelCode',
-    ];
+    const controls: AbstractControl[] = Object.values(this.form.controls);
+    for (const control of controls) {
+      control.valueChanges.subscribe(() => this.clearServerError(control));
+    }
+  }
 
-    fields.forEach((fieldName) => {
-      const control = this.form.controls[fieldName];
-      control.valueChanges.subscribe(() => {
-        if (control.errors?.['server']) {
-          const { server, ...remainingErrors } = control.errors;
-          const hasRemaining = Object.keys(remainingErrors).length > 0;
-          control.setErrors(hasRemaining ? remainingErrors : null);
-        }
-      });
-    });
+  private clearServerError(control: AbstractControl): void {
+    if (!control.errors?.['server']) {
+      return;
+    }
+    const { server: _server, ...remainingErrors } = control.errors;
+    control.setErrors(Object.keys(remainingErrors).length > 0 ? remainingErrors : null);
+  }
+
+  /** Checks whether a control is visible and editable in the current mode. */
+  private isControlVisible(name: EmployeeFormControlName): boolean {
+    if (!this.isEditMode()) {
+      return true;
+    }
+    return !(IDENTITY_CONTROLS as ReadonlyArray<string>).includes(name);
   }
 
   /**
-   * Attaches a duplicate-field failure to its control and keeps only the
+   * Attaches a backend validation failure to its control and keeps only the
    * cleaned, user-facing message. Technical parameter names never reach the UI.
    */
-  private handleDuplicateErrors(err: unknown): void {
+  private handleServerErrors(err: unknown): void {
     const info = parseApiError(err);
 
-    const fieldMappings: Array<{ keyword: string; controlName: StringEmployeeFormControlName }> = [
-      { keyword: 'شماره موبایل', controlName: 'phoneNumber' },
-      { keyword: 'کد ملی', controlName: 'nationalCode' },
-      { keyword: 'کد پرسنلی', controlName: 'personnelCode' },
-    ];
-
-    const fieldKeyAliases: Record<string, StringEmployeeFormControlName> = {
+    const fieldKeyAliases: Record<string, EmployeeFormControlName> = {
+      firstname: 'firstName',
+      lastname: 'lastName',
+      email: 'email',
       phonenumber: 'phoneNumber',
-      nationalcode: 'nationalCode',
+      mobile: 'phoneNumber',
       personnelcode: 'personnelCode',
+      nationalcode: 'nationalCode',
+      birthdate: 'birthDate',
+      gender: 'gender',
+      hiredate: 'hireDate',
+      isactive: 'isActive',
     };
 
+    const genericMessages: string[] = [];
     let errorMapped = false;
-    const applyFieldError = (controlName: StringEmployeeFormControlName, message: string) => {
+
+    const applyFieldError = (controlName: EmployeeFormControlName, message: string) => {
+      if (!message || !this.isControlVisible(controlName)) {
+        return false;
+      }
       const control = this.form.controls[controlName];
-      if (!control || !message) {
-        return;
+      if (!control) {
+        return false;
       }
       control.setErrors({ ...control.errors, server: message });
       control.markAsTouched();
       errorMapped = true;
+      return true;
     };
 
     // Backend validation errors are already keyed by their field.
     for (const [rawField, message] of Object.entries(info.fieldErrors)) {
-      const controlName = fieldKeyAliases[rawField.replace(/[^a-zA-Z]/g, '').toLowerCase()];
+      const key = rawField.split('.').pop()?.replace(/[^a-zA-Z]/g, '').toLowerCase() ?? '';
+      const controlName = fieldKeyAliases[key];
       if (controlName) {
-        applyFieldError(controlName, message);
+        if (!applyFieldError(controlName, message) && !this.isControlVisible(controlName)) {
+          genericMessages.push(message);
+        }
+      } else if (message) {
+        genericMessages.push(message);
       }
     }
 
     // Business errors (such as duplicates) only arrive as one sentence.
     if (!errorMapped && info.message) {
-      for (const { keyword, controlName } of fieldMappings) {
+      const keywordMappings: Array<{ keyword: string; controlName: StringEmployeeFormControlName }> = [
+        { keyword: 'شماره موبایل', controlName: 'phoneNumber' },
+        { keyword: 'ایمیل', controlName: 'email' },
+        { keyword: 'کد ملی', controlName: 'nationalCode' },
+        { keyword: 'کد پرسنلی', controlName: 'personnelCode' },
+      ];
+      for (const { keyword, controlName } of keywordMappings) {
         if (info.message.includes(keyword)) {
           applyFieldError(controlName, info.message);
         }
@@ -192,14 +250,21 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
     }
 
     if (!errorMapped) {
-      this.errorMessage.set(info.message || 'خطا در ثبت کارمند. لطفاً ورودی‌ها را بررسی کنید.');
+      this.errorMessage.set(
+        genericMessages[0] || info.message || 'خطا در ثبت کارمند. لطفاً ورودی‌ها را بررسی کنید.'
+      );
+    } else if (genericMessages.length > 0) {
+      this.errorMessage.set(genericMessages[0]);
     }
   }
 
   private loadEmployee(id: string): void {
     this.isLoading.set(true);
+    this.loadError.set(null);
+
     this.employeeService.getEmployeeById(id).subscribe({
       next: (employee) => {
+        this.loadedEmployee.set(employee);
         this.form.patchValue({
           firstName: employee.firstName ?? '',
           lastName: employee.lastName ?? '',
@@ -213,11 +278,21 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
           isActive: employee.isActive ?? true,
         });
 
+        // Identity fields are not part of the update request: keep them out of
+        // validation so a missing value can never block saving the edit form.
+        for (const controlName of IDENTITY_CONTROLS) {
+          this.form.controls[controlName].disable({ emitEvent: false });
+        }
+
         this.initialIsActive = employee.isActive ?? true;
+        this.initialGender = employee.gender ?? '';
 
         if (employee.profileImageUrl) {
           this.existingImageUrl = employee.profileImageUrl;
           this.loadExistingImage(employee.id);
+        } else {
+          this.existingImageUrl = null;
+          this.removeProfileImage.set(false);
         }
 
         this.isLoading.set(false);
@@ -228,15 +303,20 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
 
         // A deleted/missing employee cannot be edited: close the screen.
         if (info.status === 404) {
-          this.toastTone.set('error');
-          this.toastMessage.set('کارمند مورد نظر یافت نشد.');
-          setTimeout(() => this.router.navigate([this.basePath()]), 1200);
+          this.toast.showError('کارمند مورد نظر یافت نشد.');
+          this.router.navigate([this.basePath()]);
           return;
         }
 
-        this.errorMessage.set(info.message);
+        this.loadError.set(info.message);
       },
     });
+  }
+
+  retryLoad(): void {
+    if (this.employeeId) {
+      this.loadEmployee(this.employeeId);
+    }
   }
 
   /** The profile image endpoint requires the Bearer header, so preview via a blob URL. */
@@ -266,12 +346,67 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
     return control.invalid && (control.touched || control.dirty);
   }
 
+  /** Persian validation message for a control, including backend server errors. */
+  getControlError(name: StringEmployeeFormControlName): string | null {
+    const control = this.form.controls[name];
+    if (!control.errors || !(control.touched || control.dirty)) {
+      return null;
+    }
+
+    if (control.errors['server']) {
+      return String(control.errors['server']);
+    }
+
+    if (control.errors['required']) {
+      switch (name) {
+        case 'firstName':
+          return 'نام الزامی است.';
+        case 'lastName':
+          return 'نام خانوادگی الزامی است.';
+        case 'phoneNumber':
+          return 'شماره موبایل الزامی است.';
+        case 'personnelCode':
+          return 'کد پرسنلی الزامی است.';
+        case 'nationalCode':
+          return 'کد ملی الزامی است.';
+        case 'birthDate':
+          return 'تاریخ تولد معتبر الزامی است (مثال: ۱۵-۰۲-۱۴۰۵).';
+        case 'hireDate':
+          return 'تاریخ استخدام معتبر الزامی است (مثال: ۱۵-۰۲-۱۴۰۵).';
+        default:
+          return 'این فیلد الزامی است.';
+      }
+    }
+
+    if (control.errors['email']) {
+      return 'ایمیل وارد شده معتبر نیست.';
+    }
+
+    if (control.errors['iranianMobile'] || control.errors['nationalCode']) {
+      return name === 'nationalCode'
+        ? 'کد ملی معتبر ۱۰ رقمی وارد کنید.'
+        : 'شماره موبایل معتبر ۱۱ رقمی (شروع با ۰۹) وارد کنید.';
+    }
+
+    if (control.errors['invalidJalaliDate']) {
+      return name === 'hireDate'
+        ? 'تاریخ استخدام معتبر الزامی است (مثال: ۱۵-۰۲-۱۴۰۵).'
+        : 'تاریخ تولد معتبر الزامی است (مثال: ۱۵-۰۲-۱۴۰۵).';
+    }
+
+    return null;
+  }
+
   onDigitInput(controlName: 'phoneNumber' | 'personnelCode' | 'nationalCode', event: Event): void {
     const inputEl = event.target as HTMLInputElement;
     const rawVal = inputEl.value;
     const formatted = toPersianDigits(rawVal);
+    if (inputEl.value !== formatted) {
+      inputEl.value = formatted;
+    }
     if (rawVal !== formatted) {
       this.form.controls[controlName].setValue(formatted, { emitEvent: false });
+      this.clearServerError(this.form.controls[controlName]);
     }
   }
 
@@ -306,6 +441,7 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
     if (typeof FileReader !== 'undefined') {
       const reader = new FileReader();
       reader.onload = () => {
+        this.revokeImagePreview();
         this.imagePreviewUrl.set(reader.result as string);
       };
       reader.readAsDataURL(file);
@@ -326,8 +462,13 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
   }
 
   submit(): void {
+    if (this.isSubmitting()) {
+      return;
+    }
+
+    this.form.markAllAsTouched();
+
     if (this.form.invalid) {
-      this.form.markAllAsTouched();
       return;
     }
 
@@ -349,15 +490,15 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
     const normalizedPhone = normalizeMobileNumber(raw.phoneNumber);
     const normalizedNationalCode = normalizeMobileNumber(raw.nationalCode);
     const normalizedPersonnelCode = normalizePersianDigits(raw.personnelCode).trim();
-    const genderVal = raw.gender ? raw.gender : null;
 
     if (this.isEditMode() && this.employeeId) {
+      const genderValue = raw.gender ? raw.gender : this.initialGender ? '' : undefined;
       const request: UpdateEmployeeDto = {
         organizationId,
         personnelCode: normalizedPersonnelCode,
         nationalCode: normalizedNationalCode,
         birthDate: raw.birthDate,
-        gender: genderVal || undefined,
+        gender: genderValue,
         hireDate: raw.hireDate,
         // Omit unless the user actually toggled it, so a suspended employee
         // is not reactivated by an unrelated edit.
@@ -368,19 +509,16 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
 
       this.employeeService
         .updateEmployee(this.employeeId, request, inlineFormErrors().context)
+        .pipe(finalize(() => this.isSubmitting.set(false)))
         .subscribe({
-        next: () => {
-          this.toastTone.set('success');
-          this.toastMessage.set('اطلاعات کارمند با موفقیت بروزرسانی شد.');
-          setTimeout(() => {
-            this.router.navigate([this.basePath()]);
-          }, 1000);
-        },
-        error: (err) => {
-          this.isSubmitting.set(false);
-          this.handleDuplicateErrors(err);
-        },
-      });
+          next: () => {
+            this.toast.showSuccess('اطلاعات کارمند با موفقیت به‌روزرسانی شد.');
+            this.router.navigate([this.basePath(), this.employeeId]);
+          },
+          error: (err) => {
+            this.handleServerErrors(err);
+          },
+        });
     } else {
       const request: CreateEmployeeDto = {
         firstName: raw.firstName.trim(),
@@ -390,7 +528,7 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
         nationalCode: normalizedNationalCode,
         birthDate: raw.birthDate,
         hireDate: raw.hireDate,
-        gender: genderVal,
+        gender: raw.gender ? raw.gender : null,
         email: raw.email.trim() || null,
         profileImage: this.selectedProfileImage(),
         organizationId,
@@ -398,24 +536,32 @@ export class EmployeeFormComponent implements OnInit, OnDestroy {
 
       this.employeeService
         .createEmployee(request, inlineFormErrors().context)
+        .pipe(finalize(() => this.isSubmitting.set(false)))
         .subscribe({
-        next: () => {
-          this.toastTone.set('success');
-          this.toastMessage.set('کارمند جدید با موفقیت ثبت شد.');
-          setTimeout(() => {
+          next: () => {
+            this.toast.showSuccess('کارمند جدید با موفقیت ثبت شد.');
             this.router.navigate([this.basePath()]);
-          }, 1000);
-        },
-        error: (err) => {
-          this.isSubmitting.set(false);
-          this.handleDuplicateErrors(err);
-        },
-      });
+          },
+          error: (err) => {
+            this.handleServerErrors(err);
+          },
+        });
     }
   }
 
+  getEmployeeName(emp: EmployeeResponseDto): string {
+    const name = `${emp.firstName ?? ''} ${emp.lastName ?? ''}`.trim();
+    return name || 'ثبت نشده';
+  }
+
+  get backLink(): string[] {
+    return this.isEditMode() && this.employeeId
+      ? [this.basePath(), this.employeeId]
+      : [this.basePath()];
+  }
+
   cancel(): void {
-    this.router.navigate([this.basePath()]);
+    this.router.navigate(this.backLink);
   }
 
   ngOnDestroy(): void {

@@ -6,6 +6,7 @@ import { describe, beforeEach, it, expect, vi } from 'vitest';
 import { EmployeeListComponent } from './employee-list.component';
 import { EmployeeService } from '../../services/employee.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
 
 describe('EmployeeListComponent', () => {
@@ -35,6 +36,12 @@ describe('EmployeeListComponent', () => {
     updateEmployee: vi.fn().mockReturnValue(of(mockEmployee)),
   };
 
+  const mockNotificationService = {
+    showSuccess: vi.fn(),
+    showError: vi.fn(),
+    showInfo: vi.fn(),
+  };
+
   const mockAuthService = {
     userDetails: vi.fn().mockReturnValue({
       id: 'usr-1',
@@ -55,6 +62,7 @@ describe('EmployeeListComponent', () => {
         provideRouter([]),
         { provide: EmployeeService, useValue: mockEmployeeService },
         { provide: AuthService, useValue: mockAuthService },
+        { provide: NotificationService, useValue: mockNotificationService },
       ],
     }).compileComponents();
 
@@ -80,31 +88,51 @@ describe('EmployeeListComponent', () => {
     expect(component.filteredEmployees().length).toBe(0);
   });
 
-  it('should ask for confirmation and only then toggle the employee status', () => {
+  it('should filter by status and reset the page on filter change', () => {
     fixture.detectChanges();
-
-    component.requestToggleActive(mockEmployee);
-    expect(component.pendingStatus()?.id).toBe('emp-1');
-    expect(mockEmployeeService.deactivateEmployee).not.toHaveBeenCalled();
-
-    component.confirmToggleActive();
-    expect(mockEmployeeService.deactivateEmployee).toHaveBeenCalledWith('emp-1', undefined);
-    expect(component.employees()[0].isActive).toBe(false);
-    expect(component.pendingStatus()).toBeNull();
+    component.setFilter('inactive');
+    expect(component.filteredEmployees().length).toBe(0);
+    component.setFilter('active');
+    expect(component.filteredEmployees().length).toBe(1);
+    expect(component.page()).toBe(1);
   });
 
-  it('should keep the current status when the toggle API fails', () => {
+  it('should ask for confirmation and only then activate an inactive employee', () => {
+    const inactiveEmployee = { ...mockEmployee, isActive: false };
+    mockEmployeeService.getEmployees.mockReturnValueOnce(of([inactiveEmployee]));
     fixture.detectChanges();
-    mockEmployeeService.deactivateEmployee.mockReturnValueOnce(
+
+    component.requestStatusChange(inactiveEmployee);
+    expect(component.pendingStatus()?.id).toBe('emp-1');
+    expect(mockEmployeeService.activateEmployee).not.toHaveBeenCalled();
+
+    component.confirmStatusChange();
+    expect(mockEmployeeService.activateEmployee).toHaveBeenCalledWith('emp-1');
+    expect(component.employees()[0].isActive).toBe(true);
+    expect(component.pendingStatus()).toBeNull();
+    expect(mockNotificationService.showSuccess).toHaveBeenCalled();
+  });
+
+  it('should keep the current status when the activation API fails', () => {
+    const inactiveEmployee = { ...mockEmployee, isActive: false };
+    mockEmployeeService.getEmployees.mockReturnValueOnce(of([inactiveEmployee]));
+    fixture.detectChanges();
+    mockEmployeeService.activateEmployee.mockReturnValueOnce(
       throwError(() => ({ status: 403, error: { detail: 'شما دسترسی لازم را ندارید.' } }))
     );
 
-    component.requestToggleActive(mockEmployee);
-    component.confirmToggleActive();
+    component.requestStatusChange(inactiveEmployee);
+    component.confirmStatusChange();
 
-    expect(component.employees()[0].isActive).toBe(true);
+    expect(component.employees()[0].isActive).toBe(false);
     expect(component.pendingStatus()).toBeNull();
-    expect(component.actionError()).toBe('شما دسترسی لازم را ندارید.');
+    expect(mockNotificationService.showError).toHaveBeenCalledWith('شما دسترسی لازم را ندارید.');
+  });
+
+  it('should not open the activation dialog for an active employee', () => {
+    fixture.detectChanges();
+    component.requestStatusChange(mockEmployee);
+    expect(component.pendingStatus()).toBeNull();
   });
 
   it('should handle error when loading employees fails', () => {

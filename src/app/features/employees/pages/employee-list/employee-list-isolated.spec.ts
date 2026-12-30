@@ -5,6 +5,7 @@ import { EmployeeListComponent } from './employee-list.component';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
 import { EmployeeService } from '../../services/employee.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 
 describe('EmployeeListComponent (Isolated Unit Tests)', () => {
   const mockEmployee: EmployeeResponseDto = {
@@ -27,6 +28,7 @@ describe('EmployeeListComponent (Isolated Unit Tests)', () => {
     const injector = createEnvironmentInjector([
       { provide: EmployeeService, useValue: {} },
       { provide: AuthService, useValue: {} },
+      { provide: NotificationService, useValue: { showSuccess: () => {}, showError: () => {} } },
       { provide: require('@angular/router').Router, useValue: { url: '/center-manager/employees' } },
     ], {} as EnvironmentInjector);
 
