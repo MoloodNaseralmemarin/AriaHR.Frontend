@@ -8,6 +8,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PersianDateService } from '../../../../core/services/persian-date.service';
+import { ReleaseNotificationService } from '../../../../core/services/release-notification.service';
 import { SummaryCardComponent } from '../../../../shared/components/summary-card/summary-card.component';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge.component';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
@@ -68,6 +69,7 @@ export class DashboardComponent implements OnInit {
   private readonly attendanceService = inject(AttendanceService);
   private readonly leaveRequestService = inject(LeaveRequestService);
   private readonly notificationsService = inject(NotificationsApiService);
+  private readonly releaseNotification = inject(ReleaseNotificationService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   readonly managerNameSignal = computed(() => {
@@ -176,6 +178,10 @@ export class DashboardComponent implements OnInit {
     this.loadNotifications();
     this.loadPendingCorrectionRequests();
     this.loadEmployeeContext();
+
+    // Show the What's New modal shortly after the dashboard starts loading.
+    // Persistence in ReleaseNotificationService ensures it is not repeated.
+    this.releaseNotification?.tryShow(['CenterManager']);
   }
 
   loadDashboardMetrics(): void {
