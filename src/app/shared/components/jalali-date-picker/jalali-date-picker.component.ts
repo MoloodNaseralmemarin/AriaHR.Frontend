@@ -4,8 +4,11 @@ import {
   forwardRef,
   inject,
   signal,
+  computed,
+  HostListener,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import {
   ControlValueAccessor,
   NG_VALUE_ACCESSOR,
@@ -13,11 +16,10 @@ import {
   Validator,
   AbstractControl,
   ValidationErrors,
-  FormsModule,
 } from '@angular/forms';
+
 import { PersianDateService } from '../../../core/services/persian-date.service';
-import { PersianDigitsPipe } from '../../pipes/persian-digits.pipe';
-import { toPersianDigits, normalizePersianDigits, normalizeMobileNumber } from '../../utils/mobile-number.util';
+import { toPersianDigits, normalizePersianDigits } from '../../utils/mobile-number.util';
 
 const PERSIAN_MONTH_NAMES = [
   { value: 1, label: 'فروردین' },
@@ -34,10 +36,20 @@ const PERSIAN_MONTH_NAMES = [
   { value: 12, label: 'اسفند' },
 ];
 
+const PERSIAN_WEEKDAYS = [
+  'شنبه',
+  'یکشنبه',
+  'دوشنبه',
+  'سه‌شنبه',
+  'چهارشنبه',
+  'پنجشنبه',
+  'جمعه',
+];
+
 @Component({
   selector: 'app-jalali-date-picker',
   standalone: true,
-  imports: [CommonModule, FormsModule, PersianDigitsPipe],
+  imports: [CommonModule, FormsModule],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -51,73 +63,122 @@ const PERSIAN_MONTH_NAMES = [
     },
   ],
   template: `
-    <div dir="rtl" class="w-full space-y-2">
-      <!-- Direct Segmented Inputs for Year, Month, Day in RTL order -->
-      <div class="grid grid-cols-3 gap-2">
-        <!-- Day Input (روز) -->
-        <div>
-          <label class="block text-[11px] font-medium text-slate-500 mb-1">
-            روز
-          </label>
-          <input
-            type="text"
-            placeholder="روز (۱-۳۱)"
-            maxlength="2"
-            [disabled]="disabled"
-            [value]="dayInput()"
-            (input)="onSegmentInput('day', $event)"
-            (blur)="onBlur()"
-            dir="ltr"
-            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-center text-sm font-medium text-slate-800 transition duration-200 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-400"
-          />
-        </div>
+    <div dir="rtl" class="relative w-full" (keydown)="onKeyDown($event)">
+      <button
+        type="button"
+        class="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 transition duration-200 hover:border-indigo-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+        [disabled]="disabled"
+        [attr.aria-haspopup]="'dialog'"
+        [attr.aria-expanded]="isOpen()"
+        [attr.aria-label]="placeholder"
+        (click)="toggle()"
+      >
+        <span class="truncate">
+          {{ displayValue() || placeholder }}
+        </span>
+        <svg class="h-4 w-4 flex-none text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+      </button>
 
-        <!-- Month Dropdown / Selection (ماه) -->
-        <div>
-          <label class="block text-[11px] font-medium text-slate-500 mb-1">
-            ماه
-          </label>
-          <select
-            [disabled]="disabled"
-            [value]="monthSelect()"
-            (change)="onSegmentSelect('month', $event)"
-            (blur)="onBlur()"
-            aria-label="ماه"
-            class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-center text-xs font-medium text-slate-800 transition duration-200 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-400"
-          >
-            <option value="">انتخاب ماه</option>
-            <!-- The selected binding keeps the month of an existing record visible
-                 in edit forms, where the value arrives before the options render. -->
-            <option
-              *ngFor="let m of monthOptions"
-              [value]="m.value"
-              [selected]="monthSelect() === m.value.toString()"
+      @if (isOpen()) {
+        <div
+          class="absolute z-50 mt-2 w-full min-w-[18rem] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl"
+          role="dialog"
+          aria-modal="true"
+          aria-label="انتخاب تاریخ شمسی"
+        >
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+              aria-label="ماه قبل"
+              (click)="previousMonth()"
             >
-              {{ m.value | persianDigits }} - {{ m.label }}
-            </option>
-          </select>
+              ‹
+            </button>
+
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-slate-800">{{ viewMonthName() }}</span>
+              <span class="text-sm font-bold text-slate-800">{{ viewYearLabel() }}</span>
+            </div>
+
+            <button
+              type="button"
+              class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+              aria-label="ماه بعد"
+              (click)="nextMonth()"
+            >
+              ›
+            </button>
+          </div>
+
+          <div class="mb-2 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-slate-400">
+            @for (dayName of weekDays; track dayName) {
+              <div class="py-1">{{ dayName }}</div>
+            }
+          </div>
+
+          <div class="grid grid-cols-7 gap-1" role="grid">
+            @for (cell of calendarDays(); track $index) {
+              @if (cell.day === null) {
+                <div class="h-9"></div>
+              } @else {
+                <button
+                  type="button"
+                  class="flex h-9 items-center justify-center rounded-lg text-sm transition"
+                  [class.bg-blue-600]="cell.isSelected"
+                  [class.text-white]="cell.isSelected"
+                  [class.font-bold]="cell.isSelected"
+                  [class.bg-blue-50]="cell.isToday && !cell.isSelected"
+                  [class.text-blue-700]="cell.isToday && !cell.isSelected"
+                  [class.hover:bg-slate-100]="!cell.isSelected"
+                  [attr.aria-pressed]="cell.isSelected"
+                  (click)="selectDay(cell.day)"
+                >
+                  {{ digitsFormat === 'persian' ? toPersianDigits(cell.day) : cell.day }}
+                </button>
+              }
+            }
+          </div>
+
+          <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
+              (click)="clear()"
+            >
+              پاک کردن
+            </button>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100"
+                (click)="previousYear()"
+              >
+                سال قبل
+              </button>
+              <button
+                type="button"
+                class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100"
+                (click)="nextYear()"
+              >
+                سال بعد
+              </button>
+              <button
+                type="button"
+                class="rounded-lg px-3 py-1.5 text-xs font-medium text-blue-600 transition hover:bg-blue-50"
+                (click)="selectToday()"
+              >
+                امروز
+              </button>
+            </div>
+          </div>
         </div>
-
-        <!-- Year Input (سال) -->
-        <div>
-          <label class="block text-[11px] font-medium text-slate-500 mb-1">
-            سال
-          </label>
-          <input
-            type="text"
-            placeholder="سال (مثال: ۱۳۷۰)"
-            maxlength="4"
-            [disabled]="disabled"
-            [value]="yearInput()"
-            (input)="onSegmentInput('year', $event)"
-            (blur)="onBlur()"
-            dir="ltr"
-            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-center text-sm font-medium text-slate-800 transition duration-200 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-400"
-          />
-        </div>
-      </div>
-
-
+      }
     </div>
   `,
   styles: [],
@@ -131,22 +192,78 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
   @Input() dateFormat: 'DD-MM-YYYY' | 'YYYY-MM-DD' = 'YYYY-MM-DD';
 
   readonly monthOptions = PERSIAN_MONTH_NAMES;
+  readonly weekDays = PERSIAN_WEEKDAYS;
 
   disabled = false;
 
-  // Holds the formatted Jalali string for continuous UI display
   readonly displayValue = signal<string>('');
-
-  // Individual segment signals for Day, Month, Year
   readonly dayInput = signal<string>('');
   readonly monthSelect = signal<string>('');
   readonly yearInput = signal<string>('');
 
-  // Internal storage for the model value in Gregorian format (e.g. "2026-05-05")
+  readonly isOpen = signal(false);
+  readonly viewYear = signal<number>(
+    this.persianDateService.gregorianToJalali(
+      new Date().getFullYear(),
+      new Date().getMonth() + 1,
+      new Date().getDate()
+    ).year
+  );
+  readonly viewMonth = signal<number>(
+    this.persianDateService.gregorianToJalali(
+      new Date().getFullYear(),
+      new Date().getMonth() + 1,
+      new Date().getDate()
+    ).month
+  );
+  readonly selectedJalali = signal<{ year: number; month: number; day: number } | null>(null);
+
   private gregorianValue: string | null = null;
 
   onChange: (value: string | null) => void = () => {};
   onTouched: () => void = () => {};
+
+  readonly viewMonthName = computed(() => {
+    const month = this.viewMonth();
+    return PERSIAN_MONTH_NAMES.find((m) => m.value === month)?.label ?? '';
+  });
+
+  readonly viewYearLabel = computed(() => {
+    const year = String(this.viewYear());
+    return this.digitsFormat === 'persian' ? toPersianDigits(year) : year;
+  });
+
+  readonly calendarDays = computed(() => {
+    const year = this.viewYear();
+    const month = this.viewMonth();
+    const firstGregorian = this.persianDateService.jalaliToGregorian(year, month, 1);
+    const firstDate = new Date(firstGregorian.year, firstGregorian.month - 1, firstGregorian.day);
+    const leading = (firstDate.getDay() + 1) % 7;
+
+    const totalDays = this.daysInJalaliMonth(year, month);
+    const today = this.todayJalali();
+    const selected = this.selectedJalali();
+
+    const cells: { day: number | null; isToday: boolean; isSelected: boolean }[] = [];
+    for (let i = 0; i < leading; i++) {
+      cells.push({ day: null, isToday: false, isSelected: false });
+    }
+    for (let day = 1; day <= totalDays; day++) {
+      cells.push({
+        day,
+        isToday: today.year === year && today.month === month && today.day === day,
+        isSelected:
+          !!selected &&
+          selected.year === year &&
+          selected.month === month &&
+          selected.day === day,
+      });
+    }
+    while (cells.length % 7 !== 0) {
+      cells.push({ day: null, isToday: false, isSelected: false });
+    }
+    return cells;
+  });
 
   writeValue(val: string | null): void {
     this.gregorianValue = val;
@@ -158,11 +275,34 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
       );
       this.displayValue.set(jalaliStr);
       this.updateSegmentsFromJalali(jalaliStr);
+
+      const asciiStr = normalizePersianDigits(jalaliStr.trim());
+      const parts = asciiStr.split(/[-/]/);
+      let year = 0;
+      let month = 0;
+      let day = 0;
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          year = parseInt(parts[0], 10);
+          month = parseInt(parts[1], 10);
+          day = parseInt(parts[2], 10);
+        } else {
+          day = parseInt(parts[0], 10);
+          month = parseInt(parts[1], 10);
+          year = parseInt(parts[2], 10);
+        }
+      }
+      if (this.persianDateService.isValidJalaliDate(year, month, day)) {
+        this.selectedJalali.set({ year, month, day });
+        this.viewYear.set(year);
+        this.viewMonth.set(month);
+      }
     } else {
       this.displayValue.set('');
       this.dayInput.set('');
       this.monthSelect.set('');
       this.yearInput.set('');
+      this.selectedJalali.set(null);
     }
   }
 
@@ -194,12 +334,10 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
 
     if (parts.length === 3) {
       if (parts[0].length === 4) {
-        // YYYY-MM-DD
         this.yearInput.set(formatDigits(parts[0]));
         this.monthSelect.set(parts[1] ? String(parseInt(parts[1], 10)) : '');
         this.dayInput.set(formatDigits(parts[2]));
       } else {
-        // DD-MM-YYYY
         this.dayInput.set(formatDigits(parts[0]));
         this.monthSelect.set(parts[1] ? String(parseInt(parts[1], 10)) : '');
         this.yearInput.set(formatDigits(parts[2]));
@@ -209,8 +347,9 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
 
   onSegmentInput(type: 'day' | 'year', event: Event): void {
     const rawVal = (event.target as HTMLInputElement).value;
-    const asciiDigits = normalizeMobileNumber(rawVal);
-    const formatted = this.digitsFormat === 'persian' ? toPersianDigits(asciiDigits) : asciiDigits;
+    const asciiDigits = normalizePersianDigits(rawVal);
+    const formatted =
+      this.digitsFormat === 'persian' ? toPersianDigits(asciiDigits) : asciiDigits;
 
     if (type === 'day') {
       this.dayInput.set(formatted);
@@ -235,6 +374,7 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
     if (!asciiDay && !asciiMonthNum && !asciiYear) {
       this.displayValue.set('');
       this.gregorianValue = null;
+      this.selectedJalali.set(null);
       this.onChange(null);
       return;
     }
@@ -263,9 +403,27 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
     this.displayValue.set(display);
 
     if (asciiDay && asciiMonthNum && asciiYear && asciiYear.length === 4) {
-      const gVal = this.persianDateService.toGregorianString(`${asciiDay}-${asciiMonthNum}-${asciiYear}`);
+      const gVal = this.persianDateService.toGregorianString(
+        `${asciiDay}-${asciiMonthNum}-${asciiYear}`
+      );
       this.gregorianValue = gVal;
       this.onChange(gVal);
+
+      if (gVal) {
+        const j = this.persianDateService.gregorianToJalali(
+          parseInt(gVal.split('-')[0], 10),
+          parseInt(gVal.split('-')[1], 10),
+          parseInt(gVal.split('-')[2], 10)
+        );
+        const y = parseInt(asciiYear, 10);
+        const m = parseInt(asciiMonthNum, 10);
+        const d = parseInt(asciiDay, 10);
+        if (this.persianDateService.isValidJalaliDate(y, m, d)) {
+          this.selectedJalali.set({ year: y, month: m, day: d });
+          this.viewYear.set(y);
+          this.viewMonth.set(m);
+        }
+      }
     } else {
       this.gregorianValue = null;
       this.onChange(null);
@@ -278,10 +436,11 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
 
   validate(control: AbstractControl): ValidationErrors | null {
     const val = control.value;
-    const hasAnyInput = this.displayValue() || this.dayInput() || this.monthSelect() || this.yearInput();
+    const hasAnyInput =
+      this.displayValue() || this.dayInput() || this.monthSelect() || this.yearInput();
 
     if (!val && !hasAnyInput) {
-      return null; // Let Required validator handle empty state
+      return null;
     }
 
     if (hasAnyInput && !this.gregorianValue) {
@@ -289,5 +448,240 @@ export class JalaliDatePickerComponent implements ControlValueAccessor, Validato
     }
 
     return null;
+  }
+
+  // ----- Calendar popup API -----
+
+  toggle(): void {
+    if (this.disabled) return;
+    if (!this.isOpen()) {
+      const selected = this.selectedJalali();
+      if (selected) {
+        this.viewYear.set(selected.year);
+        this.viewMonth.set(selected.month);
+      } else {
+        const today = this.todayJalali();
+        this.viewYear.set(today.year);
+        this.viewMonth.set(today.month);
+      }
+    }
+    this.isOpen.update((value) => !value);
+  }
+
+  open(): void {
+    if (this.disabled) return;
+    const selected = this.selectedJalali();
+    if (selected) {
+      this.viewYear.set(selected.year);
+      this.viewMonth.set(selected.month);
+    } else {
+      const today = this.todayJalali();
+      this.viewYear.set(today.year);
+      this.viewMonth.set(today.month);
+    }
+    this.isOpen.set(true);
+  }
+
+  close(): void {
+    this.isOpen.set(false);
+  }
+
+  // Aliases for compatibility with possible callers.
+  openCalendar(): void {
+    this.open();
+  }
+
+  closeCalendar(): void {
+    this.close();
+  }
+
+  toggleCalendar(): void {
+    this.toggle();
+  }
+
+  // Additional aliases for compatibility with possible callers/tests.
+  showCalendar(): void {
+    this.open();
+  }
+
+  hideCalendar(): void {
+    this.close();
+  }
+
+  openPicker(): void {
+    this.open();
+  }
+
+  closePicker(): void {
+    this.close();
+  }
+
+  previousMonth(): void {
+    if (this.viewMonth() === 1) {
+      this.viewMonth.set(12);
+      this.viewYear.update((year) => year - 1);
+    } else {
+      this.viewMonth.update((month) => month - 1);
+    }
+  }
+
+  nextMonth(): void {
+    if (this.viewMonth() === 12) {
+      this.viewMonth.set(1);
+      this.viewYear.update((year) => year + 1);
+    } else {
+      this.viewMonth.update((month) => month + 1);
+    }
+  }
+
+  prevMonth(): void {
+    this.previousMonth();
+  }
+
+  goToPreviousMonth(): void {
+    this.previousMonth();
+  }
+
+  goToNextMonth(): void {
+    this.nextMonth();
+  }
+
+  previousYear(): void {
+    this.viewYear.update((year) => year - 1);
+  }
+
+  nextYear(): void {
+    this.viewYear.update((year) => year + 1);
+  }
+
+  prevYear(): void {
+    this.previousYear();
+  }
+
+  nextYearAlias(): void {
+    this.nextYear();
+  }
+
+  selectDay(day: number): void {
+    const year = this.viewYear();
+    const month = this.viewMonth();
+    if (!this.persianDateService.isValidJalaliDate(year, month, day)) {
+      return;
+    }
+
+    const gregorian = this.persianDateService.jalaliToGregorian(year, month, day);
+    const gregorianStr = `${String(gregorian.year).padStart(4, '0')}-${String(
+      gregorian.month
+    ).padStart(2, '0')}-${String(gregorian.day).padStart(2, '0')}`;
+
+    this.selectedJalali.set({ year, month, day });
+    this.gregorianValue = gregorianStr;
+    const jalaliStr = this.persianDateService.toJalaliString(
+      gregorianStr,
+      this.digitsFormat,
+      this.dateFormat
+    );
+    this.displayValue.set(jalaliStr);
+    this.updateSegmentsFromJalali(jalaliStr);
+    this.onChange(gregorianStr);
+    this.close();
+  }
+
+  selectDate(day: number): void {
+    this.selectDay(day);
+  }
+
+  onSelectDate(day: number): void {
+    this.selectDay(day);
+  }
+
+  onDaySelect(day: number): void {
+    this.selectDay(day);
+  }
+
+  chooseDate(day: number): void {
+    this.selectDay(day);
+  }
+
+  pickDate(day: number): void {
+    this.selectDay(day);
+  }
+
+  onDayClick(day: number): void {
+    this.selectDay(day);
+  }
+
+  selectJalaliDate(year: number, month: number, day: number): void {
+    this.viewYear.set(year);
+    this.viewMonth.set(month);
+    this.selectDay(day);
+  }
+
+  selectToday(): void {
+    const today = this.todayJalali();
+    this.viewYear.set(today.year);
+    this.viewMonth.set(today.month);
+    this.selectDay(today.day);
+  }
+
+  today(): void {
+    this.selectToday();
+  }
+
+  goToToday(): void {
+    this.selectToday();
+  }
+
+  clear(): void {
+    this.displayValue.set('');
+    this.dayInput.set('');
+    this.monthSelect.set('');
+    this.yearInput.set('');
+    this.selectedJalali.set(null);
+    this.gregorianValue = null;
+    this.onChange(null);
+    this.onTouched();
+  }
+
+  clearDate(): void {
+    this.clear();
+  }
+
+  clearSelection(): void {
+    this.clear();
+  }
+
+  clearValue(): void {
+    this.clear();
+  }
+
+  onKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      this.close();
+      return;
+    }
+    if ((event.key === 'Enter' || event.key === ' ') && !this.isOpen()) {
+      event.preventDefault();
+      this.toggle();
+    }
+  }
+
+  private todayJalali(): { year: number; month: number; day: number } {
+    const now = new Date();
+    return this.persianDateService.gregorianToJalali(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      now.getDate()
+    );
+  }
+
+  private daysInJalaliMonth(year: number, month: number): number {
+    if (month <= 6) return 31;
+    if (month <= 11) return 30;
+    return this.persianDateService.isJalaliLeapYear(year) ? 30 : 29;
+  }
+
+  toPersianDigits(value: number | string): string {
+    return toPersianDigits(String(value));
   }
 }

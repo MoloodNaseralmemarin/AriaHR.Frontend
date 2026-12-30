@@ -11,12 +11,14 @@ import {
 } from '../../models/attendance-correction.models';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { ToastComponent, ToastTone } from '../../../../shared/components/toast/toast.component';
+import { JalaliDatePickerComponent } from '../../../../shared/components/jalali-date-picker/jalali-date-picker.component';
+import { JalaliDateTimePickerComponent } from '../../../../shared/components/jalali-datetime-picker/jalali-datetime-picker.component';
 import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
 
 @Component({
   selector: 'app-employee-correction-requests',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, EmptyStateComponent, ToastComponent, JalaliPipe],
+  imports: [CommonModule, ReactiveFormsModule, EmptyStateComponent, ToastComponent, JalaliPipe, JalaliDatePickerComponent, JalaliDateTimePickerComponent],
   template: `
     <div class="space-y-6">
       <app-toast [message]="toastMessage()" [tone]="toastTone()"></app-toast>
@@ -41,16 +43,16 @@ import { JalaliPipe } from '../../../../shared/pipes/jalali.pipe';
               </select>
             </div>
             <div>
-              <label class="mb-1 block text-xs font-semibold text-slate-700">تاریخ حضور (میلادی)</label>
-              <input type="date" formControlName="attendanceDate" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+              <label class="mb-1 block text-xs font-semibold text-slate-700">تاریخ حضور</label>
+              <app-jalali-date-picker formControlName="attendanceDate"></app-jalali-date-picker>
             </div>
             <div>
-              <label class="mb-1 block text-xs font-semibold text-slate-700">زمان ورود درخواستی (UTC)</label>
-              <input type="datetime-local" formControlName="requestedCheckIn" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+              <label class="mb-1 block text-xs font-semibold text-slate-700">زمان ورود درخواستی</label>
+              <app-jalali-datetime-picker formControlName="requestedCheckIn"></app-jalali-datetime-picker>
             </div>
             <div>
-              <label class="mb-1 block text-xs font-semibold text-slate-700">زمان خروج درخواستی (UTC)</label>
-              <input type="datetime-local" formControlName="requestedCheckOut" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+              <label class="mb-1 block text-xs font-semibold text-slate-700">زمان خروج درخواستی</label>
+              <app-jalali-datetime-picker formControlName="requestedCheckOut"></app-jalali-datetime-picker>
             </div>
           </div>
           <div>
