@@ -44,12 +44,15 @@ export class EmployeeService {
    * `organizationId` is a `SystemAdmin`-only query parameter; `CenterManager`
    * calls omit it and the server uses the token claim.
    */
-  getEmployees(organizationId?: string): Observable<EmployeeResponseDto[]> {
+  getEmployees(
+    organizationId?: string,
+    context?: HttpContext
+  ): Observable<EmployeeResponseDto[]> {
     const params = organizationId
       ? new HttpParams().set('organizationId', organizationId)
       : undefined;
     return this.http
-      .get<unknown>(this.employeesUrl, params ? { params } : {})
+      .get<unknown>(this.employeesUrl, { params, context })
       .pipe(map((response) => normalizeEmployeeList(response)));
   }
 
@@ -96,7 +99,8 @@ export class EmployeeService {
     formData.append('nationalCode', request.nationalCode);
     formData.append('birthDate', request.birthDate);
     formData.append('hireDate', request.hireDate);
-    if (request.gender) {
+    // An explicit empty value clears an optional gender; undefined leaves it unchanged.
+    if (request.gender !== undefined && request.gender !== null) {
       formData.append('gender', request.gender);
     }
     if (request.isActive !== undefined) {

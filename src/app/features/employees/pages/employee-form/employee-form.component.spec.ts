@@ -6,6 +6,7 @@ import { describe, beforeEach, it, expect, vi } from 'vitest';
 import { EmployeeFormComponent } from './employee-form.component';
 import { EmployeeService } from '../../services/employee.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { EmployeeResponseDto } from '../../models/employee-response.dto';
 
 describe('EmployeeFormComponent', () => {
@@ -45,6 +46,11 @@ describe('EmployeeFormComponent', () => {
     getUserRole: vi.fn().mockReturnValue('CenterManager'),
   };
 
+  const mockNotificationService = {
+    showSuccess: vi.fn(),
+    showError: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
 
@@ -54,6 +60,7 @@ describe('EmployeeFormComponent', () => {
         provideRouter([]),
         { provide: EmployeeService, useValue: mockEmployeeService },
         { provide: AuthService, useValue: mockAuthService },
+        { provide: NotificationService, useValue: mockNotificationService },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -86,7 +93,6 @@ describe('EmployeeFormComponent', () => {
   });
 
   it('should submit valid form in create mode', () => {
-    vi.useFakeTimers();
     fixture.detectChanges();
     const navigateSpy = vi.spyOn(router, 'navigate');
 
@@ -115,11 +121,8 @@ describe('EmployeeFormComponent', () => {
       hireDate: '2023-01-01',
       profileImage: null,
     }, expect.anything());
-    expect(component.toastMessage()).toBe('کارمند جدید با موفقیت ثبت شد.');
-
-    vi.advanceTimersByTime(1000);
+    expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('کارمند جدید با موفقیت ثبت شد.');
     expect(navigateSpy).toHaveBeenCalledWith(['/center-manager/employees']);
-    vi.useRealTimers();
   });
 
   it('should map a duplicate field message onto its control instead of a global banner', () => {
