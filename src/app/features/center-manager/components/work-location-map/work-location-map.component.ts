@@ -26,29 +26,14 @@ import {
 } from '../../utils/reverse-geocode.util';
 import {
   WORK_LOCATION_ASSET_LOAD_TIMEOUT_MS,
-  WORK_LOCATION_CONTAINER_SIZE_TIMEOUT_MS,
   WORK_LOCATION_CURRENT_LOCATION_ZOOM,
   WORK_LOCATION_DEFAULT_RADIUS_METERS,
   WORK_LOCATION_DEFAULT_ZOOM,
   WORK_LOCATION_GEOLOCATION_TIMEOUT_MS,
   WORK_LOCATION_MAP_CENTER,
-  WORK_LOCATION_MAP_READY_TIMEOUT_MS,
   WORK_LOCATION_MAX_RADIUS_METERS,
   WORK_LOCATION_MIN_RADIUS_METERS,
 } from '../../utils/work-location.constants';
-import {
-  NESHAN_SDK_VERSION,
-  NeshanAssetLoadError,
-  describeMapFailure,
-  extractProviderErrorCode,
-  loadNeshanSdk,
-  type MapFailureCode,
-  type MapFailureInfo,
-} from '../../utils/neshan-loader.util';
-import {
-  hostnameOfUrl,
-  recordMapDiagnostic,
-} from '../../utils/map-diagnostics.util';
 import { PersianDigitsPipe } from '../../../../shared/pipes/persian-digits.pipe';
 
 export interface WorkLocationPoint {
@@ -56,24 +41,19 @@ export interface WorkLocationPoint {
   lng: number;
 }
 
-interface DevicePosition {
-  lat: number;
-  lng: number;
-  accuracy: number;
-}
-
-declare const L: any;
+/**
+ * Official Neshan Leaflet SDK (Leaflet 1.9.4 + Neshan map integration).
+ * The SDK loads the Neshan basemap itself, so the application must not configure
+ * a tile URL by hand (the previous raster.neshan.org host no longer resolves).
+ */
+const NESHAN_SDK_CSS_URL =
+  'https://static.neshan.org/sdk/leaflet/v1.9.4/neshan-sdk/v1.0.8/index.css';
+const NESHAN_SDK_JS_URL =
+  'https://static.neshan.org/sdk/leaflet/v1.9.4/neshan-sdk/v1.0.8/index.js';
 
 const ADDRESS_UNAVAILABLE_MESSAGE = 'آدرس این نقطه در دسترس نیست.';
-const TILE_WARNING_MESSAGE =
-  'بارگذاری برخی از تصاویر نقشه نشان انجام نشد. دسترسی دامنه یا اتصال شبکه را بررسی کنید.';
 
-class MapContainerSizeError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'MapContainerSizeError';
-  }
-}
+declare const L: any;
 
 /**
  * Shared interactive map used by both the create and edit work-location pages.
@@ -82,10 +62,6 @@ class MapContainerSizeError extends Error {
  * reverse geocoding, browser geolocation and cleanup), so the pages only keep
  * form state. The component is deliberately standalone to keep the lazy-loaded
  * WorkLocations chunk independent from the rest of the center-manager module.
- *
- * Map rendering and browser geolocation are independent: a failed map never
- * blocks the geolocation permission flow, and a GPS reading is never treated
- * as a selected work location (the manager still picks the point explicitly).
  */
 @Component({
   selector: 'app-work-location-map',
@@ -109,14 +85,11 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
 
   readonly isMapLoading = signal(true);
   readonly mapError = signal<string | null>(null);
-  readonly mapErrorHint = signal<string | null>(null);
-  readonly mapErrorCode = signal<string | null>(null);
   readonly mapWarning = signal<string | null>(null);
   readonly isResolvingAddress = signal(false);
   readonly resolvedAddress = signal<string | null>(null);
   readonly isLocatingCurrentPosition = signal(false);
   readonly locationError = signal<string | null>(null);
-  readonly devicePositionNotice = signal<string | null>(null);
   readonly selectedLocation = signal<WorkLocationPoint | null>(null);
 
   private mapInstance: any = null;
@@ -126,30 +99,8 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
   private currentPositionMarker: any = null;
   private accuracyCircle: any = null;
   private initialized = false;
-  private destroyed = false;
-
-  /** Monotonic token; stale async work from an older attempt is ignored. */
-  private attemptId = 0;
-  private mapStartedAt = 0;
-  private mapReady = false;
-  private tilesLoaded = 0;
-  private tileErrors = 0;
-  private providerCode: number | null = null;
-  private mapReadyTimer: number | null = null;
-  private resizeInvalidateTimer: number | null = null;
-  private resizeObserver: ResizeObserver | null = null;
-  private sizeWaitCleanup: (() => void) | null = null;
-
-  private devicePosition: DevicePosition | null = null;
-  private pendingDeviceFocus = false;
 
   private readonly addressRequests = new Subject<WorkLocationPoint | null>();
-
-  private readonly onDocumentVisibilityChange = (): void => {
-    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-      this.invalidateMapSize();
-    }
-  };
 
   constructor() {
     this.addressRequests
@@ -175,18 +126,11 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
               loading: false,
             })),
             catchError((error: unknown) => {
-              // Never swallow the provider's reason: record the code in the
-              // privacy-safe diagnostics and show the user an actionable message
+              // Never swallow the provider's reason: keep the code available in
+              // the console for support, and show the user an actionable message
               // (a rejected key scope, quota, network failure, ...).
               const failure = toReverseGeocodeFailure(error);
-              recordMapDiagnostic('reverse_geocode_failed', {
-                failure: {
-                  stage: 'reverse-geocode',
-                  reason: failure.reason,
-                  providerCode: failure.code,
-                  detail: failure.detail,
-                },
-              });
+              console.warn('[work-location-map] reverse geocoding failed:', failure);
               return of({
                 message: describeReverseGeocodeFailure(failure, this.currentHostname()),
                 loading: false,
@@ -203,9 +147,6 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
   }
 
   ngAfterViewInit(): void {
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', this.onDocumentVisibilityChange);
-    }
     this.initMap();
   }
 
@@ -220,32 +161,14 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
   }
 
   ngOnDestroy(): void {
-    this.destroyed = true;
-    this.attemptId += 1;
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', this.onDocumentVisibilityChange);
-    }
     this.addressRequests.complete();
     this.destroyMap();
   }
 
-  /**
-   * Retries map loading after a failure. It is a no-op while a load is already
-   * in flight, and the previous instance is always removed before a new one is
-   * created, so a retry can never produce duplicate map instances.
-   */
+  /** Retries map asset loading after a transient network failure. */
   retryMap(): void {
-    if (this.destroyed || this.isMapLoading()) {
-      return;
-    }
-
-    recordMapDiagnostic('map_retry_requested', { sdkVersion: NESHAN_SDK_VERSION });
-    this.attemptId += 1;
     this.destroyMap();
     this.initialized = false;
-    this.mapError.set(null);
-    this.mapErrorHint.set(null);
-    this.mapErrorCode.set(null);
     this.mapWarning.set(null);
     this.initMap();
   }
@@ -253,9 +176,6 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
   /**
    * Moves the map to the browser-reported position and marks it with its own dot
    * and accuracy circle, leaving the selection marker under the user's control.
-   * Geolocation works independently from map rendering; the reading is stored
-   * and drawn as soon as the map is ready. It is never used as a fallback
-   * selected work location.
    */
   useCurrentLocation(): void {
     if (this.disabled || this.isLocatingCurrentPosition()) {
@@ -263,7 +183,6 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
     }
 
     this.locationError.set(null);
-    this.devicePositionNotice.set(null);
 
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       this.locationError.set('مرورگر شما از قابلیت موقعیت مکانی پشتیبانی نمی‌کند.');
@@ -285,40 +204,12 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
         this.isLocatingCurrentPosition.set(false);
         const lat = this.roundCoordinate(position.coords.latitude);
         const lng = this.roundCoordinate(position.coords.longitude);
-        const accuracy = position.coords.accuracy;
 
-        this.devicePosition = { lat, lng, accuracy };
-
-        if (this.mapInstance && this.mapReady) {
-          this.showCurrentPosition(lat, lng, accuracy);
-          this.focusMapOn(lat, lng, WORK_LOCATION_CURRENT_LOCATION_ZOOM);
-          this.pendingDeviceFocus = false;
-          this.devicePositionNotice.set(null);
-        } else {
-          this.pendingDeviceFocus = true;
-          this.devicePositionNotice.set(
-            this.mapError()
-              ? 'موقعیت فعلی شما دریافت شد، اما نقشه در دسترس نیست. برای انتخاب محل کار، ابتدا نقشه را دوباره بارگذاری کنید.'
-              : 'موقعیت فعلی شما دریافت شد؛ به‌محض آماده‌شدن نقشه روی آن نمایش داده می‌شود.'
-          );
-        }
+        this.showCurrentPosition(lat, lng, position.coords.accuracy);
+        this.focusMapOn(lat, lng, WORK_LOCATION_CURRENT_LOCATION_ZOOM);
       },
       (error) => {
         this.isLocatingCurrentPosition.set(false);
-
-        const reason =
-          error.code === error.PERMISSION_DENIED
-            ? 'permission-denied'
-            : error.code === error.POSITION_UNAVAILABLE
-              ? 'position-unavailable'
-              : error.code === error.TIMEOUT
-                ? 'timeout'
-                : 'unknown';
-
-        // Only the failure category is recorded; coordinates are never logged.
-        recordMapDiagnostic('geolocation_failed', {
-          failure: { stage: 'geolocation', reason },
-        });
 
         if (error.code === error.PERMISSION_DENIED) {
           this.locationError.set(
@@ -363,9 +254,6 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
   reset(): void {
     this.clearSelection();
     this.locationError.set(null);
-    this.devicePositionNotice.set(null);
-    this.devicePosition = null;
-    this.pendingDeviceFocus = false;
 
     if (this.mapInstance) {
       if (this.currentPositionMarker) {
@@ -434,520 +322,146 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
     return window.location?.hostname || null;
   }
 
-  private isCurrentAttempt(attempt: number): boolean {
-    return !this.destroyed && attempt === this.attemptId;
-  }
-
   private initMap(): void {
-    if (this.destroyed || this.initialized) {
+    if (this.initialized) {
       return;
     }
-
     this.initialized = true;
-    const attempt = ++this.attemptId;
-    this.mapStartedAt = Date.now();
-    this.mapReady = false;
-    this.tilesLoaded = 0;
-    this.tileErrors = 0;
-    this.providerCode = null;
-
     this.isMapLoading.set(true);
     this.mapError.set(null);
-    this.mapErrorHint.set(null);
-    this.mapErrorCode.set(null);
-    this.mapWarning.set(null);
 
-    recordMapDiagnostic('map_init_started', {
-      attempt,
-      mapStatus: 'loading',
-      sdkVersion: NESHAN_SDK_VERSION,
-    });
-
-    const apiKey = environment.neshanMapApiKey?.trim();
+    const apiKey = environment.neshanMapApiKey;
     if (!apiKey) {
-      this.failMap(attempt, {
-        code: 'MAP_NOT_CONFIGURED',
-        stage: 'config',
-        detail: 'neshanMapApiKey is empty.',
-      });
+      this.initialized = false;
+      this.mapError.set(
+        'کلید API نقشه نشان تنظیم نشده است. لطفاً کلید neshanMapApiKey را در فایل تنظیمات پروژه وارد کنید.'
+      );
+      this.isMapLoading.set(false);
       return;
     }
 
-    void this.initializeMap(attempt, apiKey);
-  }
-
-  private async initializeMap(attempt: number, apiKey: string): Promise<void> {
-    try {
-      await loadNeshanSdk(WORK_LOCATION_ASSET_LOAD_TIMEOUT_MS);
-      if (!this.isCurrentAttempt(attempt)) {
-        return;
-      }
-
-      recordMapDiagnostic('sdk_assets_loaded', {
-        attempt,
-        mapStatus: 'loading',
-        sdkVersion: NESHAN_SDK_VERSION,
-        elapsedMs: Date.now() - this.mapStartedAt,
-      });
-
-      const container = this.mapContainer?.nativeElement;
-      if (!container) {
-        this.failMap(attempt, {
-          code: 'MAP_CONTAINER_SIZE',
-          stage: 'container',
-          detail: 'Map container element is missing.',
-        });
-        return;
-      }
-
-      // Wait for a real layout size: a hidden or not-yet-laid-out container
-      // produces a map with broken tiles and controls.
-      await this.waitForContainerSize(container, attempt);
-      if (!this.isCurrentAttempt(attempt)) {
-        return;
-      }
-
-      this.createMap(container, apiKey, attempt);
-    } catch (error) {
-      if (!this.isCurrentAttempt(attempt)) {
-        return;
-      }
-      this.failMap(attempt, this.classifyInitError(error));
-    }
-  }
-
-  private classifyInitError(error: unknown): MapFailureInfo {
-    if (error instanceof NeshanAssetLoadError) {
-      const failure = error.failure;
-      let code: MapFailureCode;
-      switch (failure.stage) {
-        case 'css':
-          code = 'MAP_SDK_CSS_FAILED';
-          break;
-        case 'timeout':
-          code = 'MAP_SDK_TIMEOUT';
-          break;
-        case 'global':
-          code = 'MAP_SDK_GLOBAL_MISSING';
-          break;
-        case 'script':
-        case 'unavailable':
-        default:
-          code = 'MAP_SDK_SCRIPT_FAILED';
-          break;
-      }
-      return {
-        code,
-        stage: `assets:${failure.stage}`,
-        detail: failure.detail,
-      };
-    }
-
-    if (error instanceof MapContainerSizeError) {
-      return { code: 'MAP_CONTAINER_SIZE', stage: 'container', detail: error.message };
-    }
-
-    return {
-      code: 'MAP_INIT_FAILED',
-      stage: 'map-init',
-      providerCode: extractProviderErrorCode(error),
-      detail: error instanceof Error ? error.message : String(error),
-    };
-  }
-
-  private waitForContainerSize(container: HTMLElement, attempt: number): Promise<void> {
-    if (this.hasValidContainerSize(container)) {
-      return Promise.resolve();
-    }
-
-    return new Promise<void>((resolve, reject) => {
-      let settled = false;
-      let observer: ResizeObserver | null = null;
-      let interval = 0;
-      let timeout = 0;
-      let cancel: () => void = () => undefined;
-
-      const cleanup = (): void => {
-        if (interval) window.clearInterval(interval);
-        if (timeout) window.clearTimeout(timeout);
-        observer?.disconnect();
-        if (this.sizeWaitCleanup === cancel) {
-          this.sizeWaitCleanup = null;
-        }
-      };
-
-      const succeed = (): void => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        resolve();
-      };
-
-      const fail = (error: Error): void => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(error);
-      };
-
-      cancel = (): void => fail(new MapContainerSizeError('Map initialization was cancelled.'));
-
-      const check = (): void => {
-        if (settled) return;
-        if (!this.isCurrentAttempt(attempt)) {
-          cancel();
+    this.loadNeshanLeafletAssets()
+      .then(() => {
+        if (!this.mapContainer?.nativeElement) {
+          this.isMapLoading.set(false);
           return;
         }
-        if (this.hasValidContainerSize(container)) {
-          succeed();
+
+        this.mapInstance = L.map(this.mapContainer.nativeElement, {
+          key: apiKey,
+          maptype: 'neshan',
+          poi: true,
+          traffic: false,
+          center: WORK_LOCATION_MAP_CENTER,
+          zoom: WORK_LOCATION_DEFAULT_ZOOM,
+        });
+
+        // The official Neshan SDK renders the Neshan basemap itself (host, tile
+        // encoding and styling are owned by the SDK), so no manual tile URL is
+        // configured here.
+        let tileErrorReported = false;
+        this.mapInstance.on('tileerror', () => {
+          if (tileErrorReported) {
+            return;
+          }
+          tileErrorReported = true;
+          // A tile failure does not make the map unusable: the user can still move
+          // the viewport or choose a point. Show a non-blocking warning instead of
+          // covering the map with an error overlay.
+          this.mapWarning.set(
+            'بارگذاری برخی تایل‌های نقشه نشان انجام نشد. دسترسی دامنه یا اتصال شبکه را بررسی کنید.'
+          );
+        });
+
+        this.mapInstance.on('click', (event: any) => {
+          this.selectLocation(event.latlng.lat, event.latlng.lng);
+        });
+
+        // A container that was hidden or resized while the SDK loaded keeps a stale
+        // size, which shows only part of the map. Recompute once after mounting.
+        if (typeof this.mapInstance.invalidateSize === 'function') {
+          setTimeout(() => this.mapInstance?.invalidateSize?.(), 0);
         }
+
+        this.isMapLoading.set(false);
+
+        const point = this.selectedLocation();
+        if (point) {
+          this.drawSelection(point);
+          this.focusMapOn(point.lat, point.lng, WORK_LOCATION_CURRENT_LOCATION_ZOOM);
+        }
+      })
+      .catch(() => {
+        this.initialized = false;
+        this.isMapLoading.set(false);
+        this.mapError.set(
+          'خطا در بارگذاری نقشه نشان. لطفاً اتصال اینترنت یا تنظیمات کلید API را بررسی کنید.'
+        );
+      });
+  }
+
+  private loadNeshanLeafletAssets(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (typeof L !== 'undefined') {
+        resolve();
+        return;
+      }
+
+      const cssId = 'neshan-sdk-css';
+      if (!document.getElementById(cssId)) {
+        const link = document.createElement('link');
+        link.id = cssId;
+        link.rel = 'stylesheet';
+        link.href = NESHAN_SDK_CSS_URL;
+        document.head.appendChild(link);
+      }
+
+      let settled = false;
+      const settleResolve = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
+        if (typeof L === 'undefined') {
+          reject(new Error('Neshan SDK did not expose the Leaflet global.'));
+          return;
+        }
+        resolve();
+      };
+      const settleReject = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
+        reject(new Error('Neshan SDK assets could not be loaded.'));
       };
 
-      this.sizeWaitCleanup = cancel;
+      // A previous visit may have left the script tag behind (for example after an
+      // SPA navigation) and its `load` event never fires again, so the promise would
+      // hang forever. Resolve immediately when the tag already finished loading.
+      const timeoutId = window.setTimeout(settleReject, WORK_LOCATION_ASSET_LOAD_TIMEOUT_MS);
 
-      if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver(check);
-        observer.observe(container);
-      }
-      interval = window.setInterval(check, 100);
-      timeout = window.setTimeout(
-        () => fail(new MapContainerSizeError('Map container has zero size.')),
-        WORK_LOCATION_CONTAINER_SIZE_TIMEOUT_MS
-      );
+      const jsId = 'neshan-sdk-js';
+      const existingScript = document.getElementById(jsId) as HTMLScriptElement | null;
 
-      check();
-    });
-  }
-
-  private hasValidContainerSize(container: HTMLElement | null | undefined): boolean {
-    if (!container) {
-      return false;
-    }
-    // Unit-test stubs have no layout API; treat them as visible.
-    if (typeof container.getBoundingClientRect !== 'function') {
-      return true;
-    }
-    const rect = container.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0;
-  }
-
-  private createMap(container: HTMLDivElement, apiKey: string, attempt: number): void {
-    let map: any;
-    try {
-      map = L.map(container, {
-        key: apiKey,
-        maptype: 'neshan',
-        poi: true,
-        traffic: false,
-        center: WORK_LOCATION_MAP_CENTER,
-        zoom: WORK_LOCATION_DEFAULT_ZOOM,
-      });
-    } catch (error) {
-      this.failMap(attempt, {
-        code: 'MAP_INIT_FAILED',
-        stage: 'map-create',
-        providerCode: extractProviderErrorCode(error),
-        detail: error instanceof Error ? error.message : String(error),
-      });
-      return;
-    }
-
-    if (!this.isCurrentAttempt(attempt)) {
-      try {
-        map?.remove?.();
-      } catch {
-        // The stale instance is already unusable.
-      }
-      return;
-    }
-
-    this.mapInstance = map;
-
-    recordMapDiagnostic('map_created', {
-      attempt,
-      mapStatus: 'loading',
-      sdkVersion: NESHAN_SDK_VERSION,
-      elapsedMs: Date.now() - this.mapStartedAt,
-    });
-
-    // The official Neshan SDK renders the Neshan basemap itself (host, tile
-    // encoding and styling are owned by the SDK), so no manual tile URL is
-    // configured here.
-    map.on('tileload', () => this.handleTileLoad(attempt));
-    map.on('tileerror', (event: any) => this.handleTileError(attempt, event));
-    map.on('load', () => this.handleTileLoad(attempt));
-    map.on('error', (event: any) => this.handleMapError(attempt, event));
-    map.on('click', (event: any) => {
-      this.selectLocation(event.latlng.lat, event.latlng.lng);
-    });
-
-    this.observeContainerResize(container);
-    this.scheduleMapReadyTimeout(attempt);
-  }
-
-  private handleTileLoad(attempt: number): void {
-    if (!this.isCurrentAttempt(attempt) || !this.mapInstance) {
-      return;
-    }
-
-    this.tilesLoaded += 1;
-    if (this.mapReady) {
-      return;
-    }
-
-    this.mapReady = true;
-    this.clearMapReadyTimer();
-    this.isMapLoading.set(false);
-
-    recordMapDiagnostic('map_ready', {
-      attempt,
-      mapStatus: 'ready',
-      sdkVersion: NESHAN_SDK_VERSION,
-      elapsedMs: Date.now() - this.mapStartedAt,
-    });
-
-    // A container that was resized while the SDK loaded keeps a stale size,
-    // which shows only part of the map. Recompute once after mounting.
-    window.setTimeout(() => {
-      if (this.isCurrentAttempt(attempt)) {
-        this.invalidateMapSize();
-      }
-    }, 0);
-
-    this.renderMapOverlays();
-  }
-
-  private handleTileError(attempt: number, event: any): void {
-    if (!this.isCurrentAttempt(attempt) || !this.mapInstance) {
-      return;
-    }
-
-    this.tileErrors += 1;
-
-    if (this.tileErrors === 1) {
-      recordMapDiagnostic('tile_load_failed', {
-        attempt,
-        mapStatus: this.mapReady ? 'ready' : 'loading',
-        sdkVersion: NESHAN_SDK_VERSION,
-        failure: {
-          stage: 'tiles',
-          reason: 'tileerror',
-          resourceHost: hostnameOfUrl(event?.tile?.src),
-          detail: event?.error?.message ?? 'Tile image request failed.',
-        },
-      });
-    }
-
-    if (this.mapReady) {
-      // A tile failure after the map rendered does not make it unusable: the
-      // user can still move the viewport or choose a point. Show a non-blocking
-      // warning instead of covering the map with an error overlay.
-      this.mapWarning.set(TILE_WARNING_MESSAGE);
-      return;
-    }
-
-    // Several failed tiles and not a single success usually means the key
-    // scope/domain or the network is blocking the tile server; fail fast.
-    if (this.tilesLoaded === 0 && this.tileErrors >= 3) {
-      this.failMap(attempt, {
-        code: 'MAP_TILE_BLOCKED',
-        stage: 'tiles',
-        providerCode: this.providerCode,
-        detail: `No tile loaded after ${this.tileErrors} tile errors.`,
-      });
-    }
-  }
-
-  private handleMapError(attempt: number, event: any): void {
-    if (!this.isCurrentAttempt(attempt) || !this.mapInstance) {
-      return;
-    }
-
-    const providerCode = extractProviderErrorCode(
-      event?.code,
-      event?.status,
-      event?.message,
-      event?.error
-    );
-    if (providerCode !== null) {
-      this.providerCode = providerCode;
-    }
-
-    recordMapDiagnostic('map_error', {
-      attempt,
-      mapStatus: this.mapReady ? 'ready' : 'loading',
-      sdkVersion: NESHAN_SDK_VERSION,
-      failure: {
-        stage: 'sdk',
-        reason: 'map-error',
-        providerCode,
-        detail: event?.message ?? event?.error?.message ?? null,
-      },
-    });
-
-    if (this.mapReady) {
-      this.mapWarning.set(TILE_WARNING_MESSAGE);
-      return;
-    }
-
-    this.failMap(attempt, {
-      code: 'MAP_PROVIDER_ERROR',
-      stage: 'sdk',
-      providerCode,
-      detail: event?.message ?? event?.error?.message ?? 'The map SDK reported an error.',
-    });
-  }
-
-  private scheduleMapReadyTimeout(attempt: number): void {
-    this.clearMapReadyTimer();
-    this.mapReadyTimer = window.setTimeout(() => {
-      if (!this.isCurrentAttempt(attempt) || this.mapReady || !this.mapInstance) {
+      if (existingScript) {
+        if (existingScript.getAttribute('data-neshan-loaded') === 'true') {
+          settleResolve();
+          return;
+        }
+        existingScript.addEventListener('load', settleResolve);
+        existingScript.addEventListener('error', settleReject);
         return;
       }
 
-      // Background tabs/phones pause image loading; do not fail a hidden page.
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        this.scheduleMapReadyTimeout(attempt);
-        return;
-      }
-
-      const blocked = this.tileErrors > 0;
-      this.failMap(attempt, {
-        code: blocked ? 'MAP_TILE_BLOCKED' : 'MAP_TILE_TIMEOUT',
-        stage: 'tiles',
-        providerCode: this.providerCode,
-        detail: `Map was not ready within ${WORK_LOCATION_MAP_READY_TIMEOUT_MS} ms (tileErrors=${this.tileErrors}).`,
+      const script = document.createElement('script');
+      script.id = jsId;
+      script.src = NESHAN_SDK_JS_URL;
+      script.addEventListener('load', () => {
+        script.setAttribute('data-neshan-loaded', 'true');
+        settleResolve();
       });
-    }, WORK_LOCATION_MAP_READY_TIMEOUT_MS);
-  }
-
-  private clearMapReadyTimer(): void {
-    if (this.mapReadyTimer !== null) {
-      window.clearTimeout(this.mapReadyTimer);
-      this.mapReadyTimer = null;
-    }
-  }
-
-  private renderMapOverlays(): void {
-    const point = this.selectedLocation();
-    if (point) {
-      this.drawSelection(point);
-      this.focusMapOn(point.lat, point.lng, WORK_LOCATION_CURRENT_LOCATION_ZOOM);
-    }
-
-    const device = this.devicePosition;
-    if (device) {
-      this.showCurrentPosition(device.lat, device.lng, device.accuracy);
-      if (this.pendingDeviceFocus && !point) {
-        this.focusMapOn(device.lat, device.lng, WORK_LOCATION_CURRENT_LOCATION_ZOOM);
-      }
-      this.pendingDeviceFocus = false;
-      this.devicePositionNotice.set(null);
-    }
-  }
-
-  private failMap(attempt: number, failure: MapFailureInfo): void {
-    if (!this.isCurrentAttempt(attempt)) {
-      return;
-    }
-
-    const described = describeMapFailure(failure, { hostname: this.currentHostname() });
-
-    recordMapDiagnostic('map_init_failed', {
-      attempt,
-      mapStatus: 'error',
-      sdkVersion: NESHAN_SDK_VERSION,
-      elapsedMs: this.mapStartedAt ? Date.now() - this.mapStartedAt : undefined,
-      failure: {
-        stage: failure.stage,
-        reason: failure.code,
-        providerCode: failure.providerCode ?? null,
-        detail: failure.detail ?? null,
-      },
+      script.addEventListener('error', settleReject);
+      document.head.appendChild(script);
     });
-
-    // Invalidate pending async work before tearing the map down so its
-    // callbacks cannot create a second instance after this failure.
-    this.attemptId += 1;
-    this.destroyMap();
-    this.initialized = false;
-    this.isMapLoading.set(false);
-    this.mapError.set(described.message);
-    this.mapErrorHint.set(described.hint);
-    this.mapErrorCode.set(described.code);
-  }
-
-  private observeContainerResize(container: HTMLElement): void {
-    this.disconnectResizeObserver();
-    if (typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    this.resizeObserver = new ResizeObserver(() => this.scheduleInvalidateSize());
-    this.resizeObserver.observe(container);
-  }
-
-  private disconnectResizeObserver(): void {
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = null;
-  }
-
-  private scheduleInvalidateSize(): void {
-    if (this.resizeInvalidateTimer !== null) {
-      return;
-    }
-    this.resizeInvalidateTimer = window.setTimeout(() => {
-      this.resizeInvalidateTimer = null;
-      this.invalidateMapSize();
-    }, 50);
-  }
-
-  private invalidateMapSize(): void {
-    if (!this.mapInstance) {
-      return;
-    }
-    const container = this.mapContainer?.nativeElement;
-    if (!this.hasValidContainerSize(container)) {
-      return;
-    }
-    try {
-      if (typeof this.mapInstance.invalidateSize === 'function') {
-        this.mapInstance.invalidateSize();
-      }
-    } catch {
-      // A failing resize call must never break the page.
-    }
-  }
-
-  private destroyMap(): void {
-    this.clearMapReadyTimer();
-    if (this.sizeWaitCleanup) {
-      const cancel = this.sizeWaitCleanup;
-      this.sizeWaitCleanup = null;
-      cancel();
-    }
-    this.disconnectResizeObserver();
-    if (this.resizeInvalidateTimer !== null) {
-      window.clearTimeout(this.resizeInvalidateTimer);
-      this.resizeInvalidateTimer = null;
-    }
-
-    if (this.mapInstance) {
-      try {
-        this.mapInstance.remove();
-      } catch {
-        // The container may already be removed by Angular.
-      }
-    }
-
-    this.mapInstance = null;
-    this.markerInstance = null;
-    this.circleInstance = null;
-    this.currentPositionMarker = null;
-    this.accuracyCircle = null;
-    this.mapReady = false;
-    this.tilesLoaded = 0;
-    this.tileErrors = 0;
-    this.providerCode = null;
   }
 
   private drawSelection(point: WorkLocationPoint): void {
@@ -1052,6 +566,17 @@ export class WorkLocationMapComponent implements AfterViewInit, OnChanges, OnDes
       this.mapInstance.flyTo([lat, lng], zoom, { animate: true, duration: 0.8 });
     } else {
       this.mapInstance.setView([lat, lng], zoom);
+    }
+  }
+
+  private destroyMap(): void {
+    if (this.mapInstance) {
+      this.mapInstance.remove();
+      this.mapInstance = null;
+      this.markerInstance = null;
+      this.circleInstance = null;
+      this.currentPositionMarker = null;
+      this.accuracyCircle = null;
     }
   }
 
