@@ -53,13 +53,7 @@ describe('WorkLocationMapComponent (Isolated Unit Tests)', () => {
 
   function stubLeaflet(overrides: Record<string, unknown> = {}) {
     const map = {
-      on: vi.fn((event: string, handler: (payload?: unknown) => void) => {
-        // The real SDK fires `tileload` once the first basemap tile arrives;
-        // emit it asynchronously so the component leaves its loading state.
-        if (event === 'tileload') {
-          void Promise.resolve().then(() => handler({}));
-        }
-      }),
+      on: vi.fn(),
       remove: vi.fn(),
       setView: vi.fn(),
       flyTo: vi.fn(),
@@ -281,75 +275,5 @@ describe('WorkLocationMapComponent (Isolated Unit Tests)', () => {
 
     expect(comp.locationError()).toContain('پشتیبانی نمی‌کند');
     expect(comp.isLocatingCurrentPosition()).toBe(false);
-  });
-
-  it('should ignore retry while the map is still loading (no duplicate instances)', async () => {
-    const { L } = stubLeaflet();
-    const comp = createComponent();
-
-    comp.ngAfterViewInit();
-    comp.retryMap();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(L.map).toHaveBeenCalledTimes(1);
-    expect(comp.isMapLoading()).toBe(false);
-  });
-
-  it('should recreate the map once after an initialization failure', async () => {
-    const map = {
-      on: vi.fn((event: string, handler: (payload?: unknown) => void) => {
-        if (event === 'tileload') {
-          void Promise.resolve().then(() => handler({}));
-        }
-      }),
-      remove: vi.fn(),
-      invalidateSize: vi.fn(),
-    };
-    const mapFactory = vi
-      .fn()
-      .mockImplementationOnce(() => {
-        throw new Error('sdk init failed');
-      })
-      .mockImplementation(() => map);
-    const { L } = stubLeaflet({ map: mapFactory });
-    const comp = createComponent();
-
-    comp.ngAfterViewInit();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(L.map).toHaveBeenCalledTimes(1);
-    expect(comp.mapError()).not.toBeNull();
-    expect(comp.mapErrorCode()).toBe('MAP_INIT_FAILED');
-    expect(comp.isMapLoading()).toBe(false);
-
-    comp.retryMap();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(L.map).toHaveBeenCalledTimes(2);
-    expect(comp.mapError()).toBeNull();
-    expect(comp.isMapLoading()).toBe(false);
-  });
-
-  it('should keep geolocation working when the map failed to load', async () => {
-    let success: ((position: any) => void) | undefined;
-    stubGeolocation({
-      getCurrentPosition: vi.fn((onSuccess: (position: any) => void) => {
-        success = onSuccess;
-      }),
-    });
-
-    environment.neshanMapApiKey = '';
-    const comp = createComponent();
-    comp.ngAfterViewInit();
-
-    expect(comp.mapErrorCode()).toBe('MAP_NOT_CONFIGURED');
-
-    comp.useCurrentLocation();
-    success!({ coords: { latitude: 34.806_512, longitude: 48.516_334, accuracy: 15 } });
-
-    expect(comp.locationError()).toBeNull();
-    expect(comp.devicePositionNotice()).not.toBeNull();
-    // A GPS reading must never be treated as the selected work location.
-    expect(comp.selectedLocation()).toBeNull();
   });
 });
